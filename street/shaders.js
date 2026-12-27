@@ -60,10 +60,9 @@ void main(){
 }`;
 export const skyFragment=skyLookup+`
 varying vec3 look;
-uniform float stage;
 void main() {
   vec3 d=normalize(look);
-  gl_FragColor=vec4(stage>=5.?skyColor(d):mix(vec3(.12,.16,.26),vec3(.012,.016,.026),clamp(d.y*1.65,0.,1.)),1.);
+  gl_FragColor=vec4(skyColor(d),1.);
 }`;
 
 export const surfaceVertex=`
@@ -91,7 +90,7 @@ void main(){
 }`;
 
 const shared=`
-uniform float time,stage;
+uniform float time;
 uniform vec3 lamps[2],head[2],beamDir;
 uniform vec2 power;
 uniform vec3 barrel;
@@ -149,23 +148,21 @@ void main(){
   vec4 tex=texture2D(concrete,u*detail);
   vec3 norm=N;
   if(k==1||k==15){
-    if(stage>=2.){
-      float weather=texture2D(concrete,u*vec2(.107,.032)).z;
-      c*=max(.09,tex.z*1.25+weather*.94-.58);
-      c*=.79+.28*smoothstep(.08,.65,weather);
-      vec2 perturb=tex.xy-.5;
-      if(k==15) {
-        vec2 grid=u*vec2(2.7,6.6);
-        grid.x+=.5*mod(floor(grid.y),2.);
-        vec2 f=fract(grid);
-        vec2 edge=min(f,1.-f);
-        c*=.72+noise(floor(grid))*.45;
-        c=mix(c,vec3(.25,.23,.203),(1.-smoothstep(.015,.058,min(edge.x*2.,edge.y)))*.56);
-        perturb+=sign(.5-f)*(1.-smoothstep(vec2(.025),vec2(.094),edge))*.35;
-      }
-      norm=normalize(N+1.48*(T*perturb.x+B*perturb.y));
+    float weather=texture2D(concrete,u*vec2(.107,.032)).z;
+    c*=max(.09,tex.z*1.25+weather*.94-.58);
+    c*=.79+.28*smoothstep(.08,.65,weather);
+    vec2 perturb=tex.xy-.5;
+    if(k==15) {
+      vec2 grid=u*vec2(2.7,6.6);
+      grid.x+=.5*mod(floor(grid.y),2.);
+      vec2 f=fract(grid);
+      vec2 edge=min(f,1.-f);
+      c*=.72+noise(floor(grid))*.45;
+      c=mix(c,vec3(.25,.23,.203),(1.-smoothstep(.015,.058,min(edge.x*2.,edge.y)))*.56);
+      perturb+=sign(.5-f)*(1.-smoothstep(vec2(.025),vec2(.094),edge))*.35;
     }
-  }else if(ground&&stage>=3.){
+    norm=normalize(N+1.48*(T*perturb.x+B*perturb.y));
+  }else if(ground){
     vec4 a=texture2D(asphalt,wp.xz*.275);
     vec4 b=texture2D(asphalt,wp.xz*vec2(.087,.143));
     float puddle=noise(wp.xz*vec2(.6,.76))+b.a*.76+.28*noise(wp.xz*3.2);
@@ -180,14 +177,12 @@ void main(){
     gloss=.4+wet;
   }else if(k==3||k==7){
     vec4 a=texture2D(asphalt,u*(viewModel?3.51:.54));
-    if(stage>=3.){
-      float rust=smoothstep(.48,.78,a.a+.35*(.57-tex.z));
-      c=mix(c,vec3(.40,.171,.069)*(.56+a.b*.69),rust*(k==3?.95:.13));
-      rough=k==3?.33+.66*rust:.29+.34*a.a;
-      c*=.55+.58*a.b+.14*tex.b;
-      norm=normalize(N+((a.x-.5)*T+(a.y-.5)*B)*(k==3?.72:.21));
-      gloss=1.-rough;
-    }
+    float rust=smoothstep(.48,.78,a.a+.35*(.57-tex.z));
+    c=mix(c,vec3(.40,.171,.069)*(.56+a.b*.69),rust*(k==3?.95:.13));
+    rough=k==3?.33+.66*rust:.29+.34*a.a;
+    c*=.55+.58*a.b+.14*tex.b;
+    norm=normalize(N+((a.x-.5)*T+(a.y-.5)*B)*(k==3?.72:.21));
+    gloss=1.-rough;
   }else if(k==4){
     gloss=1.; rough=.15;
   }else if(k==5||k==6){
@@ -199,13 +194,13 @@ void main(){
   }
   float s0=1.,s1=1.;
   #if defined(USE_SHADOWMAP) && NUM_SPOT_LIGHT_SHADOWS > 1
-    if(stage>=6.&&!viewModel) {
+    if(!viewModel) {
       s0=getShadow(spotShadowMap[0],spotLightShadows[0].shadowMapSize,-.00045,1.,vSpotLightCoord[0]);
       s1=getShadow(spotShadowMap[1],spotLightShadows[1].shadowMapSize,-.00045,1.,vSpotLightCoord[1]);
     }
   #endif
   float fres=pow(1.-max(0.,dot(norm,V)),3.);
-  vec3 sunset=stage>=5.?vec3(1.,.353,.157):vec3(.31,.432,.56);
+  vec3 sunset=vec3(1.,.353,.157);
   vec3 key=normalize(vec3(.23,.42,-.93));
   vec3 light=vec3(.204,.267,.30)*(.94+.36*norm.y);
   light+=sunset*(.13+.45*max(dot(norm,key),0.));
@@ -224,8 +219,7 @@ void main(){
   if(k==4||k==7||k==3||ground){
     vec3 R=reflect(-V,norm);
     vec3 skyC=skyColor(R);
-    if(stage<5.)skyC=vec3(.14,.2,.28);
-    if(ground&&stage>=3.) {
+    if(ground) {
       float vis=smoothstep(.24,.95,-R.z)*(1.-smoothstep(.06,.34,abs(R.x)))*(1.-smoothstep(.22,.59,R.y));
       extra+=skyC*(.09+vis*.58)*(.28+wet*.81)*(.19+.81*fres);
       vec3 st=vec3(0.);
@@ -248,7 +242,7 @@ void main(){
     extra+=sunset*rim*.53*max(0.,.38+dot(N,key));
     extra+=vec3(.137,.266,.266)*rim*(.7-.6*N.x);
     light+=vec3(.165,.175,.195)*max(0.,dot(norm,V));
-    if(k==5&&stage>=8.) {
+    if(k==5) {
       // Wrap the diffuse response and transmit warm light through thin skin.
       float scatter=pow(max(0.,dot(V,-normalize(key+norm*.42))),4.);
       float back=max(0.,dot(-norm,key));
@@ -266,10 +260,8 @@ void main(){
   if(k==13)col=c*2.46*(1.+.19*sin(time*16.));
   // Distant smoke takes on the light of the horizon, leaving windows legible.
   float dist=length(cameraPosition-wp);
-  if(stage>=5.){
-    vec3 air=mix(vec3(.26,.223,.195),vec3(.658,.218,.134),smoothstep(3.,22.,wp.y));
-    col=mix(col,air,1.-exp(-max(dist-5.,0.)*.0096));
-  }
+  vec3 air=mix(vec3(.26,.223,.195),vec3(.658,.218,.134),smoothstep(3.,22.,wp.y));
+  col=mix(col,air,1.-exp(-max(dist-5.,0.)*.0096));
   gl_FragColor=vec4(col,1.);
 }`;
 
@@ -338,7 +330,7 @@ void main(){
 
 export const finish=depth+`
 uniform sampler2D haze,bloom;
-uniform float time,stage,wound;
+uniform float time,wound;
 uniform vec2 turn;
 float occlusion(float z){
   vec2 stepR=vec2(.032)*clamp(4./z,.13,2.)/frustum;
@@ -356,7 +348,7 @@ void main(){
   float z=viewZ(tex);
   vec2 radial=tex-.5;
   vec3 c=texture2D(image,tex).rgb;
-  if(stage>=11.&&z>.24) {
+  if(z>.24) {
     vec2 delta=clamp(turn,vec2(-.056),vec2(.056))+radial*.12*wound;
     if(dot(delta,delta)>.000002){
       float weight=1.;
@@ -369,23 +361,21 @@ void main(){
       c/=weight;
     }
   }
-  if(stage>=4.&&z>.26&&z<34.)c*=occlusion(z);
-  if(stage>=10.&&z>.26){
+  if(z>.26&&z<34.)c*=occlusion(z);
+  if(z>.26){
     vec4 fog=texture2D(haze,tex);
     c=c*fog.a+fog.rgb;
   }
-  if(stage>=5.)c+=texture2D(bloom,tex).rgb*.81;
+  c+=texture2D(bloom,tex).rgb*.81;
   // Soft shoulder. Grade in display space with split-toning and fine grain.
   c=min(c,vec3(.68))+vec3(.32)*(1.-exp(-max(c-.68,0.)*3.125));
-  if(stage>=12.){
-    float l=dot(c,vec3(.2126,.7152,.0722));
-    float hot=smoothstep(.27,.96,l);
-    c=mix(vec3(l),c,.862);
-    c=(c-.24)*1.189+.204;
-    c+=mix(vec3(-.012,.016,.021),vec3(.068,.017,-.043),hot);
-    c*=1.-.67*dot(radial,radial);
-    c+=(hash(gl_FragCoord.xy+fract(time)*382.)-.5)*.028;
-  }
+  float l=dot(c,vec3(.2126,.7152,.0722));
+  float hot=smoothstep(.27,.96,l);
+  c=mix(vec3(l),c,.862);
+  c=(c-.24)*1.189+.204;
+  c+=mix(vec3(-.012,.016,.021),vec3(.068,.017,-.043),hot);
+  c*=1.-.67*dot(radial,radial);
+  c+=(hash(gl_FragCoord.xy+fract(time)*382.)-.5)*.028;
   c=mix(c,vec3(.68,.028,.006),wound*smoothstep(.006,.37,dot(radial,radial))*.91);
   gl_FragColor=vec4(c,1.);
 }`;

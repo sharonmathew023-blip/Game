@@ -31,7 +31,7 @@ function splatter(isBlood,seed) {
   });
 }
 export function effects(ctx) {
-  const {scene,uniforms}=ctx,r=random(604),stage=uniforms.stage;
+  const {scene,uniforms}=ctx,r=random(604);
   const stampGroup=new T.Group();scene.add(stampGroup);
   const stamps=[splatter(false,569),splatter(true,4501),splatter(true,379)].map(map=>
     new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,
@@ -113,7 +113,6 @@ export function effects(ctx) {
   points.frustumCulled=false;points.renderOrder=4;scene.add(points);
   let next=0;
   function burst(hit,blood){
-    if(stage.value<9)return;
     for(let i=0;i<(blood?24:11);i++){
       const j=next;next=(next+1)%free;
       hit.toArray(coords,j*3);
@@ -144,11 +143,8 @@ export function effects(ctx) {
   uniforms.lamps.value.forEach((p,i)=>halo(p.clone().add(v(0,-.156,0)),4.7,2.54,0x93ffef,.25,3+i));
   halo(uniforms.barrel.value,2.89,3.23,0xff7016,.56,5);
   function update(dt,t){
-    stampGroup.visible=stage.value>=7;
-    points.visible=stage.value>=9;
     points.material.uniforms.screen.value=ctx.renderer.domElement.height*.92;
     for(const {s,intensity,kind} of bulbs){
-      s.visible=stage.value>=(kind>=3?6:1);
       s.material.opacity=intensity*(kind===5?.76+.2*sin(t*12):kind===3||kind===4?uniforms.power.value.getComponent(kind-3):1);
     }
     for(let j=0;j<free;j++){

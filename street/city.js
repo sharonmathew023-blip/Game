@@ -72,8 +72,8 @@ function wreck(parent,ctx,r,obstacles,x,z,yaw,paint,kind){
 
 export function city(ctx) {
   const {scene,world,uniforms}=ctx,r=random(720);
-  const base=group(scene),ruins=group(scene),simple=group(scene);
-  const obstacles=[],hard=[], far=new Batch(), plain=new Batch();
+  const base=group(scene),ruins=group(scene);
+  const obstacles=[],hard=[], far=new Batch();
   const road=new Batch();
   road.box(0,-.085,-16,23,.17,93,0x424543,ROAD);
   for(const s of [-1,1]){
@@ -118,14 +118,10 @@ export function city(ctx) {
   for(const s of [-1,1]){
     let i=0;
     for(const [z,w,n] of [[10,10.9,4],[-1,10.9,5],[-12.11,11.24,s<0?4:3],[-23.01,10.28,s<0?2:6],[-34.41,11.4,4],[-46.42,12.29,5]]){
-      const h=n*2.96+3.36;
-      plain.box(s*12.5,h/2,z,10,h,w,0x736d65);
-      for(let j=0;j<n;j++)for(let k=-1;k<=1;k++)plain.box(s*7.49,4.65+j*2.96,z+k*2.62,.041,1.43,1.32,black);
       const g=block(ruins,world,r,s,z,w,n,++i+(s>0?1:0));
       hard.push(...g.children);
     }
   }
-  const shell=plain.mesh(simple,world,false);
   signage(ruins,world);
   utilities(base,world,uniforms.lamps.value);
   const cars=[[-3.85,-7.65,.56,0x506764,'lit'],[4.11,-10.56,PI-.666,0xafa992,'police'],
@@ -185,7 +181,5 @@ export function city(ctx) {
   for(const s of [-1,1])for(let i=0;i<9;i++)shade(s*7.3,-33+i*5.85,3.62,13,0,.17);
   shade(bx,bz,1.32,1.43);
   scene.updateMatrixWorld();
-  return {shell,hard,obstacles,shade,stage(n){
-    simple.visible=n===0; ruins.visible=n>=1; contact.visible=n>=4;
-  }};
+  return {hard,obstacles,shade};
 }

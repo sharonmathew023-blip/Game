@@ -5,23 +5,22 @@ import {city} from './city.js';
 import {infected} from './infected.js';
 import {effects} from './effects.js';
 import {carbine} from './weapon.js';
+import {controls} from './controls.js';
+import {loadout,upgrades,award,takeDamage} from './upgrades.js';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx, street=city(ctx), gun=carbine(ctx), fx=effects(ctx);
 const horde=Array.from({length:8},(_,i)=>infected(ctx,street,i));
-const stages=['Night street','Ruins','Normal maps','Roughness','Ambient occlusion','HDR sunset','Dynamic shadows','Decals','Skin scattering','Particles','Volumetric mist','Motion blur','Film grade'];
-stages.forEach((name,i)=>$('stage').add(new Option(String(i).padStart(2,'0')+'  /  '+name,i)));
-function stage(n){
-  $('stage').value=n;
-  u.stage.value=n;
-  street.stage(n);
-}
-stage(12);
-$('stage').onchange=e=>{stage(+e.target.value);e.target.blur()};
 
-const player=camera.position, keys=new Set(), ray=new T.Raycaster(), center=new T.Vector2();
-let running=false,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
-let queued=false,started=false,firing=false,sighting=false,dx=0,dy=0,mx=0,my=0,time=0,last=performance.now();
+const player=camera.position,ray=new T.Raycaster(),center=new T.Vector2();
+const actors=new Map(horde.map(a=>[a.mesh,a]));
+let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
+let time=0,last=performance.now(),notice=0,headshots=0,hitType='';
+const input=controls({
+  canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
+  playing:()=>running,toggle:mouse=>play(!running,mouse),refill
+});
+
 function spawn(a,x,z){
   a.mesh.position.set(x,0,z);
   a.mesh.scale.setScalar(a.scale);
@@ -31,86 +30,58 @@ function spawn(a,x,z){
 function reset(){
   player.set(0,1.53,0);
   yaw=step=kills=reload=hit=fireDelay=aim=deadTime=0;
-  pitch=-.035;hp=100;ammo=24;
+  kit=loadout();hp=100;ammo=kit.capacity;
+  headshots=notice=0;pitch=-.035;
+  progress();
   u.wound.value=u.flash.value=0;
   fx.reset();
   [[-1.05,-4.35],[1.27,-6.9],[0,-9.6],[-1.52,-12],[1.95,-14],[.74,-16],[-.68,-19],[1,-23]].forEach(([x,z],i)=>spawn(horde[i],x,z));
 }
 reset();
-function clearInput(){
-  keys.clear();mx=my=dx=dy=0;queued=firing=sighting=false;
-  $('stick').firstElementChild.style.transform='';
-}
 function play(on,mouse=false){
   if(on&&!hp)reset();
   running=on;started=true;
   document.body.classList.toggle('playing',on);
   $('pause').hidden=!on;
-  clearInput();
+  input.reset();
   if(!on){
     document.exitPointerLock?.();
-    $('status').textContent=hp?'STREET PAUSED':'OVERRUN  /  '+kills+' DOWN';
-    $('start').textContent=hp?'RESUME ▸':'TRY AGAIN ▸';
+    $('status').textContent=hp?'STREET PAUSED':'OVERRUN  /  '+kills+' KILLS  /  '+headshots+' HEADSHOTS';
+    $('action').textContent=hp?'RESUME':'TRY AGAIN';
   }else if(mouse){
     try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
 }
 $('start').onclick=e=>{e.target.blur();play(true,e.pointerType==='mouse')};
-$('pause').onclick=()=>play(false);
-document.onpointerlockchange=()=>{if(!document.pointerLockElement&&running)play(false)};
-window.onblur=()=>{if(running)play(false)};
-function refill(){if(running&&ammo<24&&!reload)reload=1.32}
-$('reload').onclick=refill;
-window.onkeydown=e=>{
-  if(e.target.tagName==='SELECT')return;
-  if(e.code==='KeyP'&&!e.repeat)play(!running,true);
-  if(!running)return;
-  if(e.code==='KeyR')refill();
-  if(e.code==='Space'){e.preventDefault();if(!e.repeat)queued=true}
-  keys.add(e.code);
-};
-window.onkeyup=e=>keys.delete(e.code);
-function drag(el,down,move,up){
-  let id=null,x,y;
-  el.onpointerdown=e=>{
-    if(!running||id!==null)return;
-    id=e.pointerId;x=e.clientX;y=e.clientY;
-    if(!document.pointerLockElement)el.setPointerCapture(id);
-    down(e);
-  };
-  el.onpointermove=e=>{
-    if(e.pointerId!==id||document.pointerLockElement)return;
-    move(e.clientX-x,e.clientY-y,e);x=e.clientX;y=e.clientY;
-  };
-  el.onpointercancel=el.onpointerup=e=>{
-    if(e.pointerId===id){id=null;up(e)}
-  };
+function refill(){
+  if(running&&ammo<kit.capacity&&!reload)reload=kit.reloadTime;
 }
-function look(x,y){dx+=x;dy+=y}
-document.onmousemove=e=>{if(running&&document.pointerLockElement)look(e.movementX,e.movementY)};
-canvas.oncontextmenu=e=>e.preventDefault();
-canvas.onmousedown=e=>{
-  if(running&&e.button===0)queued=firing=true;
-  if(running&&e.button===2)sighting=true;
-};
-window.onmouseup=e=>{
-  if(e.button===0)firing=false;
-  if(e.button===2)sighting=false;
-};
-drag(canvas,()=>{},(x,y)=>look(x*1.7,y*1.7),()=>{});
-drag($('fire'),()=>queued=firing=true,look,()=>firing=false);
-$('aim').onclick=()=>sighting=!sighting;
-function stick(e){
-  const b=$('stick').getBoundingClientRect();
-  mx=(e.clientX-b.left-44)/32;my=(e.clientY-b.top-44)/32;
-  const l=max(1,hypot(mx,my));mx/=l;my/=l;
-  $('stick').firstElementChild.style.transform='translate('+mx*28+'px,'+my*28+'px)';
+
+function progress(){
+  const next=upgrades[kit.level];
+  $('kills').textContent=kills;
+  $('next').textContent=next?next.name+' · '+kills+'/'+next.at:'All upgrades active';
+  $('progress').style.transform='scaleX('+(next?kills/next.at:1)+')';
+  $('capacity').textContent=kit.capacity;
 }
-drag($('stick'),stick,(_,__,e)=>stick(e),()=>{mx=my=0;$('stick').firstElementChild.style.transform=''});
+
+function registerKill(a,head){
+  kills++;
+  if(head)headshots++;
+  fx.stamp(a.mesh.position.clone().setY(.025),v(0,1,0),true,1.6);
+  const upgrade=award(kit,kills);
+  if(upgrade){
+    if(upgrade.stats.capacity){ammo=kit.capacity;reload=0}
+    $('reward').textContent=upgrade.name;
+    $('effect').textContent=upgrade.effect;
+    notice=2.5;
+  }
+  hp=min(100,hp+kit.heal);
+  progress();
+}
 
 // Resolve in car-local coordinates so slanted bumpers stay solid.
 function collide(p){
-  if(!u.stage.value)return;
   for(const o of street.obstacles){
     const c=cos(o.yaw),s=sin(o.yaw),x=p.x-o.x,z=p.z-o.z;
     let a=x*c-z*s,b=x*s+z*c;
@@ -121,29 +92,37 @@ function collide(p){
   }
 }
 function shoot(){
-  fireDelay=.137;ammo--;u.flash.value=1;
-  if(!ammo)refill();
+  fireDelay+=kit.interval;
+  ammo--;
+  u.flash.value=1;
   camera.updateMatrixWorld();
   ray.setFromCamera(center,camera);
-  const solids=u.stage.value?street.hard:[street.hard[0],street.shell];
-  const surface=ray.intersectObjects(solids,false)[0];
-  const hits=ray.intersectObjects(horde.filter(a=>a.hp>0).map(a=>a.mesh),false);
-  const h=hits[0];
-  const blood=h&&(!surface||h.distance<surface.distance);
-  if(blood){
-    const a=horde.find(a=>a.mesh===h.object);
+  const surface=ray.intersectObjects(street.hard,false)[0];
+  const targets=horde.filter(a=>a.hp>0).map(a=>a.mesh);
+  const hits=ray.intersectObjects(targets,false);
+  // Intersections are front to back, with many triangles per animated walker.
+  // Snapshot the limit so a new piercing upgrade starts on the next shot.
+  const limit=kit.targets, struck=new Set();
+  let lastHit=null;
+  for(const h of hits){
+    if(struck.size===limit||(surface&&h.distance>=surface.distance))break;
+    if(struck.has(h.object))continue;
+    struck.add(h.object);
+    lastHit=h;
+    const a=actors.get(h.object);
     const head=h.point.distanceTo(a.head.localToWorld(v(0,.12,.03)))<.19*a.scale;
-    a.hp-=head?3:1;a.flinch=1;hit=.14;
+    a.hp-=head?3:kit.damage;
+    a.flinch=1;hit=.16;
+    hitType=head?'head':a.hp<=0?'kill':'hit';
     fx.burst(h.point,true);
-    if(a.hp<=0){
-      kills++;
-      if(u.stage.value>=7)fx.stamp(a.mesh.position.clone().setY(.025),v(0,1,0),true,1.6);
-    }
-  }else if(surface)fx.burst(surface.point,false);
-  if(surface&&u.stage.value>=7&&(!blood||surface.distance-h.distance<5)){
-    const n=surface.face.normal.clone().transformDirection(surface.object.matrixWorld);
-    fx.stamp(surface.point,n,blood,blood?1.15:.36);
+    if(a.hp<=0)registerKill(a,head);
   }
+  if(surface&&!lastHit)fx.burst(surface.point,false);
+  if(surface&&(!lastHit||surface.distance-lastHit.distance<5)){
+    const n=surface.face.normal.clone().transformDirection(surface.object.matrixWorld);
+    fx.stamp(surface.point,n,!!lastHit,lastHit?1.15:.36);
+  }
+  if(!ammo)refill();
 }
 // Rebuild a half-metre distance field only when the player changes cells.
 const cols=23,rows=117,total=cols*rows,dist=new Int16Array(total),queue=new Int16Array(total);
@@ -156,7 +135,6 @@ const blocked=Uint8Array.from({length:total},(_,i)=>{
 });
 let previous=-1;
 function navigate(){
-  if(!u.stage.value)return;
   const start=cell(player);
   if(start===previous)return;
   previous=start;dist.fill(-1);dist[start]=0;queue[0]=start;
@@ -187,7 +165,7 @@ function animateWalker(a,dt){
   if(running&&d>1.05){
     const pace=a.speed*dt*(1+.32*sin(a.phase))*(1-a.flinch);
     let vx=x/d,vz=z/d;
-    if(u.stage.value&&d>1.6){
+    if(d>1.6){
       const i=cell(p);
       let best=Infinity;
       for(const k of [i-1,i+1,i-cols,i+cols,i-cols-1,i-cols+1,i+cols-1,i+cols+1]){
@@ -205,20 +183,41 @@ function animateWalker(a,dt){
     }
     collide(p);
   }else if(running&&d<=1.35&&!a.cool&&!deadTime){
-    hp=max(0,hp-15);a.cool=1.35;deadTime=.58;u.wound.value=1;
+    hp=takeDamage(kit,hp,15);a.cool=1.35;deadTime=.58;u.wound.value=1;
   }
   a.pose(time,running&&d>1?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
+}
+function updateLabel(id,value){
+  const label=$(id),text=String(value);
+  if(label.textContent!==text)label.textContent=text;
+}
+function hud(){
+  const reticle=$('reticle');
+  const marker=hit?hitType:'';
+  if(reticle.dataset.hit!==marker)reticle.dataset.hit=marker;
+  reticle.classList.toggle('zoom',aim>.85);
+  $('notice').hidden=notice<=0;
+  updateLabel('hp',hp);
+  $('health').style.transform='scaleX('+hp/100+')';
+  $('vitals').classList.toggle('critical',hp<=30);
+  updateLabel('armor',kit.armor?'+'+kit.armor+' ARMOR':'');
+  updateLabel('ammo',ammo);
+  $('reload').classList.toggle('empty',ammo<=5&&!reload);
+  updateLabel('load',reload?'Reloading':'Carbine');
+  $('rounds').style.transform='scaleX('+(reload?1-reload/kit.reloadTime:ammo/kit.capacity)+')';
 }
 function frame(now){
   const elapsed=(now-last)/1000,dt=started&&!running?0:clamp(elapsed,0,.083);
   last=now;time+=dt;
   const active=running?dt:0;
-  const sens=.0025*(1-.54*aim);
+  const {dx,dy,x,z,fire,aim:zoom}=input.sample(active,fireDelay<=active||reload>0);
+  // Resolve the current look direction before raycasting even during a burst.
+  aim+=((zoom?1:0)-aim)*(1-Math.exp(-dt*16));
+  const sens=1-.5*aim;
   yaw-=dx*sens;pitch=clamp(pitch-dy*sens,-1.22,1.16);
-  u.turn.value.set(-dx*sens*.39,dy*sens*.39);
-  aim+=((sighting?1:0)-aim)*(1-Math.exp(-dt*16));
+  const blur=sens*(fire ? .115 : .39);
+  u.turn.value.set(-dx*blur,dy*blur);
   camera.zoom=1+aim*.45;camera.updateProjectionMatrix();
-  let x=mx+keys.has('KeyD')-keys.has('KeyA'),z=my+keys.has('KeyS')-keys.has('KeyW');
   const stride=min(1,hypot(x,z)),speed=active*3.55/max(1,hypot(x,z));
   step+=active*stride*9;
   player.x+=speed*(x*cos(yaw)+z*sin(yaw));player.z+=speed*(z*cos(yaw)-x*sin(yaw));
@@ -227,24 +226,24 @@ function frame(now){
   u.wound.value=max(0,u.wound.value-dt*2.5);
   u.flash.value=max(0,u.flash.value-dt*18);
   camera.rotation.set(pitch+.039*u.wound.value,yaw,.033*u.wound.value);
-  deadTime=max(0,deadTime-active);hit=max(0,hit-active);fireDelay=max(0,fireDelay-active);
+  deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);
+  // Carry fractional cooldown across frames for a steady fire rate at low FPS.
+  fireDelay=fire&&fireDelay>0?fireDelay-active:max(0,fireDelay-active);
   if(reload){
     reload=max(0,reload-active);
-    if(!reload)ammo=24;
-    queued=false;
+    if(!reload)ammo=kit.capacity;
   }
   if(running)navigate();
   for(const a of horde)animateWalker(a,running?dt:dt*.36);
   if(!hp&&running)play(false);
-  if(running&&(queued||firing||keys.has('Space'))&&!reload&&!fireDelay){
+  if(running&&fire&&!reload&&fireDelay<=0){
     for(const a of horde)a.mesh.updateMatrixWorld();
-    shoot();queued=false;
+    shoot();
   }
-  gun.move(time,step,stride,fireDelay/.137,reload/1.32,aim,clamp(dx*.00014,-.02,.02),clamp(dy*.00014,-.02,.02));
-  dx=dy=0;
+  gun.move(time,step,stride,clamp(fireDelay/kit.interval),reload/kit.reloadTime,aim,
+    clamp(dx*.056,-.02,.02),clamp(dy*.056,-.02,.02));
   fx.update(dt,time);
-  $('reticle').textContent=hit?'×':aim>.8?'':'+';
-  $('hp').textContent=hp;$('ammo').textContent=reload?'RLD':ammo;$('kills').textContent=kills+' DOWN';
+  if(running)hud();
   ctx.render(time,elapsed);
   requestAnimationFrame(frame);
 }
