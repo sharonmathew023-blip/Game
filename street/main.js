@@ -12,7 +12,7 @@ import {effects} from './effects.js?v=dz3';
 import {carbine} from './weapon.js?v=dz3';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js';
-import {streetAudio} from './audio.js';
+import {streetAudio} from './audio.js?v=dz4';
 import {controls} from './controls.js?v=dz3';
 import {loadout,upgrades,award,takeDamage} from './upgrades.js';
 
@@ -62,6 +62,7 @@ function spawn(a,x,z,route='street'){
 
   a.mesh.position.set(x,0,z);
   a.mesh.scale.setScalar(a.scale);
+  a.snarled=false;
   a.hp=profile.hp;a.cool=0;a.flinch=0;a.fall=0;
   a.speed=profile.speed*(.88+Math.random()*.27+min(.82,kills*.018));
 }
@@ -112,6 +113,7 @@ function progress(){
 
 function registerKill(a,head){
   bodies.add(a,ray.ray.direction);
+  sound.thud();
   kills++;
   if(head)headshots++;
   fx.stamp(a.mesh.position.clone().setY(.025),v(0,1,0),true,1.6);
@@ -178,6 +180,7 @@ function shoot(radius){
     const n=surface.face.normal.clone().transformDirection(surface.object.matrixWorld);
     fx.stamp(surface.point,n,!!lastHit,lastHit?1.15:.36);
   }
+  if(struck)sound.smack();
   if(!ammo)refill();
 }
 // Rebuild a half-metre distance field only when the player changes cells.
@@ -226,6 +229,9 @@ function animateWalker(a,dt){
   a.phase+=dt*(a.crawl?2.3:3.2+a.speed*1.6);
   a.cool=max(0,a.cool-dt);a.flinch=max(0,a.flinch-dt*6);
   a.mesh.rotation.y=Math.atan2(x,z);
+  // Warn once as an infected closes in, and re-arm after it backs off.
+  if(running&&d<2.6&&!a.snarled){a.snarled=true;sound.snarl(a)}
+  else if(d>3.8)a.snarled=false;
   if(running&&d>1.05){
     const pace=(a.crawl?.45:a.speed)*dt*(1+.32*sin(a.phase))*(1-a.flinch);
     let vx=x/d,vz=z/d;
@@ -248,7 +254,7 @@ function animateWalker(a,dt){
     collide(p);
   }else if(running&&d<=1.35&&!a.cool&&!deadTime){
     fromX=p.x;fromZ=p.z;damageTimer=1.05;
-    hp=takeDamage(kit,hp,a.crawl?7:profiles[a.kind].damage);a.cool=1.35;deadTime=.58;u.wound.value=1;
+    hp=takeDamage(kit,hp,a.crawl?7:profiles[a.kind].damage);a.cool=1.35;deadTime=.58;sound.hurt();u.wound.value=1;
   }
   a.pose(time,running&&d>1?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
 }

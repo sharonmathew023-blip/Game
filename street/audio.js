@@ -51,8 +51,26 @@ export function streetAudio(camera,horde,button){
       beat:sample(.51,t=>[0,.18].reduce((s,d)=>s+(t<d?0:Math.sin((t-d)*tau*59)*Math.exp(-20*(t-d))*(d?.62:1)),0)),
       glass:sample(.55,(t,n,l,m)=>(n-m)*Math.exp(-6*t)*(.4+.5*Math.sin(t*177)**2)),
       thunder:sample(2.8,(t,n,l)=>l*3*(1+.42*Math.sin(t*19))*Math.exp(-1.35*t)),
-      groans:[groan(72),groan(92),groan(57)]
+      groans:[groan(72),groan(92),groan(57)],
+      hurt:sample(.34,(t,n,l,m)=>(Math.sin(tau*(175*t-130*t*t))+.5*Math.sin(tau*(350*t-260*t*t))+1.4*m)*Math.exp(-9*t)*Math.min(1,t*60)),
+      smack:sample(.17,(t,n,l,m)=>(3.2*l+m)*Math.exp(-30*t)+n*.35*Math.exp(-90*t)),
+      thud:sample(.4,(t,n,l)=>(Math.sin(tau*62*t)*.9+2.5*l)*Math.exp(-13*t)),
+      snarl:sample(.7,(t,n,l,m)=>{
+        const f=tau*(115*t+70*t*t);
+        return (Math.sin(f)+.6*Math.sin(2*f)+.4*Math.sin(3*f)+1.8*m)*(.6+.4*Math.sin(t*190))*Math.sin(t*Math.PI/.7);
+      })
     };
+    // Looping rain bed. No end fade, so the loop has no gap.
+    const rain=ac.createBuffer(1,24000*4,24000),drops=rain.getChannelData(0);
+    let soft=0;
+    for(let i=0;i<drops.length;i++){
+      const n=Math.random()*2-1;
+      soft+=.3*(n-soft);
+      drops[i]=soft*.5+(Math.random()<.0015?n*.6:0);
+    }
+    const bed=ac.createBufferSource(),level=ac.createGain();
+    bed.buffer=rain;bed.loop=true;level.gain.value=.16;
+    bed.connect(level).connect(bus);bed.start();
     voices=horde.map(a=>{
       const source=new T.PositionalAudio(listener);
       source.panner.panningModel='HRTF';
@@ -97,6 +115,18 @@ export function streetAudio(camera,horde,button){
     glass(){if(ac)one(clips.glass,.5)},
     click(rate=1){if(ac)one(clips.click,.54,rate)},
     storm(){thunder=.45},
+    hurt(){if(ac)one(clips.hurt,.7,.9+Math.random()*.2)},
+    smack(){if(ac)one(clips.smack,.6,.85+Math.random()*.3)},
+    thud(){if(ac)one(clips.thud,.65,.9+Math.random()*.2,.45)},
+    snarl(actor){
+      if(!ac||!enabled||muted)return;
+      const voice=voices.find(x=>x.a===actor);
+      if(!voice)return;
+      const {source}=voice;
+      if(source.isPlaying)source.stop();
+      source.setBuffer(clips.snarl);source.setPlaybackRate(.9+Math.random()*.2);
+      source.play();voice.wait=2;
+    },
     reset(){foot=pulse=clink=thunder=0},
     update(dt,speed,hp,crouching){
       if(!ac||!enabled||muted)return;
