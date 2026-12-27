@@ -24,8 +24,9 @@ float fbm(vec2 p){
 
 const skyLookup=`
 uniform sampler2D sky;
+uniform float lightning;
 vec3 skyColor(vec3 d) {
-  return texture2D(sky,vec2(atan(d.x,-d.z)*.15915494+.5,asin(clamp(d.y,-1.,1.))*.31831+.5)).rgb;
+  return vec3(.52,.66,.86)*lightning+texture2D(sky,vec2(atan(d.x,-d.z)*.15915494+.5,asin(clamp(d.y,-1.,1.))*.31831+.5)).rgb;
 }`;
 
 // Bake a floating-point, full-sphere sunset. Also sampled by wet surfaces.
@@ -78,6 +79,10 @@ void main(){
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
   #include <skinning_vertex>
+  #ifdef USE_INSTANCING
+    transformed=(instanceMatrix*vec4(transformed,1.)).xyz;
+    objectNormal=mat3(instanceMatrix)*objectNormal;
+  #endif
   local=position;
   tint=paint;
   wn=normalize(mat3(modelMatrix)*objectNormal);
@@ -112,7 +117,8 @@ export const surfaceFragment=fields+shared+skyLookup+`
 #include <shadowmap_pars_fragment>
 varying vec3 wp,wn,local;
 varying vec4 tint;
-uniform sampler2D concrete,asphalt;
+uniform sampler2D concrete,asphalt,wallPhoto,roadPhoto;
+uniform bool torch;
 uniform vec3 flashPoint;
 uniform float flash;
 uniform vec3 tails[2];
@@ -148,6 +154,7 @@ void main(){
   vec4 tex=texture2D(concrete,u*detail);
   vec3 norm=N;
   if(k==1||k==15){
+    c*=.18+texture2D(wallPhoto,u*.275).rgb*1.68;
     float weather=texture2D(concrete,u*vec2(.107,.032)).z;
     c*=max(.09,tex.z*1.25+weather*.94-.58);
     c*=.79+.28*smoothstep(.08,.65,weather);
@@ -165,11 +172,19 @@ void main(){
   }else if(ground){
     vec4 a=texture2D(asphalt,wp.xz*.275);
     vec4 b=texture2D(asphalt,wp.xz*vec2(.087,.143));
+    c*=.24+texture2D(roadPhoto,wp.xz*.24).rgb*2.19;
     float puddle=noise(wp.xz*vec2(.6,.76))+b.a*.76+.28*noise(wp.xz*3.2);
     wet=1.-smoothstep(.82,1.26,puddle);
     rough=mix(.39+.51*a.a,.07+.12*a.a,wet);
     float strength=mix(.91,.085,wet);
     norm=normalize(N+vec3((a.x-.5)*strength,0.,(a.y-.5)*strength));
+    // Travelling highlights on wet patches. Offset each cell's impact time.
+    vec2 uv=wp.xz*2.45;
+    float phase=fract(time*1.98+noise(floor(uv)*1.71)*7.);
+    vec2 d=fract(uv)-.5;
+    float ring=(1.-smoothstep(.006,.046,abs(length(d)-phase*.46)))*(1.-phase)*wet;
+    norm=normalize(norm+vec3(d.x,0.,d.y)*ring*.69);
+    c+=vec3(.08,.14,.15)*ring;
     float tire=abs(abs(fract((wp.x+.28)/3.6)-.5)-.22);
     c*=max(.07,a.b*1.34+b.b*.84-.55)*(.8+.27*smoothstep(0.,.07,tire));
     if(k==14) c=mix(vec3(.161,.158,.148),c,smoothstep(.21,.45,a.b+b.b*.42-.51));
@@ -250,7 +265,16 @@ void main(){
       extra+=vec3(.185,.077,.043)*(back*.41+rim)*scatter;
     }
   }
-  light+=flash*vec3(2.1,1.36,.65)*atten(flashPoint-wp,.45);
+  light+=lightning*vec3(.46,.61,.92)*(.54+max(0.,norm.y));
+  if(torch&&!viewModel){
+    vec3 forward=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+    float beam=cone(wp,cameraPosition,forward,.32,20.);
+    float halo=cone(wp,cameraPosition,forward,.58,12.);
+    light+=vec3(1.,.95,.82)*(beam*.64+halo*.12)*(.24+.76*max(0.,dot(norm,V)))*atten(cameraPosition-wp,.024);
+  }
+  light+=flash*vec3(1.23,.84,.47)*atten(flashPoint-wp,.45);
+  // Roll off the near beam on skin so facial detail survives at arm's length.
+  if(k==5)light/=1.+.32*max(0.,max(light.r,max(light.g,light.b))-1.);
   vec3 col=c*light+extra;
   if(k==8)col=c*(wp.z> -10.?power.x:power.y)*2.45;
   if(k==9)col=c*1.9;
@@ -271,6 +295,7 @@ varying vec2 tex;
 uniform sampler2D zbuffer,image;
 uniform vec2 pixel,clipZ,frustum;
 uniform mat3 orient;
+uniform int quality;
 float viewZ(vec2 uv){
   float d=texture2D(zbuffer,uv).x;
   return clipZ.x*clipZ.y/(clipZ.y-d*(clipZ.y-clipZ.x));
@@ -286,10 +311,11 @@ void main(){
   ray=normalize(ray);
   vec3 scatter=vec3(0.);
   float clear=1.;
-  float stepSize=lengthToPixel/16.;
+  int taps=quality==0?6:(quality==1?10:16);
+  float stepSize=lengthToPixel/float(taps);
   float shift=hash(gl_FragCoord.xy);
   vec3 p=cameraPosition+ray*stepSize*shift;
-  for(int i=0;i<16;i++) {
+  for(int i=0;i<taps;i++) {
     vec2 uv=p.xz+vec2(.34,-.14)*time;
     float a=texture2D(field,uv*.0017+p.y*.0025).g;
     float b=texture2D(field,uv*.0046+vec2(p.y,.08*time)*.008).b;
@@ -352,8 +378,9 @@ void main(){
     vec2 delta=clamp(turn,vec2(-.056),vec2(.056))+radial*.12*wound;
     if(dot(delta,delta)>.000002){
       float weight=1.;
-      for(int i=1;i<=7;i++){
-        vec2 at=tex+delta*(float(i)/7.-.5);
+      int taps=quality==0?3:7;
+      for(int i=1;i<=taps;i++){
+        vec2 at=tex+delta*(float(i)/float(taps)-.5);
         float w=step(.25,viewZ(at));
         c+=texture2D(image,at).rgb*w;
         weight+=w;
@@ -361,7 +388,7 @@ void main(){
       c/=weight;
     }
   }
-  if(z>.26&&z<34.)c*=occlusion(z);
+  if(quality>0&&z>.26&&z<34.)c*=occlusion(z);
   if(z>.26){
     vec4 fog=texture2D(haze,tex);
     c=c*fog.a+fog.rgb;

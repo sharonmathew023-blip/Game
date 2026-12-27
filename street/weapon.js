@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Batch, random, v, sin, cos, clamp, STEEL, LAMP, EYE, LIGHT, CLOTH, GLASS } from './geometry.js';
+import { Batch, random, v, sin, cos, clamp, STEEL, LAMP, EYE, LIGHT, CLOTH, GLASS } from './geometry.js?v=dz3';
 
 export function carbine(ctx){
   // Everything is built along -Z. Offsets are in view space, independent of world FOV.
@@ -21,8 +21,9 @@ export function carbine(ctx){
   b.box(0,.037,-.234,.108,.008,.011,parker,STEEL);
   b.box(-.047,.019,-.323,.019,.026,.139,rubber,STEEL);
   b.box(-.057,.021,-.336,.004,.012,.094,wear,STEEL);
-  b.box(0,-.128,-.425,.069,.201,.088,iron,STEEL,.18);
-  for(let j=0;j<5;j++)b.box(-.036,-.129,-.456+j*.014,.006,.172,.006,rubber,STEEL,.18);
+  const mag=new Batch();
+  mag.box(0,-.128,-.425,.069,.201,.088,iron,STEEL,.18);
+  for(let j=0;j<5;j++)mag.box(-.036,-.129,-.456+j*.014,.006,.172,.006,rubber,STEEL,.18);
   for(const z of [-.439,-.385,-.312,-.268])screw(-.041,-.008,z);
   b.box(-.043,.009,-.425,.003,.009,.035,copper);
   // Barrel, suppressor, top rail and vented shroud.
@@ -97,6 +98,52 @@ export function carbine(ctx){
   b.rod([.125,-.239,-.095],[.036,-.094,-.319],.062,grip,CLOTH,.057);
   b.oval(.027,-.078,-.325,.072,.07,.056,rubber,CLOTH);
   const gun=b.mesh(ctx.gunScene,ctx.weapon,false);
+  const magazine=mag.mesh(gun,ctx.weapon,false);
+  const dropped=new T.Mesh(magazine.geometry,ctx.world);
+  ctx.scene.add(dropped);
+  const brass=new Batch();
+  brass.rod([0,-.019,0],[0,.019,0],.0065,0xf3b24d,STEEL,.0065,8);
+  brass.rod([0,-.019,0],[0,-.016,0],.0076,0xf5d78a,STEEL);
+  const casings=new T.InstancedMesh(brass.geometry(),ctx.world,20);
+  ctx.scene.add(casings);casings.frustumCulled=false;
+  const pool=Array.from({length:20},()=>({body:new T.Object3D(),vel:v(),life:0}));
+  const dropVelocity=v();
+  let cursor=0,prior=0,age=0;
+  function reset(){
+    prior=age=cursor=0;dropped.visible=false;casings.count=0;
+    for(const shell of pool)shell.life=0;
+  }
+  reset();
+  function eject(fx){
+    const shell=pool[cursor];cursor=(cursor+1)%pool.length;
+    shell.body.position.copy(gun.localToWorld(v(.048,.017,-.34)));
+    shell.vel.set(r(1.08,1.69),r(1.1,1.75),r(-.42,.04)).applyQuaternion(gun.quaternion);
+    shell.life=2.2;shell.bounces=0;
+    fx.smoke(gun.localToWorld(v(0,.007,-.944)));
+  }
+  function physics(dt,sound){
+    let count=0;
+    for(const shell of pool){
+      if(shell.life<=0||!dt)continue;
+      const {body,vel}=shell;
+      shell.life-=dt;
+      vel.y-=9.81*dt;body.position.addScaledVector(vel,dt);
+      if(body.position.y<.028){
+        if(shell.bounces===0)sound.shell();
+        shell.bounces++;
+        body.position.y=.028;vel.y=Math.abs(vel.y)*.28;vel.x*=.68;
+      }
+      if(shell.bounces<3){body.rotation.x+=dt*15;body.rotation.z+=dt*11}
+      body.updateMatrix();casings.setMatrixAt(count++,body.matrix);
+    }
+    if(dt){casings.count=count;casings.instanceMatrix.needsUpdate=true}
+    if(dropped.visible&&dt){
+      age+=dt;dropVelocity.y-=9.81*dt;
+      dropped.position.addScaledVector(dropVelocity,dt);
+      dropped.rotation.z+=dt*3;dropped.rotation.x+=dt*2;
+      if(dropped.position.y<.11||age>1)dropped.visible=false;
+    }
+  }
   const f=new Batch();
   for(let i=0;i<9;i++)f.rod([0,.007,-.937],[r(-.123,.122),r(-.09,.125),r(-1.23,-.961)],r(.015,.054),
     i%2?0xff6310:0xffce73,LIGHT,.001,5);
@@ -105,17 +152,29 @@ export function carbine(ctx){
   function move(t,steps,stride,recoil,reload,aim,lagX,lagY){
     const a=clamp(ctx.camera.aspect/.99,.446,1);
     const down=sin(reload*Math.PI);
-    const weight=1-aim;
-    position.set((.203*a+sin(t*1.46)*.004+stride*.014*sin(steps)+lagX)*weight,
-      (-.275+sin(t*2.27)*.003+stride*.012*cos(steps*2)+lagY)*(1-aim)-.148*aim-.136*down,
+    if(reload>0&&prior>.84&&reload<=.84){
+      dropped.visible=true;age=0;
+      dropped.position.copy(gun.position);dropped.quaternion.copy(gun.quaternion);
+      dropVelocity.set(-.5,-.26,-.22).applyQuaternion(ctx.camera.quaternion);
+    }
+    prior=reload;
+    magazine.visible=reload>.84||reload<.56;
+    magazine.position.y=reload>.84?0:-clamp((reload-.32)/.24)*.24;
+    magazine.position.x=magazine.position.y*.26;
+    aim*=1-down;
+
+    const weight=1-aim,lower=clamp((-ctx.camera.rotation.x-.72)*1.55)*weight;
+
+    position.set((.203*a+.205*lower+sin(t*1.46)*.004+stride*.014*sin(steps)+lagX)*weight,
+      (-.275+.092*lower+sin(t*2.27)*.003+stride*.012*cos(steps*2)+lagY)*(1-aim)-.148*aim+.034*down,
       -.034+.068*recoil-.051*down);
     gun.position.copy(position).applyQuaternion(ctx.camera.quaternion).add(ctx.camera.position);
-    gun.rotation.set(.083*weight+.066*recoil*weight-.36*down,.143*a*weight+.38*down,
-      (-.064+stride*.03*sin(steps))*weight-.81*down,'YXZ');
+    gun.rotation.set(.083*weight+.066*recoil*weight-.14*down,.143*a*weight+.38*down,
+      (-.064-.25*lower+stride*.03*sin(steps))*weight-1.14*down,'YXZ');
     gun.quaternion.premultiply(ctx.camera.quaternion);
     flare.scale.setScalar(1-.38*aim);
     flare.position.z=-.937*(1-flare.scale.z);
     flare.visible=ctx.uniforms.flash.value>.13;
   }
-  return {gun,move};
+  return {gun,move,eject,physics,reset};
 }

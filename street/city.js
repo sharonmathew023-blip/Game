@@ -1,8 +1,8 @@
-import {Batch, v, random, sin, cos, PI, WALL, ROAD, RUST, GLASS, STEEL, LIGHT, NEON, SIGNAL, PAINT, abs} from './geometry.js';
-import {group, plane, block, signage, utilities, iron, dark, black, plaster, pick} from './blocks.js';
-import {drawn} from './geometry.js';
+import {Batch, v, random, sin, cos, PI, WALL, ROAD, RUST, GLASS, STEEL, LIGHT, NEON, SIGNAL, PAINT, abs} from './geometry.js?v=dz3';
+import {group, plane, block, signage, utilities, iron, dark, black, plaster, pick} from './blocks.js?v=dz3';
+import {drawn} from './geometry.js?v=dz3';
 
-function wreck(parent,ctx,r,obstacles,x,z,yaw,paint,kind){
+function wreck(parent,ctx,r,obstacles,glass,x,z,yaw,paint,kind){
   const car=group(parent,x,0,z,yaw), b=new Batch();
   const point=(x,y,z)=>car.localToWorld(v(x,y,z));
   // Oriented rectangles shared by navigation, collision and the player.
@@ -11,11 +11,20 @@ function wreck(parent,ctx,r,obstacles,x,z,yaw,paint,kind){
   b.box(0,.714,-.04,1.995,.491,4.46,paint,STEEL);
   b.box(0,.92,1.53,1.936,.159,1.44,paint,STEEL,.053);
   b.box(.07,.995,-1.79,1.88,.125,.93,paint,RUST,-.06,-.022,-.034);
-  b.box(0,1.326,-.24,1.72,.14,2.08,0x202426);
+  b.box(0,1.052,-.55,1.63,.24,.23,0x202426);
+  for(const s of [-1,1])b.box(.47*s,1.235,-.48,.36,.16,.185,0x201e1c);
   b.box(-.03,1.565,-.28,1.82,.127,2.12,paint,STEEL,.003,.017,-.023);
-  b.box(0,1.239,.946,1.735,.061,.83,0x1d2c30,GLASS,.842);
-  b.box(0,1.209,-1.48,1.734,.067,.765,0x192328,GLASS,-1.029);
+  // Combine all six panes into one draw. A shattered pane becomes a
+  // range of zero-area triangles for both rendering and raycasting.
+  const panes=new Batch(),starts=[];
+  function pane(...args){
+    starts.push(panes.index.length);
+    panes.box(...args);
+  }
+  pane(0,1.209,-1.48,1.734,.067,.765,0x192328,GLASS,-1.029);
   for(const s of [-1,1]){
+    pane(.891*s,1.25,.32,.03,.51,.88,0x1e2729,GLASS);
+    pane(.891*s,1.25,-.73,.03,.51,1.01,0x1e2729,GLASS);
     // A-pillar, broken window frames, side mouldings, handles, wheels.
     b.box(.912*s,1.24,.96,.095,.107,.902,paint,STEEL,.82);
     b.box(.921*s,1.237,-1.45,.139,.116,.87,paint,RUST,-.968);
@@ -59,10 +68,23 @@ function wreck(parent,ctx,r,obstacles,x,z,yaw,paint,kind){
   }
   b.box(0,.771,2.201,.93,.271,.076,black);
   for(let j=-5;j<=5;j++)b.box(j*.08,.78,2.24,.026,.211,.024,0x6b6861,STEEL);
+  pane(0,1.239,.946,1.735,.061,.83,0x1d2c30,GLASS,.842);
   for(let i=0;i<8;i++){
     const a=i*PI/4, l=r(.073,.31);
-    b.rod([-.325,1.287,.959],[-.325+l*cos(a),1.287+l*sin(a),.959-l*sin(a)*.89],.004,0x99b2ac);
+    panes.rod([-.325,1.287,.959],[-.325+l*cos(a),1.287+l*sin(a),.959-l*sin(a)*.89],.004,0x99b2ac);
   }
+  const windows=panes.mesh(car,ctx.world,false),idx=windows.geometry.index;
+  const original=idx.array.slice();
+  starts.push(idx.count);
+  windows.userData={
+    glass:true,
+    breakPane(face){
+      const end=starts.findIndex(i=>i>face*3);
+      idx.array.fill(0,starts[end-1],starts[end]);idx.needsUpdate=true;
+    },
+    restore(){idx.array.set(original);idx.needsUpdate=true}
+  };
+  glass.push(windows);
   for(let j=0;j<27;j++){
     const u=r(-.85,.85);
     b.rock(u,1.021,r(1.21,1.77),r(.025,.109),.019,r(.038,.14),pick(r,[iron,0x775039,0x342e25]),RUST,.08,r(-3,3));
@@ -73,7 +95,7 @@ function wreck(parent,ctx,r,obstacles,x,z,yaw,paint,kind){
 export function city(ctx) {
   const {scene,world,uniforms}=ctx,r=random(720);
   const base=group(scene),ruins=group(scene);
-  const obstacles=[],hard=[], far=new Batch();
+  const obstacles=[],glass=[],hard=[], far=new Batch();
   const road=new Batch();
   road.box(0,-.085,-16,23,.17,93,0x424543,ROAD);
   for(const s of [-1,1]){
@@ -114,10 +136,17 @@ export function city(ctx) {
   }
   far.box(0,6,22,54,12,5,0x46423c,WALL);
   far.box(0,1,-48,22,2,2,0x51443f,WALL);
+  for(const side of [-1,1]){
+    far.box(side*13,3,-9,.45,6,48,0x312824,WALL);
+    for(const z of [-17.6,-6.5,4.5]){
+      far.box(side*10,3.4,z,6,.24,2.8,0x292626,WALL);
+      far.box(side*10,3.21,z,.14,.06,1.3,0xff6632,NEON);
+    }
+  }
   far.mesh(base,world,false);
   for(const s of [-1,1]){
     let i=0;
-    for(const [z,w,n] of [[10,10.9,4],[-1,10.9,5],[-12.11,11.24,s<0?4:3],[-23.01,10.28,s<0?2:6],[-34.41,11.4,4],[-46.42,12.29,5]]){
+    for(const [z,w,n] of [[10.5,9.6,4],[-1,8.6,5],[-12.05,8.7,s<0?4:3],[-23.4,9.25,s<0?2:6],[-34.41,11.4,4],[-46.42,12.29,5]]){
       const g=block(ruins,world,r,s,z,w,n,++i+(s>0?1:0));
       hard.push(...g.children);
     }
@@ -127,22 +156,26 @@ export function city(ctx) {
   const cars=[[-3.85,-7.65,.56,0x506764,'lit'],[4.11,-10.56,PI-.666,0xafa992,'police'],
     [-3.72,-15.57,3.06,0x834635], [3.44,-21.21,-.77,0x727277],
     [-4.09,-27,.26,0x948475], [4,6.9,1.84,0x394441],[-4,9,-.1,0x674735]];
-  for(const args of cars)hard.push(wreck(ruins,ctx,r,obstacles,...args));
+  for(const args of cars)hard.push(wreck(ruins,ctx,r,obstacles,glass,...args));
+  hard.push(...glass);
   const stuff=new Batch(),junk=new Batch();
   for(const s of [-1,1]){
+    const rubble=new Batch();
     for(let i=0;i<29;i++){
       const z=r(-33,13),x=s*r(5.76,7.47),h=r(.29,1.247);
+      if([-17.6,-6.5,4.5].some(a=>abs(z-a)<1.65))continue;
       for(let j=0;j<18;j++){
         const f=r(.11,.94);
-        stuff.rock(x+r(-1,1)*f*1.87,h*(1.-f)*.74,z+r(-1,1)*f*2.27,r(.11,.51),r(.07,.39),r(.15,.54),
+        rubble.rock(x+r(-1,1)*f*1.87,h*(1.-f)*.74,z+r(-1,1)*f*2.27,r(.11,.51),r(.07,.39),r(.15,.54),
           pick(r,[0x595754,0x584334,plaster,0x484745,0x846d5c]),WALL,r(-1,1),r(-1,1),r(-1,1));
       }
       junk.rod([x,0,z],[x+r(-.76,.67),h+r(.1,.57),z+r(-.86,.86)],.028,iron,RUST);
     }
+    hard.push(rubble.mesh(ruins,world,false));
     for(let i=0;i<450;i++){
       const x=s*(1-Math.pow(r(),2))*5.8,z=r(-22,9), a=r(.016,.116);
       if(i%7===0)junk.box(x,.016,z,a*2,.008,a*2.8,0xb6ad98,WALL,0,r(-3,3));
-      else junk.rock(x,a*.16,z,a,a*r(.17,.85),a*r(.34,1.13),pick(r,[0x645445,iron,plaster,0x5c564e]),WALL,r(),r(),r());
+      else junk.chip(x,a*.16,z,a,a*r(.17,.85),a*r(.34,1.13),pick(r,[0x645445,iron,plaster,0x5c564e]),WALL,r(),r(),r());
     }
     for(let i=0;i<12;i++){
       const x=s*r(4.77,5.44),z=r(-29,12);
@@ -164,7 +197,8 @@ export function city(ctx) {
   stuff.rod([bx,.82,bz],[bx,.84,bz],.326,0xff8622,LIGHT,.326,16);
   obstacles.push({x:bx,z:bz,w:.32,d:.32,yaw:0});
   hard.push(stuff.mesh(ruins,world));
-  junk.mesh(ruins,world,false);
+  const litter=junk.mesh(ruins,world,false);
+  ctx.detail.push(litter);
 
   const contact=group(scene);
   const ao=drawn(128,128,c=>{
@@ -180,6 +214,17 @@ export function city(ctx) {
   for(const [x,z,yaw] of cars)shade(x,z,3.64,6.88,yaw);
   for(const s of [-1,1])for(let i=0;i<9;i++)shade(s*7.3,-33+i*5.85,3.62,13,0,.17);
   shade(bx,bz,1.32,1.43);
+  const box=new Batch();
+  box.box(0,.13,0,.56,.26,.36,0x47533d,STEEL);
+  box.box(0,.265,0,.58,.06,.38,0x212922,STEEL);
+  for(let j=-1;j<=1;j++)box.box(j*.071,.15,.187,.036,.119,.012,0xffb143,NEON);
+  box.box(0,.30,0,.37,.013,.045,0xffb143,NEON);
+  const supplies=[[-1.9,2.7],[2,-12.5],[-1.25,9.5],[-1.5,-17]].map(([x,z])=>{
+    const crate=box.mesh(scene,world,false);crate.position.set(x,0,z);
+    crate.userData.wait=0;
+    return crate;
+  });
+  for(const mesh of hard)mesh.geometry.computeBoundingBox();
   scene.updateMatrixWorld();
-  return {hard,obstacles,shade};
+  return {hard,glass,obstacles,shade,supplies};
 }

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {drawn, random, v, sin, cos, PI, clamp} from './geometry.js';
+import {drawn, random, v, sin, cos, PI, clamp} from './geometry.js?v=dz3';
 
 function splatter(isBlood,seed) {
   const r=random(seed);
@@ -91,6 +91,13 @@ export function effects(ctx) {
         p.x+=f*f*.34+.083*sin(f*9.+a*8.);
         if(k==3.){s=.63*(1.-f);flame=1.;}
         color=vec4(2.23,1.1-f,.197*(1.-f),1.-f*f);
+      }else if(k==-3.){
+        color=vec4(.64,.71,.71,a*.18);
+        s*=1.+(1.-a)*2.;
+      }else if(k==-5.){
+        color=vec4(.62,.89,1.,a);
+      }else if(k==-4.){
+        color=vec4(.48,.41,.29,a*.6);
       }else if(k<0.){
         color=k==-1.?vec4(.603,.035,.014,a):vec4(1.54,.87,.115,a);
         if(k==-1.)s*=1.+(1.-a)*2.6;
@@ -112,11 +119,19 @@ export function effects(ctx) {
   }));
   points.frustumCulled=false;points.renderOrder=4;scene.add(points);
   let next=0;
-  function burst(hit,blood){
-    for(let i=0;i<(blood?24:11);i++){
+  function smoke(origin){
+    for(let i=0;i<5;i++){
+      const j=next;next=(next+1)%free;
+      origin.toArray(coords,j*3);
+      info.set([-3,1,r(.047,.116),r(1.82,3.65)],j*4);
+      velocity.set([r(-.21,.21),r(.31,.73),r(-.27,.27)],j*3);
+    }
+  }
+  function burst(hit,blood,metal=false,glass=false){
+    for(let i=0;i<(blood||glass?24:11);i++){
       const j=next;next=(next+1)%free;
       hit.toArray(coords,j*3);
-      info.set([blood?-1:-2,1,r(.023,blood?.103:.043),r(1.66,3.9)],j*4);
+      info.set([blood?-1:glass?-5:metal?-2:-4,1,r(.023,blood?.103:.043),r(1.66,3.9)],j*4);
       velocity.set([r(-1.45,1.45),r(-.39,2.8),r(-1.38,1.38)],j*3);
     }
   }
@@ -157,7 +172,7 @@ export function effects(ctx) {
     }
     posAtt.needsUpdate=infoAtt.needsUpdate=true;
   }
-  return {update,stamp,burst,reset(){
+  return {update,stamp,burst,smoke,reset(){
     ring.forEach(m=>m.visible=false);info.fill(0,0,free*4);
   }};
 }

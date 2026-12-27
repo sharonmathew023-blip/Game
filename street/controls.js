@@ -1,9 +1,14 @@
 // Pointer ownership lasts until lift or cancellation, even outside a button.
 // Camera deltas are radians, so firing and looking use exactly the same scale.
-export function controls({canvas,stick,fire,aim,reload,pause,playing,toggle,refill}){
+export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,torch,light,playing,toggle,refill}){
   const keys=new Set(), contacts=new Map();
   let turn=0,tilt=0,strafe=0,forward=0,mouseFire=false,mouseAim=false;
-  let zoom=false,queued=false;
+  let zoom=false,queued=false,rush=false,low=false;
+  function setGait(run,duck){
+    rush=run;low=duck;
+    sprint?.setAttribute('aria-pressed',String(run));
+    crouch?.setAttribute('aria-pressed',String(duck));
+  }
   const stickKnob=stick.firstElementChild;
   function hasRole(role){
     for(const p of contacts.values())if(p.role===role)return true;
@@ -22,7 +27,7 @@ export function controls({canvas,stick,fire,aim,reload,pause,playing,toggle,refi
   function reset(){
     contacts.clear();
     keys.clear();
-    center();
+    center();setGait(false,false);
     turn=tilt=0;
     mouseFire=mouseAim=zoom=queued=false;
     fire.classList.remove('held');
@@ -113,6 +118,9 @@ export function controls({canvas,stick,fire,aim,reload,pause,playing,toggle,refi
     if(e.code==='KeyP'&&!e.repeat){toggle(true);return}
     if(!playing())return;
     if(e.code==='KeyR')refill();
+    if(e.code==='KeyC'&&!e.repeat)setGait(false,!low);
+    if(e.code==='KeyF'&&!e.repeat)light();
+    if(e.code.startsWith('Shift')&&low)setGait(false,false);
     if(e.code==='Space'){e.preventDefault();if(!e.repeat)queued=true}
     keys.add(e.code);
   });
@@ -123,7 +131,11 @@ export function controls({canvas,stick,fire,aim,reload,pause,playing,toggle,refi
   document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)suspend()});
   window.addEventListener('orientationchange',reset);
   // A non-primary touch doesn't necessarily generate a click.
-  for(const [button,action] of [[pause,suspend],[reload,refill]]){
+  for(const [button,action] of [
+    [pause,suspend],[reload,refill],[sprint,()=>setGait(!rush,false)],
+    [crouch,()=>setGait(false,!low)],[torch,light]
+  ]){
+    if(!button)continue;
     button.onpointerdown=e=>{
       if(e.pointerType!=='mouse'){e.preventDefault();action()}
     };
@@ -142,6 +154,8 @@ export function controls({canvas,stick,fire,aim,reload,pause,playing,toggle,refi
       fire:held||mouseFire||keys.has('Space')||queued
     };
     turn=tilt=0;
+    input.sprint=rush||keys.has('ShiftLeft')||keys.has('ShiftRight');
+    input.crouch=low||keys.has('ControlLeft')||keys.has('ControlRight');
     if(ready)queued=false;
     return input;
   }
