@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1010">
-<title>Last Light • Dead Zone</title>
+<title>Dead Zone</title>
 <style>
 :root{
   --gold:#ffb45d;--mint:#8ee0c6;
@@ -23,7 +23,29 @@ button,a{pointer-events:auto;color:inherit;font:inherit;border:1px solid #dedfcd
 button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 button:active{background:#52371a99}
 svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#classic,#pause{margin-left:auto}
+#audio{margin-left:auto}
+#torch[aria-pressed=true]{color:var(--gold);border-color:currentColor}
+#fps{margin-left:8px;color:#b5c1bb;font-size:9px;letter-spacing:.04em}
+#quality{position:absolute;right:var(--right);bottom:max(7vh,var(--bottom));text-align:right}
+#quality div{display:flex}
+#quality small{display:block;font-size:10px;letter-spacing:.2em;margin:0 0 7px;color:#cbd0c8}
+#quality button{border-radius:0;padding:11px 14px;font-size:11px;color:#d6d8ce;border-right-width:0}
+#quality button:first-child{border-radius:4px 0 0 4px}
+#quality button:last-child{border-radius:0 4px 4px 0;border-right-width:1px}
+#quality button[aria-pressed=true]{background:#ffb45d24;color:var(--gold);box-shadow:inset 0 -2px currentColor}
+.playing #quality{display:none}
+#damage{position:absolute;left:50%;top:50%;height:clamp(110px,35vmin,210px);filter:drop-shadow(0 1px 5px #560c05)}
+#damage svg{fill:#ff3c26;stroke:#ffb887;stroke-width:.75}
+#stamina{background:#e9d094}
+#stamina.tired{background:#ff593c}
+#vitals .track:last-child{height:3px;margin-top:4px}
+#gait{position:absolute;bottom:calc(100% + 10px);display:flex;gap:10px}
+#touch #gait button{width:clamp(44px,11vmin,59px);font-size:9px}
+#touch #gait button[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#443321ab}
+#touch #gait svg{width:19px;height:19px}
+#classic{height:43px;display:flex;align-items:center}
+#audio .slash,#audio[aria-pressed=true] .waves{display:none}
+#audio[aria-pressed=true] .slash{display:block}
 #classic{font-size:11px}
 #pause{width:44px;height:44px;display:grid;place-items:center}
 .brand,#status{color:var(--gold);letter-spacing:.19em;display:flex;align-items:center;gap:10px}
@@ -51,6 +73,8 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #reward{color:var(--gold);text-transform:uppercase;letter-spacing:2px;font-size:14px}
 #reticle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #000)}
 #reticle svg{width:34px;height:34px;stroke-width:2}
+#reticle .cross{transform:scale(var(--bloom,1));transform-origin:center;transform-box:fill-box}
+#reticle svg{overflow:visible}
 #reticle .mark,#reticle.zoom .cross,#reticle:not([data-hit=""]) .cross{display:none}
 #reticle:not([data-hit=""]) .mark{display:block}
 #reticle.zoom[data-hit=""]::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:3px;height:3px;background:#ff5833;border-radius:50%;box-shadow:0 0 4px #ff390a}
@@ -78,40 +102,65 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
   .playing #touch{display:flex}.desktop{display:none}.mobile{display:block}
   #classic{padding:10px}section{bottom:max(5vh,var(--bottom))}
 }
+@media(max-width:650px) and (min-height:481px){
+  #quality{left:var(--left);right:auto;bottom:var(--bottom);text-align:left}
+  section{bottom:calc(var(--bottom) + 87px)}
+}
 @media(max-width:520px){
   p{max-width:33ch}#status{letter-spacing:.1em}
   #touch{bottom:21%}#notice{font-size:11px}
 }
 @media(max-height:480px){
+  #quality{bottom:max(5vh,var(--bottom))}#quality button{padding:10px 11px}
   section{gap:7px}h1{font-size:clamp(32px,11vh,48px)}
   #start{padding:10px 16px}p{font-size:11px}
   #notice{font-size:10px;padding:5px 32px;top:var(--top)}#reward{font-size:12px}
   #vitals,#reload{font-size:10px}#tally{font-size:10px;min-width:0}
 }
-@media(max-height:480px) and (max-width:600px){#notice{top:68px}}
+@media(max-height:480px) and (max-width:650px){
+  #notice{top:68px}#quality small{display:none}#quality button{padding:10px 7px}
+  #fps{display:none}
+}
+@media(max-width:430px){
+  header{gap:6px}#tally{min-width:0;font-size:10px}
+  #fps{display:none}#touch{gap:8px}
+}
+@media(max-height:340px){
+  #gait{bottom:calc(100% + 4px)}
+  #touch{bottom:65px}#stick{width:78px}
+}
+@media(max-width:400px) and (max-height:480px){
+  #quality{top:65px;bottom:auto}#touch #fire{width:68px}
+}
 </style>
 </head>
 <body>
-<canvas aria-label="Last Light 3D street"></canvas>
+<canvas aria-label="Dead Zone 3D street"></canvas>
 <aside>
   <header>
-    <div class="brand">DEAD ZONE</div>
+    <div class="brand">SECTOR 07</div>
     <div class="hud" id="tally">
-      <strong id="kills">0</strong> KILLS
+      <strong id="kills">0</strong> KILLS<span id="fps"></span>
       <div id="next"></div>
       <span class="track"><i id="progress"></i></span>
     </div>
-    <a id="classic" href="classic.html">CLASSIC</a>
+    <button id="audio" aria-label="Mute sound" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="slash" d="M16 9l6 6m0-6-6 6"/></svg></button>
+    <button class="hud" id="torch" aria-pressed="false" aria-label="Flashlight"><svg width="19" height="19" viewBox="0 0 24 24"><path d="m4 17 6-6-1-4 8 8-4-1-6 6zM11 5l8 8M16 4l1-2m2 4 2-2m0 5 2-1"/></svg></button>
+    <a id="classic" href="classic.html?v=dz3">CLASSIC</a>
     <button id="pause" hidden aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18"><path stroke-width="3" d="M6 3v12M12 3v12"/></svg></button>
   </header>
+  <div id="quality" role="group" aria-label="Graphics quality">
+    <small>GRAPHICS</small><div><button>Low</button><button>Medium</button><button>High</button></div>
+  </div>
   <section>
     <div id="status" role="status">BUILDING STREET…</div>
-    <h1>LAST LIGHT</h1>
-    <p class="desktop">WASD move · Mouse look · Hold click to fire · Right click aim · R reload · P pause</p>
+    <h1>DEAD ZONE</h1>
+    <p class="desktop">WASD move · Shift sprint · C crouch · F flashlight · P pause<br>Hold left click to fire · Right click to aim · R reload</p>
     <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
     <button id="start" disabled><span id="action">ENTER STREET</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
   </section>
   <div id="notice" class="hud" role="status" hidden><div id="reward"></div><div id="effect"></div></div>
+  <div id="damage" class="hud" hidden><svg width="38" height="17" viewBox="0 0 38 17"><path d="M1 16 19 1l18 15-18-6z"/></svg></div>
   <div id="reticle" class="hud" data-hit="">
     <svg viewBox="-17 -17 34 34">
       <path class="cross" d="M0-12v5M0 7v5M-12 0h5M7 0h5M0 0h.1"/>
@@ -119,6 +168,10 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
     </svg>
   </div>
   <div id="touch">
+    <div id="gait">
+      <button id="sprint" aria-pressed="false" aria-label="Sprint"><svg viewBox="0 0 24 24"><circle cx="16" cy="4" r="2"/><path d="m3 10 4-3 6 1 4 4h5m-9-4-4 7 6 1 1 6M9 15 6 19H1"/></svg>RUN</button>
+      <button id="crouch" aria-pressed="false" aria-label="Crouch"><svg viewBox="0 0 24 24"><circle cx="16" cy="5" r="2"/><path d="M5 20h8l-7-6 6-6 4 4 5 1M6 14l11-1-2 7h4"/></svg>DUCK</button>
+    </div>
     <div id="stick" aria-label="Move"><i></i></div>
     <button id="aim" aria-pressed="false">
       <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M16 1v9m0 12v9M1 16h9m12 0h9M16 16h.1"/></svg>AIM
@@ -128,13 +181,13 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
     </button>
   </div>
   <footer class="hud">
-    <div id="vitals"><div id="armor"></div><strong id="hp">100</strong> HP<span class="track"><i id="health"></i></span></div>
+    <div id="vitals"><div id="armor"></div><strong id="hp">100</strong> HP<span class="track"><i id="health"></i></span><span class="track"><i id="stamina"></i></span></div>
     <button id="reload" aria-label="Reload">
-      <span id="load">Carbine</span><strong id="ammo">24</strong> / <span id="capacity">24</span>
+      <span id="load">Carbine</span><strong id="ammo">24</strong> / <span id="capacity">72</span>
       <span class="track"><i id="rounds"></i></span>
     </button>
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js"></script>
+<script type="module" src="street/main.js?v=dz3"></script>
 </body></html>

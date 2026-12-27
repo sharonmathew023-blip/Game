@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {award,loadout,takeDamage} from '../street/upgrades.js';
+import {controls} from '../street/controls.js';
+
+test('milestones apply exactly once and a new run starts fresh',()=>{
+  const kit=loadout(), earned=[];
+  for(let kills=0;kills<=50;kills++){
+    if(award(kit,kills))earned.push(kills);
+    assert.equal(award(kit,kills),null);
+    if(kills===3)assert.equal(kit.capacity,36);
+    if(kills===10){
+      assert.equal(takeDamage(kit,100,15),100);
+      assert.equal(kit.armor,30);
+      assert.equal(takeDamage(kit,100,40),90);
+      assert.equal(kit.armor,0);
+    }
+  }
+  assert.deepEqual(earned,[3,6,10,15,20,26,33,41]);
+  assert.deepEqual(kit,{capacity:60,reloadTime:.88,damage:2,armor:0,heal:4,interval:.1,targets:2,level:8});
+  assert.equal(loadout().capacity,24);
+  assert.equal(loadout().level,0);
+});
+
+function element(){
+  return Object.assign(new EventTarget(),{
+    firstElementChild:{style:{}},classList:{add(){},remove(){}},
+    setAttribute(){},setPointerCapture(){},
+    getBoundingClientRect:()=>({top:0,left:0,width:100,height:100})
+  });
+}
+function send(target,type,pointerId,clientX,clientY){
+  target.dispatchEvent(Object.assign(new Event(type),{pointerId,pointerType:'touch',clientX,clientY}));
+}
+
+test('movement, held fire, drag aim and zoom have independent lifetimes',()=>{
+  const win=globalThis.window=new EventTarget();
+  globalThis.document=new EventTarget();
+  globalThis.innerWidth=800;globalThis.innerHeight=360;
+  const fire=element(),stick=element(),aim=element(),canvas=element();
+  const pad=controls({canvas,stick,aim,fire,pause:element(),reload:element(),playing:()=>true});
+  send(stick,'pointerdown',1,50,10);
+  send(fire,'pointerdown',2,710,250);
+  send(win,'pointermove',2,600,200);
+  const first=pad.sample(.05,true);
+  assert.ok(first.fire&&first.z<0&&first.dx<0&&first.dy<0);
+  send(aim,'pointerdown',3,620,250);
+  send(win,'pointerup',3);
+  send(canvas,'pointerdown',4,350,120);
+  send(win,'pointermove',4,430,145);
+  const second=pad.sample(.05,true);
+  assert.ok(second.aim&&second.fire&&second.dx>0&&second.dy>0);
+  send(win,'pointerup',4);
+  send(win,'pointermove',2,793,200);
+  pad.sample(.05,true);
+  assert.ok(pad.sample(.05,true).dx>0);
+  send(win,'pointercancel',2);
+  const end=pad.sample(.05,true);
+  assert.ok(!end.fire&&end.dx===0&&end.z<0);
+  pad.reset();
+  const idle=pad.sample(.05,true);
+  assert.ok(!idle.fire&&!idle.aim&&idle.z===0);
+});
+
+import {readFile} from 'node:fs/promises';
+import {gunzipSync} from 'node:zlib';
+import {Ray,Vector3} from '../vendor/three.module.min.js';
+import {movement} from '../street/body.js';
+import {spread,refillMagazine} from '../street/ballistics.js';
+import {capsule} from '../street/hits.js';
+import {profiles,entry} from '../street/spawns.js';
+
+test('reloading only moves available reserve rounds',()=>{
+  assert.deepEqual(refillMagazine(0,72,24),[24,48]);
+  assert.deepEqual(refillMagazine(19,72,24),[24,67]);
+  assert.deepEqual(refillMagazine(5,3,24),[8,0]);
+  assert.deepEqual(refillMagazine(0,0,60),[0,0]);
+});
+
+test('speed, zoom, stance and continuous fire change the spread cone',()=>{
+  const hip=spread(0,0,0,0);
+  assert.ok(spread(1,0,0,0)<hip);
+  assert.ok(spread(0,6,0,0)>spread(0,3.55,0,0));
+  assert.ok(spread(0,0,1,0)<hip);
+  assert.ok(spread(0,0,0,1)>hip);
+  assert.ok(spread(1,0,0,1)<hip);
+});
+
+test('momentum, sprint fatigue, recovery, crouch and aim speeds',()=>{
+  const velocity=new Vector3(),gait=movement(velocity);
+  const run=()=>gait.step(.05,0,-1,0,true,false,false);
+  run();
+  assert.ok(velocity.z<0&&velocity.z>-3);
+  for(let i=0;i<20;i++)run();
+  assert.ok(velocity.z<-5.9);
+  for(let i=0;i<80;i++)run();
+  assert.ok(run().tired);
+  gait.step(.05,0,0,0,false,false,false);
+  assert.ok(velocity.z<0);
+  for(let i=0;i<160;i++)gait.step(.05,0,0,0,false,false,false);
+  assert.ok(!run().tired);
+  for(let i=0;i<25;i++)gait.step(.05,1,-1,0,true,true,false);
+  assert.ok(velocity.length()<1.63);
+  for(let i=0;i<25;i++)gait.step(.05,0,-1,0,true,false,true);
+  assert.ok(velocity.length()<2.32);
+  gait.reset();assert.equal(velocity.length(),0);
+});
+
+test('rotating spawn routes respect the player heading and vehicle cover',()=>{
+  const player={x:0,z:0},cover=[{x:4,z:-13,d:2.31}];
+  const spawn=(i,yaw=0)=>entry(i,player,yaw,cover,[],()=>.5);
+  assert.ok(profiles.runner.speed>profiles.walker.speed);
+  assert.ok(profiles.tank.hp>profiles.walker.hp);
+  assert.equal(spawn(0)[2],'alley');
+  const car=spawn(1);
+  assert.ok(car[2]==='car'&&car[1]<cover[0].z);
+  assert.ok(spawn(2)[1]>0);
+  assert.ok(spawn(2,Math.PI)[1]<0);
+  assert.equal(spawn(3)[2],'street');
+});
+
+test('bone hits include rounded ends and exclude targets behind the camera',()=>{
+  const start=new Vector3(0,0,-3),end=new Vector3(0,1,-3);
+  const ray=new Ray(new Vector3(0,.5,0),new Vector3(0,0,-1));
+  assert.ok(Math.abs(capsule(ray,start,end,.18)-2.82)<1e-6);
+  ray.origin.y=1.1;
+  assert.ok(capsule(ray,start,end,.18)<3);
+  ray.origin.y=1.2;
+  assert.equal(capsule(ray,start,end,.18),Infinity);
+  ray.origin.y=1;
+  ray.direction.z=1;
+  assert.equal(capsule(ray,start,end,.18),Infinity);
+});
+
+test('both compressed GLBs contain a skin and animated locomotion',async()=>{
+  for(const name of ['infected','tank']){
+    const glb=gunzipSync(await readFile(new URL('../assets/'+name+'.glb.gz',import.meta.url)));
+    assert.equal(glb.toString('ascii',0,4),'glTF');
+    assert.equal(glb.readUInt32LE(8),glb.length);
+    const model=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+    assert.equal(model.skins[0].joints.length,15);
+    assert.deepEqual(model.animations.map(c=>c.name),name==='tank'?['walk']:['walk','run']);
+    for(const clip of model.animations){
+      assert.ok(clip.channels.length>=12);
+      for(const s of clip.samplers){
+        assert.ok(model.accessors[s.input].count>=24);
+        assert.equal(model.accessors[s.input].count,model.accessors[s.output].count);
+      }
+    }
+  }
+});

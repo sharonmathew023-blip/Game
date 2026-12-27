@@ -1,12 +1,12 @@
-# DEAD ZONE: OUTBREAK 3D
+# Dead Zone
 
-[Play Last Light](https://sharonmathew023-blip.github.io/Game/) or [launch Classic](https://sharonmathew023-blip.github.io/Game/classic.html).
+[Play Dead Zone](https://sharonmathew023-blip.github.io/Game/) or [launch Classic](https://sharonmathew023-blip.github.io/Game/classic.html).
 
-## Last Light
+## Nightfall survival
 
-Survive a procedural city street with permanent Film Grade graphics. Hold and drag **FIRE** on mobile to track targets while shooting. Kills unlock eight automatic upgrades per run. See [controls and upgrades](street/README.md).
+Survive a storm on a ruined city street. Track walkers, runners and tanks by sound. Fire in short bursts and collect the amber-marked ammo boxes. Hold and drag **FIRE** on your phone to track targets while shooting. Kills unlock eight automatic upgrades per run. See [controls and upgrades](street/README.md).
 
-Last Light uses the local copy of Three.js and needs a WebGL 2 browser. Classic still loads its dependencies from CDNs.
+Dead Zone uses the local copy of Three.js and needs a WebGL 2 browser. Classic still loads its dependencies from CDNs.
 
 ## Classic
 
@@ -27,7 +27,7 @@ Last Light uses the local copy of Three.js and needs a WebGL 2 browser. Classic 
 
 ## Run locally
 
-Serve the repository over HTTP instead of opening the file directly:
+Serve the repository over HTTP.
 
 ```bash
 python -m http.server 8000
@@ -48,4 +48,4 @@ The static game is published through GitHub Pages from the `main` branch.
 
 ## License
 
-No license is currently specified. All rights remain with the repository owner unless a license is added.
+The original game code has no specified license. Third-party [models, animation and textures](assets/README.md) and [Three.js](vendor/THREE-LICENSE.txt) retain their respective licenses.

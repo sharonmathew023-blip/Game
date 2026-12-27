@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { field, weathering, v, min, max, clamp, sin, cos } from './geometry.js';
-import * as shader from './shaders.js';
+import { field, weathering, v, min, max, clamp, sin, cos } from './geometry.js?v=dz3';
+import * as shader from './shaders.js?v=dz3';
 
 const u=value=>({value});
 export function rendererFor(canvas) {
@@ -35,7 +35,20 @@ export function rendererFor(canvas) {
   env.texture.wrapS=T.RepeatWrapping;
   const target=makeTarget(true), mist=makeTarget(), bright=makeTarget(), blur=makeTarget();
   target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
+  // The shader samples the photos in the same display space as vertex paint.
+  const loader=new T.TextureLoader();
+  function photo(name){
+    const fallback=new T.DataTexture(new Uint8Array([116,116,116,255]),1,1);
+    fallback.needsUpdate=true;
+    const map=u(fallback);
+    loader.load(new URL('../assets/'+name+'.webp',import.meta.url).href,tex=>{
+      tex.wrapS=tex.wrapT=T.RepeatWrapping;
+      map.value=tex;fallback.dispose();
+    },undefined,()=>console.warn('Photo unavailable',name));
+    return map;
+  }
   const uniforms={
+    roadPhoto:photo('road'),wallPhoto:photo('wall'),lightning:u(0),torch:u(false),quality:u(1),
     time:u(0),field:seed,sky:u(env.texture),
     concrete:u(weathering(false)),asphalt:u(weathering(true)),
     lamps:u([v(-2.59,5.35,-9),v(3.63,5.56,-13.6)]),
@@ -73,7 +86,21 @@ export function rendererFor(canvas) {
   const blurX=pass(shader.blur,{image:uniforms.image,axis:u(new T.Vector2()),extract:u(true)});
   const blurY=pass(shader.blur,{image:u(bright.texture),axis:u(new T.Vector2()),extract:u(false)});
   const finalPass=pass(shader.finish,uniforms);
-  let maxPixels=mobile?880000:2073600, goal=maxPixels;
+  const detail=[];
+  let maxPixels,goal,frame=0;
+  function quality(level){
+    uniforms.quality.value=level;
+    maxPixels=[395000,mobile?690000:1120000,mobile?1120000:2073600][level];
+    goal=maxPixels;
+    for(const light of lights){
+      const shadow=light.shadow;
+      shadow.mapSize.setScalar([256,512,1024][level]);
+      shadow.map?.dispose();shadow.map=null;
+    }
+    renderer.shadowMap.autoUpdate=false;
+    renderer.shadowMap.needsUpdate=true;
+    samples=sum=frame=0;size();
+  }
   function size(){
     const w=canvas.clientWidth||1,h=canvas.clientHeight||1;
     const ratio=min(window.devicePixelRatio||1,1.7,Math.sqrt(goal/(w*h)));
@@ -84,27 +111,29 @@ export function rendererFor(canvas) {
     gunCamera.fov=58+clamp(1.1-w/h)*21;
     camera.updateProjectionMatrix(); gunCamera.updateProjectionMatrix();
     target.setSize(width,height);
-    for(const t of [mist,bright,blur])t.setSize(Math.ceil(width/3),Math.ceil(height/3));
+    const scale=uniforms.quality.value===0?5:3;
+    for(const t of [mist,bright,blur])t.setSize(Math.ceil(width/scale),Math.ceil(height/scale));
     uniforms.pixel.value.set(1/width,1/height);
     blurX.uniforms.axis.value.set(2/bright.width,0);
     blurY.uniforms.axis.value.set(0,2/bright.height);
   }
   addEventListener('resize',size);
-  size();
   const camRot=new T.Matrix4(), dir=v();
   let samples=0,sum=0;
+  quality(mobile?1:2);
   function render(time,realDt) {
     // Adapt after a sustained sample. Ignore start-up and background tab throttling.
     if(realDt>0&&realDt<.23&&time>1.5){
       sum+=realDt;
-      if(++samples===75){
+      if(++samples===42){
         const before=goal;
-        if(sum>2.32)goal=max(395000,goal*.74);
-        else if(sum<1.42)goal=min(maxPixels,goal*1.13);
+        if(sum>1.26)goal=max(215000,goal*.77);
+        else if(sum<.82)goal=min(maxPixels,goal*1.13);
         if(goal!==before)size();
         sum=0;samples=0;
       }
     }
+    for(const mesh of detail)mesh.visible=uniforms.quality.value!==0;
     uniforms.time.value=time;
     const lamp=(t)=>1+.042*sin(t*39.)+.026*cos(t*61.)-(sin(t*2.14)+cos(t*3.044)>1.63?.34+.264*sin(50*t):0);
     uniforms.power.value.set(lamp(time),lamp(time+7.44));
@@ -117,6 +146,7 @@ export function rendererFor(canvas) {
     // Both passes share a colour target. Reserve the first slice of depth for the arms.
     renderer.setRenderTarget(target);
     renderer.clear();
+    if(frame++%[4,2,1][uniforms.quality.value]===0)renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);
     gunCamera.position.copy(camera.position); gunCamera.quaternion.copy(camera.quaternion);
     gl.depthRange(0,.53);
@@ -130,5 +160,5 @@ export function rendererFor(canvas) {
     drawPass(blur,blurY);
     drawPass(null,finalPass);
   }
-  return {renderer,render,scene,gunScene,camera,gunCamera,world,weapon,uniforms,lights};
+  return {renderer,render,quality,detail,scene,gunScene,camera,gunCamera,world,weapon,uniforms,lights};
 }

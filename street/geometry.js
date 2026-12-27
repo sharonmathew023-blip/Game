@@ -13,7 +13,7 @@ export function random(seed) {
 export const WALL=1, ROAD=2, RUST=3, GLASS=4, SKIN=5, CLOTH=6, STEEL=7,
   LAMP=8, NEON=9, LIGHT=10, EYE=11, SIGNAL=12, FIRE=13, PAINT=14, BRICK=15;
 
-const box = new T.BoxGeometry(), rock = new T.DodecahedronGeometry(),
+const box = new T.BoxGeometry(), rock = new T.DodecahedronGeometry(),chip = new T.OctahedronGeometry(),
   ball = new T.SphereGeometry(1,12,9), small = new T.SphereGeometry(1,7,5);
 const profiles = new Map();
 const m4 = new T.Matrix4(), m3 = new T.Matrix3(), p=v(), n=v(), q=new T.Quaternion();
@@ -45,6 +45,7 @@ export class Batch {
     return this;
   }
   box(...args){return this.add(box,...args)}
+  chip(...args){return this.add(chip,...args)}
   rock(...args){return this.add(rock,...args)}
   oval(...args){return this.add(ball,...args)}
   bead(...args){return this.add(small,...args)}

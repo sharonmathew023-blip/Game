@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Batch, random, v, sin, cos, PI, max, min, clamp, SKIN, CLOTH, STEEL, EYE } from './geometry.js';
+import { Batch, random, v, sin, cos, PI, max, min, clamp, SKIN, CLOTH, STEEL, EYE } from './geometry.js?v=dz3';
 
 const blood=0x610f0a, cut=0x351512, boot=0x231e19, bone=0xbca784;
 const skins=[0xaca88d,0x8a967f,0xa4a797,0x8b7b68];
@@ -12,7 +12,7 @@ export function infected(ctx,street,index) {
   const r=random(624+index*198), b=new Batch(true), bones=[], joints={};
   function joint(name,x,y,z,parent) {
     const bone=new T.Bone();
-    bone.position.set(x,y,z);
+    bone.name=name;bone.position.set(x,y,z);
     if(parent) {
       bone.position.sub(joints[parent].rest);
       joints[parent].bone.add(bone);
@@ -142,6 +142,14 @@ export function infected(ctx,street,index) {
       shoulder.rotation.set(-(reach?1.23:.47)+.334*step-lunge*(reach?.57:1.37)+flinch*.32,-s*.156,s*(.247+.138*sin(phase+.34)));
       elbow.rotation.set(-.445-.184*cos(phase+s)-.19*flinch,s*.36,-s*.172);
       hand.rotation.set(.538+.22*sin(t*2.64+s),.1,s*.293);
+    }
+    if(actor.down){
+      const d=actor.down;
+      hips.position.y-=.72*d;spine.rotation.x+=d;head.rotation.x-=d;
+      for(const {s,thigh,shin,shoulder} of limbs){
+        thigh.rotation.x=1.43*d;shin.rotation.x=.4*d;
+        shoulder.rotation.x=-(1.72+.4*s*sway)*d;
+      }
     }
     shade.position.x=mesh.position.x;shade.position.z=mesh.position.z-.47*fall;
     shade.material.opacity=.9-fall*.24;
