@@ -1,41 +1,139 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1010">
 <title>Last Light • Dead Zone</title>
 <style>
-*{box-sizing:border-box;user-select:none;touch-action:none}
-body{margin:0;background:#090f10;color:ivory;font: bold 12px monospace;overflow:hidden;text-shadow:0 2px 6px #000}
+:root{
+  --gold:#ffb45d;--mint:#8ee0c6;
+  --left:max(4vw,env(safe-area-inset-left));--right:max(4vw,env(safe-area-inset-right));
+  --top:max(4vh,12px,env(safe-area-inset-top));--bottom:max(4vh,12px,env(safe-area-inset-bottom));
+}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+body{margin:0;overflow:hidden;overscroll-behavior:none;background:#090f10;color:#fff9eb;font:700 12px monospace;text-shadow:0 2px 5px #000}
 canvas,aside{position:fixed;inset:0;width:100%;height:100%}
-aside{pointer-events:none;background:linear-gradient(#02060588,transparent 18%,transparent 70%,#020506ca)}
-header,footer,section{position:absolute;left:max(4vw,env(safe-area-inset-left));right:max(4vw,env(safe-area-inset-right));display:flex;align-items:center;gap:12px}
-header{top:max(4vh,env(safe-area-inset-top))}footer{bottom:max(5vh,env(safe-area-inset-bottom));justify-content:space-between}
-button,a,select{pointer-events:auto;color:inherit;font:inherit;background:#0a1111b8;border:1px solid #dedfcd60;padding:11px;cursor:pointer;letter-spacing:1px;text-decoration:none;border-radius:3px}
-select{margin-left:auto;max-width:46vw;font-size:11px}
-b{color:#ffab54;letter-spacing:2px}strong{font:900 clamp(21px,3vw,38px) Arial;letter-spacing:-1px}
-section{bottom:7%;align-items:flex-start;flex-direction:column;gap:10px}
-h1{font:1000 clamp(38px,6vw,96px)/.95 Arial;letter-spacing:-.065em;margin:0}
-#start{background:#ffad51;color:#15140f;padding:14px 24px;border:0}
-p{margin:0;line-height:1.5;color:#ecebdd}#reticle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px}
-#touch,.mobile,footer,#reticle,.playing section,.playing #classic,[hidden]{display:none}
-.playing footer{display:flex}.playing #reticle{display:block}
-#touch{position:absolute;bottom:18%;left:5%;right:5%;align-items:center;gap:10px}
-#touch button{border-radius:50%;width:58px;height:58px;background:#1117}
-#touch #fire{width:77px;height:77px;border:2px solid #ffbb70}
-#stick{margin-right:auto;width:88px;height:88px;border:1px solid #fff6;border-radius:50%;display:grid;place-items:center;pointer-events:auto}
-i{display:block;width:38px;height:38px;border-radius:50%;background:#fff6}
-@media(pointer:coarse),(max-width:700px){.playing #touch{display:flex}.desktop{display:none}.mobile{display:block}header{gap:5px}select,button,a{font-size:10px;padding:9px 6px}section{bottom:5%}}
-@media(max-height:480px){section{gap:5px}h1{font-size:35px}#start{padding:10px 16px}}
-</style></head><body>
+aside{pointer-events:none;background:linear-gradient(0deg,#020707db,transparent 47%),linear-gradient(36deg,#050807bb,transparent 52%),linear-gradient(#02060584,transparent 18%)}
+.playing aside{background:linear-gradient(#020606aa,transparent 20%,transparent 74%,#020607af)}
+header,footer,section{position:absolute;left:var(--left);right:var(--right);display:flex;align-items:center;gap:12px}
+header{top:var(--top);align-items:flex-start}
+footer{bottom:var(--bottom);justify-content:space-between;align-items:flex-end}
+button,a{pointer-events:auto;color:inherit;font:inherit;border:1px solid #dedfcd65;padding:11px;background:#0a111186;cursor:pointer;letter-spacing:1px;text-decoration:none;border-radius:3px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button:active{background:#52371a99}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#classic,#pause{margin-left:auto}
+#classic{font-size:11px}
+#pause{width:44px;height:44px;display:grid;place-items:center}
+.brand,#status{color:var(--gold);letter-spacing:.19em;display:flex;align-items:center;gap:10px}
+.brand{height:36px;color:#fff6e4}
+.brand::before{content:"";width:22px;height:15px;transform:skewX(-23deg);background:repeating-linear-gradient(90deg,var(--gold) 0 5px,transparent 5px 8px)}
+section{bottom:max(7vh,var(--bottom));align-items:flex-start;flex-direction:column;gap:clamp(8px,1.75vh,18px)}
+#status{font-size:clamp(10px,1.7vh,13px)}
+#status::before{content:"";width:24px;height:2px;background:var(--gold)}
+h1{font:1000 clamp(42px,min(9.8vh,13.8vw),106px)/.88 Arial,sans-serif;letter-spacing:-.065em;margin:0}
+#start{background:var(--gold);display:flex;align-items:center;justify-content:space-between;gap:22px;padding:14px 21px;color:#14150f;border:0;font-size:13px}
+#start:not(:disabled):hover{background:#ffd297}
+#start:disabled{opacity:.6}
+p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
+#touch,.mobile,.hud,.playing section,.playing .brand,.playing #classic{display:none}
+[hidden]{display:none!important}
+.playing .hud{display:block}
+.playing footer.hud{display:flex}
+#tally{min-width:154px;line-height:1.3;font-size:11px;letter-spacing:.07em}
+#kills{font:900 20px Arial,sans-serif}
+#next{color:var(--gold);margin-top:3px;text-transform:uppercase}
+.track{display:block;height:4px;background:#f7f1dc45;margin-top:6px;overflow:hidden}
+.track i{display:block;height:100%;transform-origin:left;background:var(--gold);transition:transform .11s linear}
+#progress{transition:transform .25s}
+#notice{position:absolute;top:max(15vh,calc(var(--top) + 62px));left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;background:linear-gradient(90deg,transparent,#061010de 17% 83%,transparent);padding:8px 40px;line-height:1.55}
+#reward{color:var(--gold);text-transform:uppercase;letter-spacing:2px;font-size:14px}
+#reticle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #000)}
+#reticle svg{width:34px;height:34px;stroke-width:2}
+#reticle .mark,#reticle.zoom .cross,#reticle:not([data-hit=""]) .cross{display:none}
+#reticle:not([data-hit=""]) .mark{display:block}
+#reticle.zoom[data-hit=""]::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:3px;height:3px;background:#ff5833;border-radius:50%;box-shadow:0 0 4px #ff390a}
+#reticle[data-hit="head"]{color:var(--gold)}
+#reticle[data-hit="kill"]{color:#ff6249}
+#vitals,#reload{width:clamp(106px,14vw,170px);font-size:11px;letter-spacing:.08em}
+#vitals strong,#ammo{font:900 clamp(25px,4.4vh,40px)/1 Arial,sans-serif;letter-spacing:-.04em}
+#health{background:var(--mint)}
+#armor{color:var(--mint);white-space:nowrap}
+#vitals.critical,#reload.empty{color:#ff785a}
+.critical #health,.empty #rounds{background:#ff6448}
+#reload{border:0;background:none;text-align:right;padding:4px 0 0;text-shadow:inherit}
+#load{display:block;text-transform:uppercase;font-size:10px;margin-bottom:3px}
+#rounds{transform-origin:right;transition:none}
+#touch{position:absolute;left:max(var(--left),6vw);right:max(var(--right),7vw);bottom:max(16vh,calc(var(--bottom) + 60px));align-items:flex-end;gap:clamp(12px,2vw,25px)}
+#stick,#touch button{display:grid;place-items:center;border-radius:50%;border:1.5px solid #fff9;background:#09111164}
+#stick{margin-right:auto;width:clamp(88px,24vmin,130px);aspect-ratio:1;pointer-events:auto}
+#stick i{width:44%;aspect-ratio:1;border-radius:50%;background:#fff5;border:1px solid #fff9}
+#touch button{width:clamp(54px,14.5vmin,78px);aspect-ratio:1;padding:0;align-content:center;gap:3px;font-size:10px;text-shadow:inherit}
+#touch #fire{width:clamp(78px,21vmin,112px);border:2px solid var(--gold);box-shadow:inset 0 0 0 5px #ffb45d22}
+#fire svg{width:38%}
+#aim svg{width:42%}
+#touch #fire.held,#touch #aim[aria-pressed=true]{color:#16160e;text-shadow:none;background:var(--gold)}
+@media(any-pointer:coarse),(max-width:700px){
+  .playing #touch{display:flex}.desktop{display:none}.mobile{display:block}
+  #classic{padding:10px}section{bottom:max(5vh,var(--bottom))}
+}
+@media(max-width:520px){
+  p{max-width:33ch}#status{letter-spacing:.1em}
+  #touch{bottom:21%}#notice{font-size:11px}
+}
+@media(max-height:480px){
+  section{gap:7px}h1{font-size:clamp(32px,11vh,48px)}
+  #start{padding:10px 16px}p{font-size:11px}
+  #notice{font-size:10px;padding:5px 32px;top:var(--top)}#reward{font-size:12px}
+  #vitals,#reload{font-size:10px}#tally{font-size:10px;min-width:0}
+}
+@media(max-height:480px) and (max-width:600px){#notice{top:68px}}
+</style>
+</head>
+<body>
 <canvas aria-label="Last Light 3D street"></canvas>
 <aside>
-<header><b>07 / DZ</b><select id="stage" aria-label="Cumulative visual effects"></select><a id="classic" href="classic.html">CLASSIC</a><button id="pause" hidden>II</button></header>
-<section><b id="status">BUILDING STREET…</b><h1>LAST LIGHT</h1>
-<p class="desktop">WASD move · Mouse look · Click fire · Right click aim · R reload · P pause</p>
-<p class="mobile">Left stick moves · Drag to look · Tap ammo to reload</p>
-<button id="start" disabled>ENTER STREET ▸</button></section>
-<div id="reticle">+</div>
-<div id="touch"><div id="stick"><i></i></div><button id="aim">AIM</button><button id="fire">FIRE</button></div>
-<footer><div><b>HP </b><strong id="hp">100</strong></div><span id="kills"></span><button id="reload"><strong id="ammo">24</strong> / ∞</button></footer>
+  <header>
+    <div class="brand">DEAD ZONE</div>
+    <div class="hud" id="tally">
+      <strong id="kills">0</strong> KILLS
+      <div id="next"></div>
+      <span class="track"><i id="progress"></i></span>
+    </div>
+    <a id="classic" href="classic.html">CLASSIC</a>
+    <button id="pause" hidden aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18"><path stroke-width="3" d="M6 3v12M12 3v12"/></svg></button>
+  </header>
+  <section>
+    <div id="status" role="status">BUILDING STREET…</div>
+    <h1>LAST LIGHT</h1>
+    <p class="desktop">WASD move · Mouse look · Hold click to fire · Right click aim · R reload · P pause</p>
+    <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
+    <button id="start" disabled><span id="action">ENTER STREET</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
+  </section>
+  <div id="notice" class="hud" role="status" hidden><div id="reward"></div><div id="effect"></div></div>
+  <div id="reticle" class="hud" data-hit="">
+    <svg viewBox="-17 -17 34 34">
+      <path class="cross" d="M0-12v5M0 7v5M-12 0h5M7 0h5M0 0h.1"/>
+      <path class="mark" d="M-10-10l6 6M10 10l-6-6M-10 10l6-6M10-10l-6 6"/>
+    </svg>
+  </div>
+  <div id="touch">
+    <div id="stick" aria-label="Move"><i></i></div>
+    <button id="aim" aria-pressed="false">
+      <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M16 1v9m0 12v9M1 16h9m12 0h9M16 16h.1"/></svg>AIM
+    </button>
+    <button id="fire">
+      <svg viewBox="0 0 32 32"><g transform="rotate(38 16 16)"><path d="M11 13v12h10V13zM12 13Q12 5 16 2Q20 5 20 13M11 29h10"/></g></svg>FIRE
+    </button>
+  </div>
+  <footer class="hud">
+    <div id="vitals"><div id="armor"></div><strong id="hp">100</strong> HP<span class="track"><i id="health"></i></span></div>
+    <button id="reload" aria-label="Reload">
+      <span id="load">Carbine</span><strong id="ammo">24</strong> / <span id="capacity">24</span>
+      <span class="track"><i id="rounds"></i></span>
+    </button>
+  </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
 <script type="module" src="street/main.js"></script>

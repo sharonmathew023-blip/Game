@@ -110,9 +110,11 @@ export function carbine(ctx){
       (-.275+sin(t*2.27)*.003+stride*.012*cos(steps*2)+lagY)*(1-aim)-.148*aim-.136*down,
       -.034+.068*recoil-.051*down);
     gun.position.copy(position).applyQuaternion(ctx.camera.quaternion).add(ctx.camera.position);
-    gun.rotation.set(.083*weight+.066*recoil-.36*down,.143*a*weight+.38*down,
+    gun.rotation.set(.083*weight+.066*recoil*weight-.36*down,.143*a*weight+.38*down,
       (-.064+stride*.03*sin(steps))*weight-.81*down,'YXZ');
     gun.quaternion.premultiply(ctx.camera.quaternion);
+    flare.scale.setScalar(1-.38*aim);
+    flare.position.z=-.937*(1-flare.scale.z);
     flare.visible=ctx.uniforms.flash.value>.13;
   }
   return {gun,move};

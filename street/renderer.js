@@ -36,7 +36,7 @@ export function rendererFor(canvas) {
   const target=makeTarget(true), mist=makeTarget(), bright=makeTarget(), blur=makeTarget();
   target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
   const uniforms={
-    stage:u(12),time:u(0),field:seed,sky:u(env.texture),
+    time:u(0),field:seed,sky:u(env.texture),
     concrete:u(weathering(false)),asphalt:u(weathering(true)),
     lamps:u([v(-2.59,5.35,-9),v(3.63,5.56,-13.6)]),
     head:u([v(),v()]),beamDir:u(v()),tails:u([v(),v()]),barrel:u(v(4.25,1.1,-6.35)),
@@ -105,15 +105,13 @@ export function rendererFor(canvas) {
         sum=0;samples=0;
       }
     }
-    const stage=uniforms.stage.value;
     uniforms.time.value=time;
     const lamp=(t)=>1+.042*sin(t*39.)+.026*cos(t*61.)-(sin(t*2.14)+cos(t*3.044)>1.63?.34+.264*sin(50*t):0);
     uniforms.power.value.set(lamp(time),lamp(time+7.44));
     for(let i=0;i<2;i++)lights[i].intensity=uniforms.power.value.getComponent(i);
-    renderer.shadowMap.autoUpdate=stage>=6;
     camera.updateMatrixWorld();
     uniforms.orient.value.setFromMatrix4(camRot.extractRotation(camera.matrixWorld));
-    const tan=Math.tan(camera.fov*Math.PI/360);
+    const tan=1/camera.projectionMatrix.elements[5];
     uniforms.frustum.value.set(tan*camera.aspect,tan);
     uniforms.flashPoint.value.copy(camera.position).addScaledVector(camera.getWorldDirection(dir),.83);
     // Both passes share a colour target. Reserve the first slice of depth for the arms.
@@ -124,15 +122,12 @@ export function rendererFor(canvas) {
     gl.depthRange(0,.53);
     renderer.render(gunScene,gunCamera);
     gl.depthRange(0,1);
-    if(stage>=10) {
-      // The full-screen ortho camera has no world pose, so use the FPS origin.
-      ortho.position.copy(camera.position);
-      drawPass(mist,fogPass);
-      ortho.position.setScalar(0);
-    }
-    if(stage>=5) {
-      drawPass(bright,blurX); drawPass(blur,blurY);
-    }
+    // Integrate the mist from the player's position, including when zoomed in.
+    ortho.position.copy(camera.position);
+    drawPass(mist,fogPass);
+    ortho.position.setScalar(0);
+    drawPass(bright,blurX);
+    drawPass(blur,blurY);
     drawPass(null,finalPass);
   }
   return {renderer,render,scene,gunScene,camera,gunCamera,world,weapon,uniforms,lights};
