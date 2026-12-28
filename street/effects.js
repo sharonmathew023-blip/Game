@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {drawn, random, v, sin, cos, PI, clamp} from './geometry.js?v=dz3';
+import {drawn, random, v, sin, cos, PI, clamp} from './geometry.js?v=dz5';
 
 function splatter(isBlood,seed) {
   const r=random(seed);

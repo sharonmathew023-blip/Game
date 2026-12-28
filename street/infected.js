@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Batch, random, v, sin, cos, PI, max, min, clamp, SKIN, CLOTH, STEEL, EYE } from './geometry.js?v=dz3';
+import { Batch, random, v, sin, cos, PI, max, min, clamp, SKIN, CLOTH, STEEL, EYE } from './geometry.js?v=dz5';
 
 const blood=0x610f0a, cut=0x351512, boot=0x231e19, bone=0xbca784;
 const skins=[0xaca88d,0x8a967f,0xa4a797,0x8b7b68];

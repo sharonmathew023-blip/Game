@@ -1,5 +1,5 @@
-import {FIREBASE_CONFIG} from './firebase-config.js?v=dz1';
-import {cleanNickname,NICK_MAX} from './progress.js?v=dz1';
+import {FIREBASE_CONFIG} from './firebase-config.js?v=dz5';
+import {cleanNickname,NICK_MAX} from './progress.js?v=dz5';
 
 // Optional cloud layer. Firebase is loaded from its CDN only when a web config
 // is present and a player signs in. Guests never touch the network.

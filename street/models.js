@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {v,sin,cos,PI,clamp,CLOTH,SKIN,EYE} from './geometry.js?v=dz3';
+import {v,sin,cos,PI,clamp,CLOTH,SKIN,EYE} from './geometry.js?v=dz5';
 
 // The two bundled GLBs use one primitive, tightly packed accessors, a single
 // skin and evenly spaced LINEAR channels. Read these directly to share buffers.

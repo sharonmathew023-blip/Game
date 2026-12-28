@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { field, weathering, v, min, max, clamp, sin, cos } from './geometry.js?v=dz3';
-import * as shader from './shaders.js?v=dz3';
+import { field, weathering, v, min, max, clamp, sin, cos } from './geometry.js?v=dz5';
+import * as shader from './shaders.js?v=dz5';
 
 const u=value=>({value});
 export function rendererFor(canvas) {

@@ -42,14 +42,14 @@ void main(){
   float haze=smoothstep(.0,.11,h);
   float sun=length(d-normalize(vec3(.057,.205,-1.)));
   float glow=exp(-sun*4.6);
-  vec3 orange=vec3(1.75,.445,.131)*(.65+.54*glow);
-  vec3 red=vec3(.95,.119,.044);
+  vec3 orange=vec3(.030,.045,.085);
+  vec3 red=vec3(.012,.020,.046);
   vec3 color=mix(orange,red,smoothstep(.03,.37,h));
-  color=mix(color,vec3(.12,.054,.069),smoothstep(.3,.86,h));
-  color+=vec3(1.12,.66,.31)*glow+vec3(2.,1.4,.63)*(1.-smoothstep(.028,.033,sun));
-  vec3 cloud=mix(vec3(.37,.070,.052),vec3(.049,.046,.067),smoothstep(.41,.78,density));
+  color=mix(color,vec3(.003,.005,.016),smoothstep(.3,.86,h));
+  color+=vec3(.08,.11,.18)*glow+vec3(.8,.9,1.1)*(1.-smoothstep(.028,.033,sun));
+  vec3 cloud=mix(vec3(.022,.028,.044),vec3(.006,.008,.015),smoothstep(.41,.78,density));
   color=mix(color,cloud,haze*smoothstep(.41,.67,density));
-  color+=vec3(.43,.105,.029)*haze*smoothstep(.24,.5,density)*(1.-smoothstep(.49,.58,density))*(1.-h);
+  color+=vec3(.015,.022,.040)*haze*smoothstep(.24,.5,density)*(1.-smoothstep(.49,.58,density))*(1.-h);
   color=mix(vec3(.09,.095,.105),color,smoothstep(-.15,.009,d.y));
   gl_FragColor=vec4(color,1.);
 }`;
@@ -215,9 +215,9 @@ void main(){
     }
   #endif
   float fres=pow(1.-max(0.,dot(norm,V)),3.);
-  vec3 sunset=vec3(1.,.353,.157);
+  vec3 sunset=vec3(.10,.15,.27);
   vec3 key=normalize(vec3(.23,.42,-.93));
-  vec3 light=vec3(.204,.267,.30)*(.94+.36*norm.y);
+  vec3 light=vec3(.045,.062,.095)*(.94+.36*norm.y);
   light+=sunset*(.13+.45*max(dot(norm,key),0.));
   vec3 p0=pool(lamps[0],norm,V,s0,power.x,gloss), p1=pool(lamps[1],norm,V,s1,power.y,gloss);
   light+=p0+p1;
@@ -268,9 +268,9 @@ void main(){
   light+=lightning*vec3(.46,.61,.92)*(.54+max(0.,norm.y));
   if(torch&&!viewModel){
     vec3 forward=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
-    float beam=cone(wp,cameraPosition,forward,.32,20.);
+    float beam=cone(wp,cameraPosition,forward,.40,30.);
     float halo=cone(wp,cameraPosition,forward,.58,12.);
-    light+=vec3(1.,.95,.82)*(beam*.64+halo*.12)*(.24+.76*max(0.,dot(norm,V)))*atten(cameraPosition-wp,.024);
+    light+=vec3(1.,.95,.82)*(beam*1.7+halo*.22)*(.24+.76*max(0.,dot(norm,V)))*atten(cameraPosition-wp,.012);
   }
   light+=flash*vec3(1.23,.84,.47)*atten(flashPoint-wp,.45);
   // Roll off the near beam on skin so facial detail survives at arm's length.

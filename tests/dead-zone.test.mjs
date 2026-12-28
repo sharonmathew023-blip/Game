@@ -364,7 +364,7 @@ test('each Kerala area builds with supplies, barrels, lights and clear cover',as
     for(const id of AREA_ORDER){
       const a=buildArea(ctx,id),b=KERALA[id].bounds;
       assert.equal(a.lamps.length,2,id+' needs two lamps');
-      assert.equal(a.supplies.length,4,id+' supplies');
+      assert.equal(a.supplies.length,7,id+' supplies');
       assert.equal(a.barrels.length,3,id+' barrels');
       assert.equal(typeof a.shade,'function');
       assert.ok(a.obstacles.length>=3,id+' needs cover');
@@ -691,7 +691,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v2'/);
+  assert.match(sw,/const VERSION='dz-v3'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);

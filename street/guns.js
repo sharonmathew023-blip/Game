@@ -16,7 +16,10 @@ export const GUNS={
     name:'Sniper',short:'SNIPER',mag:5,reserve:20,damage:7,head:14,
     interval:1.2,reloadTime:2.2,pellets:1,pierce:2,recoil:1.9,spread:.18,
     unlockWave:6,falloff:false
-  }
+  },
+  smg:{name:'SMG',short:'SMG',mag:36,reserve:144,damage:.8,head:2.4,interval:.08,reloadTime:1.1,pellets:1,pierce:1,recoil:.6,spread:1.6,unlockWave:99,falloff:false},
+  dmr:{name:'Marksman',short:'DMR',mag:12,reserve:60,damage:3,head:8,interval:.34,reloadTime:1.6,pellets:1,pierce:2,recoil:1.3,spread:.4,unlockWave:99,falloff:false},
+  lmg:{name:'LMG',short:'LMG',mag:60,reserve:120,damage:1.2,head:3,interval:.11,reloadTime:2.8,pellets:1,pierce:1,recoil:1.2,spread:1.4,unlockWave:99,falloff:false}
 };
 
 // Guns unlock by wave in Endless, or earlier with enough kills on any mode.

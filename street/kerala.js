@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import {Batch, drawn, random, sin, cos, PI, WALL, ROAD, RUST, GLASS, STEEL, LIGHT, NEON, PAINT, BRICK, CLOTH} from './geometry.js?v=dz3';
-import {group, plane, iron, dark} from './blocks.js?v=dz3';
+import {Batch, drawn, random, sin, cos, PI, WALL, ROAD, RUST, GLASS, STEEL, LIGHT, NEON, PAINT, BRICK, CLOTH} from './geometry.js?v=dz5';
+import {group, plane, iron, dark} from './blocks.js?v=dz5';
 
 // Four monsoon areas. Each keeps the shared corridor facts so waves, spawns and
 // navigation work the same way, but it has its own bounds, mood and cover.
@@ -8,25 +8,25 @@ export const KERALA={
   village:{
     id:'village',name:'Village Junction',ml:'നാട്ടിൻ ജംഗ്ഷൻ',tag:'CHAYAKKADA · AUTOS · BUS',
     note:'Open junction. Autos and a parked bus give hard cover.',
-    bounds:{xMin:-4.95,xMax:4.95,zMin:-18,zMax:12},
+    bounds:{xMin:-16,xMax:16,zMin:-42,zMax:15},
     mods:{move:1,fog:.86,rain:1.1,frog:.6}
   },
   paddy:{
     id:'paddy',name:'Paddy Fields',ml:'നെൽപ്പാടം',tag:'BUNDS · COCONUT TREES · PUMP HOUSE',
     note:'Narrow mud bunds. Deep paddy water on both sides. Slow footing.',
-    bounds:{xMin:-2.3,xMax:2.3,zMin:-18,zMax:12},
+    bounds:{xMin:-9,xMax:9,zMin:-42,zMax:15},
     mods:{move:.84,fog:1.05,rain:1.28,frog:1.2}
   },
   backwaters:{
     id:'backwaters',name:'Backwaters',ml:'കായലോരം',tag:'JETTY · HOUSEBOAT · CANOES',
     note:'A narrow wooden jetty over black water. Heavy rain and lantern light.',
-    bounds:{xMin:-2.4,xMax:2.4,zMin:-18,zMax:12},
+    bounds:{xMin:-10,xMax:10,zMin:-42,zMax:15},
     mods:{move:1.02,fog:1,rain:1.35,frog:1.4}
   },
   munnar:{
     id:'munnar',name:'Munnar Tea Estate',ml:'തേയിലത്തോട്ടം',tag:'SLOPES · MIST · TIN SHED',
     note:'Tea terraces climb into thick mist. Wet slope slows the pace.',
-    bounds:{xMin:-4.4,xMax:4.4,zMin:-18,zMax:12},
+    bounds:{xMin:-10,xMax:10,zMin:-42,zMax:15},
     mods:{move:.92,fog:1.85,rain:1.2,frog:.4}
   }
 };
@@ -128,6 +128,17 @@ function finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps,fire,e
     return mesh;
   });
   const barrelList=addBarrels(root,world,r,barrelSpots,obstacles,hard);
+  const wide=new Batch(),edge=extra.bounds.xMax;
+  for(let i=0;i<22;i++){
+    const x=(i%2?1:-1)*r(5.8,edge-1),z=-38+i*2.3;
+    if(i%3){wide.box(x,.5,z,1,1,1,0x5c4a33,CLOTH,0,.3);wide.box(x,1.2,z,.6,.4,.6,0x463725,CLOTH)}
+    else wide.rock(x,.45,z,.9,.8,.9,0x4f4a45,WALL);
+    obstacles.push({x,z,w:.55,d:.55,yaw:0});
+  }
+  hard.push(wide.mesh(root,world,true));
+  if(crate)for(const [x,z] of [[edge-2,-30],[2-edge,-22],[edge-2,8]]){
+    const m=crate.clone();m.position.set(x,0,z);m.userData.wait=0;root.add(m);crateList.push(m);
+  }
   for(const mesh of hard)mesh.geometry.computeBoundingBox();
   ctx.scene.updateMatrixWorld();
   return {root,hard,glass,obstacles,shade,supplies:crateList,barrels:barrelList,lamps,fire:[0,-60,0],...extra};
@@ -219,7 +230,7 @@ function village(ctx){
   const base=new Batch(),ruins=new Batch(),detail=new Batch();
 
   // Red laterite earth road with a junction crossing at z=-4.
-  base.box(0,-.085,-14,12.2,.17,64,0x8a5438,ROAD);
+  base.box(0,-.085,-14,44,.17,70,0x8a5438,ROAD);
   base.box(0,.004,-4,12.2,.035,7.6,0x925a3c,ROAD);
   // wet tyre ruts and red-soil puddles
   for(const s of [-1,1])for(let z=-40;z<16;z+=2.2){
@@ -227,45 +238,12 @@ function village(ctx){
   }
   for(const [x,z] of [[-1.2,-14.5],[2.2,-8.4],[-2.6,1.8],[.8,6.5]])base.box(x,.028,z,1.6,.012,1.1,0x5e4a3a,GLASS,0,0,r(0,2));
 
-  // Laterite compound walls on both sides, with three spawn gaps.
-  const walls=[];
-  for(const side of [-1,1]){
-    let start=-45;
-    for(const z of OPENINGS){
-      walls.push([side,start,z-1.05]);start=z+1.05;
-    }
-    walls.push([side,start,17]);
-  }
-  for(const [side,z0,z1] of walls){
-    const x=side*6.15,mid=(z0+z1)/2,len=z1-z0;
-    base.box(side*8.6,-.06,mid,4.6,.14,len,0x69452f,ROAD);
-    ruins.box(x,.62,mid,.36,1.24,len,0x9a553a,BRICK);
-    ruins.box(x,1.29,mid,.5,.13,len+.08,0x7a4230,BRICK);
-    for(let z=z0+.3;z<z1;z+=2.45){
-      ruins.box(x,.86,z,.56,1.72,.56,0x8a4b33,BRICK);
-      ruins.box(x,1.78,z,.68,.12,.68,0x6c3827,BRICK);
-    }
-    for(let i=0;i<Math.round(len/3);i++){
-      ruins.rock(x+r(-.15,.15),1.36+r(0,.08),z0+r(0,len),r(.1,.24),r(.07,.16),r(.1,.25),r()<.5?0x7a4230:0x9a553a,BRICK,r(),r(),r());
-    }
-    // grass tufts at the foot
-    for(let i=0;i<Math.round(len*3);i++){
-      const z=z0+r(0,len),gx=x+side*r(.2,.5);
-      detail.rod([gx,0,z],[gx+r(-.1,.1),r(.1,.34),z+r(-.1,.1)],.028,0x5b7a3a,CLOTH,.004,4);
-    }
-  }
-  // Spawn lanes behind the wall gaps.
-  for(const side of [-1,1])for(const z of OPENINGS){
-    base.box(side*8.9,-.05,z,3.6,.15,1.95,0x3a2a22,ROAD);
-    ruins.box(side*7.6,1.7,z+.98,.3,3.4,3.6,0x7c4c35,BRICK);
-    ruins.box(side*7.6,1.7,z-.98,.3,3.4,3.6,0x7c4c35,BRICK);
-  }
   base.mesh(root,world,false);
 
   // Far silhouettes: coconut groves, house roofs and a distant hill line.
   const far=new Batch();
   for(let i=0;i<20;i++){
-    const x=r(-28,28),z=r(-56,-26),h=r(3.6,8.5);
+    const x=r(-28,28),z=r(-70,-52),h=r(3.6,8.5);
     far.box(x,h*.45,z,r(4,8),h,r(4,7),0x5d4c42,WALL);
     far.box(x,h*.94,z,r(4.6,8.6),r(.6,1.4),r(4.6,7.6),0x7a3a27,WALL,0,0,0);
   }
@@ -386,7 +364,7 @@ function village(ctx){
     banana(plants,x,z,h,r);
   }
   for(const [s,z] of [[-1,-12],[1,-12],[-1,-1],[1,-1],[-1,10],[1,10]]){
-    const x=s*9.9,lit=(s<0?z:-z)<-4;
+    const x=s*20,lit=(s<0?z:-z)<-4;
     plants.box(x,1.35,z,4.2,2.7,5.4,r()<.5?0xbfb49a:0xa89a80,WALL);
     plants.box(x,2.76,z,4.36,.16,5.56,0x8d8170,WALL);
     tiledRoof(plants,x,2.86,z,4.9,5.9,1.05,r()<.5?0xa64a29:0x93422a);
@@ -498,7 +476,7 @@ function paddy(ctx){
   }
   // Banana clumps on the bund edge and tiled farmhouses across the fields.
   for(const [x,z,h] of [[-3.15,-2.6,2.1],[3.2,-15.8,2.2],[-3.2,6.4,2.3],[3.1,9.4,2.0],[-3.0,11.4,2.2]])banana(stuff,x,z,h,r);
-  for(const [x,z] of [[8.6,-1.6],[-8.8,-11.2]]){
+  for(const [x,z] of [[13,-1.6],[-13,-11.2]]){
     stuff.box(x,1.3,z,4.0,2.6,5.0,0xb7ab90,WALL);
     tiledRoof(stuff,x,2.62,z,4.7,5.7,1.0,0x9c4528);
     const fx=x-Math.sign(x)*1.94;
@@ -573,8 +551,11 @@ function backwaters(ctx){
     for(const x of [3.2,5.0,6.8,8.8])for(const dz of [-.95,.95])wood.rod([s*x,-1.3,z+dz],[s*x,.04,z+dz],.09,0x3b2e22,CLOTH,.08,7);
     for(const dz of [-.92,.92])wood.rod([s*2.9,.72,z+dz],[s*9.3,.72,z+dz],.035,0xa58a61,CLOTH,.035,5);
   }
+  wood.box(0,-.045,-14,21,.1,63,0x5f4933,WALL);
+  for(const [x,z] of [[3.9,-4.4],[-3.8,-13.6],[3.7,6.4]])obstacles.push({x,z,yaw:0,w:.4,d:1.7});
+  obstacles.push({x:4.75,z:-11.2,yaw:0,w:1.3,d:3.6});
   // Rope railings on the jetty, with gaps at the walkways.
-  for(const s of [-1,1]){
+  for(const s of []){
     let prev=null;
     for(let z=-44;z<17;z+=2.15){
       if(OPENINGS.some(o=>Math.abs(o-z)<1.6)){prev=null;continue}
@@ -701,10 +682,10 @@ function munnar(ctx){
   const base=new Batch(),stuff=new Batch(),detail=new Batch();
 
   // Wet estate road with red mud shoulders.
-  base.box(0,-.085,-14,11.4,.17,64,0x5d4a3a,ROAD);
-  base.box(0,.03,-14,9.6,.035,64,0x6c5642,ROAD);
+  base.box(0,-.085,-14,24,.17,70,0x5d4a3a,ROAD);
+  base.box(0,.03,-14,22,.035,70,0x6c5642,ROAD);
   for(const s of [-1,1]){
-    base.box(s*4.9,.02,-14,.9,.22,64,0x7c4c33,ROAD);
+    base.box(s*10.9,.02,-14,.9,.22,64,0x7c4c33,ROAD);
     for(let z=-44;z<17;z+=1.6){
       base.box(s*r(2.4,4.1),.056,z,r(.7,1.5),.018,r(.9,1.6),0x544232,PAINT,0,0,r(-.05,.05));
     }
@@ -712,7 +693,7 @@ function munnar(ctx){
   // Terraced tea slopes climbing on both sides.
   for(const s of [-1,1]){
     for(let tier=0;tier<5;tier++){
-      const x=s*(5.5+tier*2.15),top=.85+tier*.92,width=2.3,depth=72;
+      const x=s*(12+tier*2.15),top=.85+tier*.92,width=2.3,depth=72;
       base.box(x,top/2-.45,-14,width,top+.9,depth,0x5a4132,WALL);
       base.box(x-s*width*.46,top+.1,-14,.22,.24,depth,0x6f4a36,BRICK);
       // rounded tea bushes in rows on each terrace
@@ -733,7 +714,7 @@ function munnar(ctx){
     }
     // far misty ridge silhouette
     for(let i=0;i<6;i++){
-      const x=s*(15+i*2.4),h=10+i*3.1;
+      const x=s*(24+i*2.4),h=10+i*3.1;
       base.box(x,h/2-1,-14,7.4,h,72,0x2b3330,WALL);
     }
   }

@@ -1,4 +1,4 @@
-import {clamp} from './geometry.js?v=dz3';
+import {clamp} from './geometry.js?v=dz5';
 
 export const profiles={
   walker:{hp:3,speed:.85,size:1,damage:15},
@@ -9,13 +9,19 @@ export const profiles={
 
 // Keep the first line in view. Reinforcements alternate cover, flanks,
 // and a position behind the actual heading, not a fixed end of the street.
-export function entry(serial,player,yaw,obstacles,horde,random=Math.random){
+export function entry(serial,player,yaw,obstacles,horde,random=Math.random,bounds=null){
   const away=([x,z])=>Math.hypot(x-player.x,z-player.z)>7&&
     horde.every(a=>a.hp<=0||Math.hypot(x-a.mesh.position.x,z-a.mesh.position.z)>1.5);
   const choose=points=>{
     const valid=points.filter(away);
     return valid[Math.floor(random()*valid.length)];
   };
+  if(bounds)for(let i=0;i<40;i++){
+    const a=random()*Math.PI*2,d=10+random()*11;
+    const x=clamp(player.x+Math.sin(a)*d,bounds.xMin+.5,bounds.xMax-.5);
+    const z=clamp(player.z+Math.cos(a)*d,bounds.zMin+.5,bounds.zMax-.5);
+    if(away([x,z]))return [x,z,'street'];
+  }
   const mid=clamp(player.z-16,-40,12);
   if(serial%4===0){
     const option=choose([-17.6,-6.5,4.5].flatMap(z=>[[-9,z],[9,z]]));
