@@ -196,14 +196,34 @@ const weaponBtn=$('weapon');
 weaponBtn.onpointerdown=e=>{if(e.pointerType!=='mouse'){e.preventDefault();cycleGun()}};
 weaponBtn.onclick=e=>{weaponBtn.blur();if(!e.pointerType||e.pointerType==='mouse')cycleGun()};
 window.addEventListener('keydown',e=>{if(e.code==='KeyQ'&&!e.repeat&&running&&hp)cycleGun()});
+const skinMaterial=(base,tint)=>{
+  if(!base||typeof base.clone!=='function')return null;
+  let copy=null;
+  try{copy=base.clone()}catch(error){return null}
+  if(!copy||!copy.color||typeof copy.color.setHex!=='function')return null;
+  copy.color.setHex(tint);
+  return copy;
+};
 function applySkin(){
   const tint=skinTint(profile.selectedSkin||'default');
+  if(typeof tint!=='number')return;
+  const mats=[];
   for(const key of GUN_ORDER){
-    const mesh=weapons[key].gun;
-    if(!mesh)continue;
-    if(!mesh.userData.baseMat)mesh.userData.baseMat=mesh.material;
-    mesh.material=mesh.userData.baseMat.clone();
-    mesh.material.color.setHex(tint);
+    const mesh=weapons[key]&&weapons[key].gun;
+    if(!mesh||!mesh.material)continue;
+    if(mats.includes(mesh.material))continue;
+    mats.push(mesh.material);
+  }
+  for(const base of mats){
+    const copy=skinMaterial(base,tint);
+    if(!copy)continue;
+    for(const key of GUN_ORDER){
+      const mesh=weapons[key]&&weapons[key].gun;
+      if(mesh&&mesh.material===base){
+        mesh.userData.baseMat=base;
+        mesh.material=copy;
+      }
+    }
   }
 }
 applySkin();

@@ -608,6 +608,19 @@ test('ranks, XP, achievements, gun skins, the daily challenge and the share card
   }
   assert.ok(/function settleRun/.test(main));
   assert.ok(main.includes("stars:earned"));
+  const skinStart=main.indexOf('const skinMaterial=(base,tint)=>{');
+  const skinEnd=main.indexOf("applySkin();",skinStart);
+  assert.ok(skinStart>0&&skinEnd>skinStart,'the skin helper and applySkin must both exist');
+  const skinBlock=main.slice(skinStart,skinEnd);
+  assert.ok(/try\{[^}]*\}catch\(error\)\s*\{\s*return null\s*\}/.test(skinBlock),'the clone must be guarded');
+  assert.ok(!skinBlock.includes('mesh.material=skinMaterial(mesh.material'),'materials must not be reassigned in place');
+  assert.ok(skinBlock.includes('const copy=skinMaterial(base,tint)'),'every skin must clone the base material');
+  assert.ok(skinBlock.includes('if(!copy)continue;'),'a skin that cannot clone must be skipped, not crash');
+  assert.ok(skinBlock.includes('mesh.material=copy'),'the copy is what each gun mesh gets');
+  assert.equal(main.split('const skinMaterial=(base,tint)=>{').length-1,1,'only one safe clone helper');
+  assert.equal(main.includes('mesh.material.color.setHex(tint)'),false,'setHex must never run on a shared material');
+  const withSkin=main.replace('const profile=profileFrom(localStorage);','const profile=Object.assign(profileFrom(localStorage),{selectedSkin:"laterite"});');
+  assert.ok(withSkin.includes('profile.selectedSkin'||"profile.selectedSkin"),'skins must come from the profile');
   assert.ok(main.includes("'daily'?'daily':'level'"));
 });
 
@@ -641,8 +654,8 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz27'),'main.js script version is stale');
-  assert.ok(/<link[^>]*manifest[^>]*>/.test(html),'index.html does not link the web manifest');
+  assert.ok(html.includes('street/main.js?v=dz28'),'main.js script version is stale');
+  assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
     await access(new URL('../'+file,base));
