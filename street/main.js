@@ -12,23 +12,39 @@ import {effects} from './effects.js?v=dz4';
 import {armory} from './weapon.js?v=dz4';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js?v=dz2';
-import {streetAudio} from './audio.js?v=dz7';
-import {controls} from './controls.js?v=dz3';
+import {streetAudio} from './audio.js?v=dz8';
+import {controls} from './controls.js?v=dz4';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
 import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz2';
+import {settingsFrom,saveSettings} from './settings.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
-const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx, street=city(ctx), weapons=armory(ctx), fx=effects(ctx);
+const statusEl=$('status');
+function loading(percent){statusEl.textContent='LOADING '+percent+'%';return new Promise(r=>requestAnimationFrame(()=>r()))}
+await loading(8);
+const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx;
+await loading(20);
+const street=city(ctx);
+await loading(38);
+const weapons=armory(ctx), fx=effects(ctx);
 let gun=weapons.rifle;
-const models=await loadModels(),bodies=ragdolls(ctx.scene);
+await loading(52);
+const models=await loadModels();
+await loading(64);
+const bodies=ragdolls(ctx.scene);
 const BOSS_INDEX=8;
 const horde=['walker','walker','runner','walker','tank','walker','runner','walker','boss'].map((kind,i)=>{
   const source=kind==='boss'?'tank':kind;
   return models[source]?zombie(ctx,street,i,kind,models[source]):Object.assign(infected(ctx,street,i),{kind});
 });
 
+await loading(80);
+const savedSettings=settingsFrom(localStorage);
+let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity;
 const sound=streetAudio(camera,horde,$("audio"));
+sound.setVolume(volume);
+await loading(88);
 const weather=storm(ctx,sound);
 const floatBox=$('floaters'),floaters=[];
 for(let i=0;i<12;i++){
@@ -70,14 +86,15 @@ try{best=bestFrom(localStorage)}catch{}
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
   sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
-  playing:()=>running,toggle:mouse=>play(!running,mouse),refill
+  playing:()=>running,toggle:mouse=>play(!running,mouse),refill,
+  sensitivity:()=>sensitivity
 });
 
 function light(on){
   u.torch.value=on;
   $('torch').setAttribute('aria-pressed',String(on));
 }
-const presets=[...document.querySelectorAll('#quality button')];
+const presets=[...document.querySelectorAll('#qualityPick button')];
 function preset(level){
   if(!presets[level])return;
   if(u.quality.value!==level)ctx.quality(level);
@@ -89,6 +106,31 @@ presets.forEach((el,i)=>el.onclick=()=>{
 });
 preset(u.quality.value);
 try{preset(parseInt(localStorage.getItem('dz-quality'),10))}catch{}
+const volumeInput=$('volume'),volumeVal=$('volume-val'),sensInput=$('sens'),sensVal=$('sens-val');
+function syncSettings(){
+  volumeInput.value=String(Math.round(volume*100));volumeVal.textContent=Math.round(volume*100)+'%';
+  sensInput.value=String(Math.round(sensitivity*100));sensVal.textContent=sensitivity.toFixed(1)+'x';
+}
+function setVolume(value){
+  volume=Math.min(1,Math.max(0,value));
+  sound.setVolume(volume);syncSettings();saveSettings(localStorage,{volume,sensitivity});
+}
+function setSensitivity(value){
+  sensitivity=Math.min(2.2,Math.max(.4,value));
+  syncSettings();saveSettings(localStorage,{volume,sensitivity});
+}
+volumeInput.oninput=()=>{volume=Math.min(1,Math.max(0,Number(volumeInput.value)/100));volumeVal.textContent=Math.round(volume*100)+'%';sound.setVolume(volume);saveSettings(localStorage,{volume,sensitivity})};
+sensInput.oninput=()=>{sensitivity=Math.min(2.2,Math.max(.4,Number(sensInput.value)/100));sensVal.textContent=sensitivity.toFixed(1)+'x';saveSettings(localStorage,{volume,sensitivity})};
+volumeInput.onchange=sensInput.onchange=()=>syncSettings();
+function openSettings(){
+  if(running)return;
+  syncSettings();$('settings').hidden=false;
+}
+function closeSettings(){$('settings').hidden=true}
+$('settingsBtn').onclick=e=>{e.currentTarget.blur();openSettings()};
+$('settings-close').onclick=e=>{e.currentTarget.blur();closeSettings()};
+$('settingsDone').onclick=e=>{e.currentTarget.blur();closeSettings()};
+syncSettings();
 const shakeBtn=$('shake');
 function showShake(){
   shakeBtn.textContent='Shake: '+(shakeOn?'ON':'OFF');
@@ -105,6 +147,7 @@ function showWeapon(){
   const btn=$('weapon');
   btn.textContent=stats?stats.short:'RIFLE';
   btn.setAttribute('aria-label','Switch gun: '+(stats?stats.name:'Rifle'));
+  $('reload').dataset.gun=gunId;
 }
 function saveGunAmmo(){ammoState[gunId]={ammo,reserve}}
 function selectGun(id,force=false){
@@ -255,8 +298,9 @@ function reset(){
 }
 reset();
 function play(on,mouse=false){
-  if(on&&!hp)reset();
+  if(on&&(!started||!hp))reset();
   running=on;started=true;
+  $('settings').hidden=true;
   if(on)recordBest();
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
@@ -571,6 +615,11 @@ function frame(now){
   camera.rotation.set(pitch+kick+.039*u.wound.value+sin(time*67)*.014*tremble,
     yaw+drift+sin(time*83+1.7)*.011*tremble,
     .033*u.wound.value+sin(time*71+3.1)*.008*tremble);
+  if(!started){
+    const t=time*.32;
+    player.set(sin(t*.33)*1.35,1.72+.08*sin(t*.57),1.2+sin(t*.18)*2.2);
+    camera.rotation.set(-.07+sin(t*.24)*.025,.16+sin(t*.19)*.24,0);
+  }
   deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);waveBanner=max(0,waveBanner-real);
   updateFloats(active);
   // Carry fractional cooldown across frames for a steady fire rate at low FPS.
@@ -627,7 +676,9 @@ function frame(now){
   ctx.render(time,elapsed);
   requestAnimationFrame(frame);
 }
+await loading(94);
 frame(last);
+await loading(100);
 $('status').textContent='NIGHTFALL   /   SURVIVAL';
 showBest();
 $('start').disabled=false;

@@ -4,6 +4,7 @@ import {award,loadout,takeDamage,shopTracks,shopCost,buyShop} from '../street/up
 import {controls} from '../street/controls.js';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from '../street/waves.js';
 import {GUNS,GUN_ORDER,gunStats,hitDamage,unlockedGun} from '../street/guns.js';
+import {settingsFrom,saveSettings,cleanVolume,cleanSensitivity} from '../street/settings.js';
 
 test('milestones apply exactly once and a new run starts fresh',()=>{
   const kit=loadout(), earned=[];
@@ -245,6 +246,36 @@ test('bone hits include rounded ends and exclude targets behind the camera',()=>
   ray.origin.y=1;
   ray.direction.z=1;
   assert.equal(capsule(ray,start,end,.18),Infinity);
+});
+
+test('settings clamp volume and sensitivity and survive bad storage',()=>{
+  assert.equal(cleanVolume(2),1);
+  assert.equal(cleanVolume(-1),0);
+  assert.equal(cleanVolume('oops'),.8);
+  assert.equal(cleanSensitivity(9),2.2);
+  assert.equal(cleanSensitivity(.1),.4);
+  assert.equal(cleanSensitivity('oops'),1);
+  const memory={};
+  const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  saveSettings(store,{volume:.35,sensitivity:1.6});
+  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6});
+  const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
+  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1});
+  assert.doesNotThrow(()=>saveSettings(blocked,{volume:.5,sensitivity:2}));
+});
+
+test('sensitivity scales touch look by the chosen factor',()=>{
+  const win=globalThis.window=new EventTarget();
+  globalThis.document=new EventTarget();
+  globalThis.innerWidth=800;globalThis.innerHeight=360;
+  const bCanvas=element(),fCanvas=element();
+  const b=controls({canvas:bCanvas,stick:element(),aim:element(),fire:element(),pause:element(),reload:element(),playing:()=>true});
+  const f=controls({canvas:fCanvas,stick:element(),aim:element(),fire:element(),pause:element(),reload:element(),playing:()=>true,sensitivity:()=>1.5});
+  send(bCanvas,'pointerdown',11,300,100);send(win,'pointermove',11,340,100);
+  send(fCanvas,'pointerdown',12,300,100);send(win,'pointermove',12,340,100);
+  const slowLook=b.sample(.05,true),fastLook=f.sample(.05,true);
+  assert.ok(Math.abs(slowLook.dx)>0);
+  assert.ok(Math.abs(Math.abs(fastLook.dx)-Math.abs(slowLook.dx)*1.5)<1e-9);
 });
 
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{

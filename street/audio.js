@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 // Build short mono samples once. The browser handles panning, attenuation and
 // playback on the audio clock even when the rendering frame rate changes.
 export function streetAudio(camera,horde,button){
-  let ac,listener,bus,voices,clips,muted=false,enabled=false;
+  let ac,listener,bus,voices,clips,muted=false,enabled=false,volume=.8;
   let foot=0,pulse=0,clink=0,thunder=0;
   const tau=2*Math.PI;
   function sample(seconds,fn){
@@ -102,7 +102,7 @@ export function streetAudio(camera,horde,button){
     }
     if(!ac)return;
     if(on&&!muted){
-      listener.setMasterVolume(.83);
+      listener.setMasterVolume(.83*volume);
       ac.resume().catch(()=>{});
     }else{
       listener.setMasterVolume(0);
@@ -117,6 +117,10 @@ export function streetAudio(camera,horde,button){
   };
   return {
     active,
+    setVolume(value){
+      volume=Math.min(1,Math.max(0,Number.isFinite(value)?value:.8));
+      if(ac&&enabled&&!muted)listener.setMasterVolume(.83*volume);
+    },
     shot(){if(ac)one(clips.shot,.88,.94+Math.random()*.1)},
     shotgun(){if(ac)one(clips.shotgun,.9,.95+Math.random()*.08)},
     sniper(){if(ac)one(clips.sniper,.9,.96+Math.random()*.06)},
