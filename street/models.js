@@ -52,8 +52,16 @@ export async function loadModels(){
   return {walker:normal,runner:normal,tank};
 }
 
-// Share the joint, normal and position streams. Only paint differs between
-// outfits. Runners have a red vest and walkers have torn or missing shirts.
+// Four outfit variants share the same rig and paint. 1 is a red runner vest,
+// 2 is a teal jacket, 3 is a mustard work coat and 0 keeps the torn shirt.
+export function outfitFor(kind,index){
+  if(kind==='runner')return 1;
+  if(kind==='boss')return 3;
+  if(kind==='tank')return 2;
+  const n=Math.abs(index|0)%3;
+  return n===0?2:n===1?3:0;
+}
+
 function variant(model,id){
   if(!id)return model.geometry;
   model.outfits??=new Map();
@@ -66,8 +74,8 @@ function variant(model,id){
     const joint=skinIndex.getX(i),y=position.getY(i),x=position.getX(i);
     const hem=.94+.067*sin(x*31)+.02*sin(x*79);
     if((joint<2||joint===3||joint===9)&&y>hem&&y<1.46&&Math.abs(x)<.264){
-      if(id===1)paint.setXYZW(i,.31,.088,.048,CLOTH);
-      else paint.setXYZW(i,.105,.169,.178,CLOTH);
+      const coat=id===1?[.31,.088,.048]:id===2?[.105,.169,.178]:[.34,.214,.07];
+      paint.setXYZW(i,coat[0],coat[1],coat[2],CLOTH);
     }else if(paint.getW(i)===SKIN){
       paint.setXYZ(i,paint.getX(i)*.86,paint.getY(i)*.81,paint.getZ(i)*.81);
     }
@@ -80,7 +88,7 @@ function variant(model,id){
 const temp=new T.Quaternion(),rest=new T.Quaternion(),point=v();
 export function zombie(ctx,street,index,kind,model){
   const {clips,nodes}=model;
-  const geometry=variant(model,kind==='runner'?1:(kind==='walker'&&index%2===0?2:0));
+  const geometry=variant(model,outfitFor(kind,index));
   const mesh=new T.SkinnedMesh(geometry,ctx.world);
   const bones=nodes.map(node=>{
     const bone=new T.Bone();

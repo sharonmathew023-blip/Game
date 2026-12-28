@@ -177,7 +177,8 @@ test('movement, held fire, drag aim and zoom have independent lifetimes',()=>{
   assert.ok(!idle.fire&&!idle.aim&&idle.z===0);
 });
 
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir,stat} from 'node:fs/promises';
+import {outfitFor} from '../street/models.js';
 import {gunzipSync} from 'node:zlib';
 import {Ray,Vector3} from '../vendor/three.module.min.js';
 import {movement} from '../street/body.js';
@@ -276,6 +277,23 @@ test('sensitivity scales touch look by the chosen factor',()=>{
   const slowLook=b.sample(.05,true),fastLook=f.sample(.05,true);
   assert.ok(Math.abs(slowLook.dx)>0);
   assert.ok(Math.abs(Math.abs(fastLook.dx)-Math.abs(slowLook.dx)*1.5)<1e-9);
+});
+
+test('four zombie outfits are assigned across the horde',()=>{
+  const ids=[0,1,2,3,4,5,6,7,8].map(i=>outfitFor(['walker','walker','runner','walker','tank','walker','runner','walker','boss'][i],i));
+  assert.deepEqual([...new Set(ids)].sort((a,b)=>a-b),[0,1,2,3]);
+  assert.equal(outfitFor('runner',0),1);
+  assert.equal(outfitFor('boss',0),3);
+});
+
+test('CC0 sound files are present and small',async()=>{
+  const dir=new URL('../assets/audio/',import.meta.url);
+  const names=(await readdir(dir)).filter(n=>n.endsWith('.ogg')).sort();
+  assert.deepEqual(names,['explosion.ogg','groan-1.ogg','groan-2.ogg','groan-3.ogg','shot-rifle.ogg','shot-shotgun.ogg','shot-sniper.ogg']);
+  for(const name of names){
+    const info=await stat(new URL(name,dir));
+    assert.ok(info.size>1000&&info.size<40000,name+' should stay small');
+  }
 });
 
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{

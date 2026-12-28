@@ -86,6 +86,24 @@ export function streetAudio(camera,horde,button){
       a.head.add(source);
       return {a,source,wait:Math.random()*3};
     });
+    loadReal();
+  }
+  // Small CC0 recordings replace the synthetic clips as soon as they decode.
+  function loadReal(){
+    if(!ac)return;
+    async function read(name){
+      const response=await fetch(new URL('../assets/audio/'+name+'.ogg',import.meta.url));
+      if(!response.ok)throw Error(name+' HTTP '+response.status);
+      return ac.decodeAudioData(await response.arrayBuffer());
+    }
+    for(const [key,name] of [['shot','shot-rifle'],['shotgun','shot-shotgun'],['sniper','shot-sniper'],['boom','explosion']])
+      read(name).then(buffer=>{clips[key]=buffer}).catch(error=>console.warn('Audio fallback',name,error));
+    Promise.all(['groan-1','groan-2','groan-3'].map(read))
+      .then(buffers=>{
+        clips.groans=buffers;
+        for(const voice of voices){if(voice.source.isPlaying)voice.source.stop();voice.wait=0}
+      })
+      .catch(error=>console.warn('Groan fallback',error));
   }
   function one(buffer,level,rate=1,delay=0){
     if(!ac||!enabled||muted)return;

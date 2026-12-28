@@ -25,8 +25,16 @@ function addArm(b){
   }
   b.rod([-.093,.012,-.536],[-.063,.038,-.638],.023,grip,CLOTH,.018,10);
   b.bead(-.062,.038,-.632,.022,.018,.027,0x695544,CLOTH,-.13);
+  // Right arm comes in from the lower corner, with sleeve folds and a glove.
+  b.rod([.26,-.39,-.02],[.105,-.185,-.225],.086,0x4b5046,CLOTH,.06,12);
+  for(let j=0;j<5;j++){
+    const t=j/4,x=.235-.105*t,y=-.345+.135*t,z=-.04-.145*t;
+    b.oval(x,y,z,.077-.004*j,.07-.004*j,.042,0x41473d,CLOTH,.62,-.3,.2);
+  }
   b.rod([.125,-.239,-.095],[.036,-.094,-.319],.062,grip,CLOTH,.057);
+  b.rod([.102,-.198,-.155],[.058,-.128,-.26],.061,bronze,CLOTH,.056,12);
   b.oval(.027,-.078,-.325,.072,.07,.056,rubber,CLOTH);
+  b.oval(.004,-.052,-.337,.036,.045,.045,grip,CLOTH,.3,-.25,-.1);
 }
 
 function buildCarbine(b,mag,r){
