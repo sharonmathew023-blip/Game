@@ -11,8 +11,36 @@ export const upgrades=[
   {at:41,name:'Drum mag',effect:'60 rounds · Magazine refilled',stats:{capacity:60}}
 ];
 
+export const shopTracks=[
+  {key:'damage',name:'Damage',effect:'+25% damage per level',costs:[2,4,6]},
+  {key:'magazine',name:'Magazine size',effect:'+25% magazine per level',costs:[2,4,6]},
+  {key:'reload',name:'Reload speed',effect:'-15% reload time per level',costs:[2,4,6]}
+];
+
 export function loadout(){
-  return {capacity:24,reloadTime:1.32,damage:1,armor:0,heal:0,interval:.137,targets:1,level:0};
+  return {
+    capacity:24,reloadTime:1.32,damage:1,armor:0,heal:0,interval:.137,targets:1,level:0,
+    points:0,shop:{damage:0,magazine:0,reload:0}
+  };
+}
+
+export function shopCost(kit,key){
+  const track=shopTracks.find(t=>t.key===key);
+  if(!track)return null;
+  const level=kit.shop[key]||0;
+  return level>=track.costs.length?null:track.costs[level];
+}
+
+export function buyShop(kit,key){
+  const track=shopTracks.find(t=>t.key===key);
+  if(!track)return false;
+  const level=kit.shop[key]||0;
+  if(level>=track.costs.length)return false;
+  const cost=track.costs[level];
+  if(kit.points<cost)return false;
+  kit.points-=cost;
+  kit.shop[key]=level+1;
+  return true;
 }
 
 export function award(kit,kills){

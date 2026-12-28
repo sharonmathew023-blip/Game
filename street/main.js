@@ -14,7 +14,7 @@ import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js';
 import {streetAudio} from './audio.js?v=dz6';
 import {controls} from './controls.js?v=dz3';
-import {loadout,upgrades,award,takeDamage} from './upgrades.js';
+import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,bestFrom,saveBest} from './waves.js?v=dz2';
 import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz2';
 
@@ -35,7 +35,7 @@ let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
 let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
 let gunId='rifle',stats,ammoState={};
-let wave=1,breakTimer=-1,waveBanner=0,retryLock=0,slowTimer=0;
+let wave=1,breakTimer=-1,waveBanner=0,retryLock=0,slowTimer=0,shopOpen=false;
 const SLOW_SCALE=.3;
 let best={wave:0,kills:0};
 try{best=bestFrom(localStorage)}catch{}
@@ -128,8 +128,49 @@ function recordBest(){
   if(changed){try{saveBest(localStorage,best)}catch{}}
   showBest();
 }
+function renderShop(){
+  $('shop-points').textContent=kit.points+' PTS';
+  $('shopBtn').textContent='SHOP · '+kit.points+' PTS';
+  for(const track of shopTracks){
+    const level=kit.shop[track.key]||0;
+    document.querySelectorAll('#pips-'+track.key+' i').forEach((el,i)=>el.classList.toggle('on',i<level));
+    const btn=$('buy-'+track.key),cost=shopCost(kit,track.key);
+    btn.textContent=cost===null?'MAX':cost+' PTS';
+    btn.disabled=cost===null||kit.points<cost;
+  }
+}
+function openShop(){
+  if(!running)return;
+  shopOpen=true;
+  $('shop').hidden=false;
+  $('shopBtn').hidden=true;
+  renderShop();
+}
+function closeShop(){
+  shopOpen=false;
+  $('shop').hidden=true;
+  $('shopBtn').hidden=!(running&&breakTimer>=0);
+}
+function buyUpgrade(key){
+  if(!shopOpen||!buyShop(kit,key))return;
+  stats=gunStats(gunId,kit);
+  if(key==='magazine'){
+    reload=0;ammo=stats.mag;
+    if(ammoState[gunId])ammoState[gunId].ammo=ammo;
+  }
+  renderShop();
+  if(running)hud();
+  sound.click(1.1);
+}
+for(const track of shopTracks){
+  const btn=$('buy-'+track.key);
+  btn.onclick=()=>{btn.blur();buyUpgrade(track.key)};
+}
+$('shop-close').onclick=()=>{$('shop-close').blur();closeShop()};
+
 function beginWave(n){
   wave=n;breakTimer=-1;waveBanner=2.2;
+  shopOpen=false;$('shop').hidden=true;$('shopBtn').hidden=true;
   recordBest();
   const unlocked=GUN_ORDER.filter(id=>GUNS[id].unlockWave===n);
   if(unlocked.length){
@@ -160,7 +201,8 @@ function reset(){
   kit=loadout();hp=100;ammoState={};
   selectGun('rifle',true);
   headshots=notice=headshotPop=shakeAmt=slowTimer=0;pitch=-.035;
-  wave=1;breakTimer=-1;waveBanner=2.2;
+  wave=1;breakTimer=-1;waveBanner=2.2;shopOpen=false;
+  $('shop').hidden=true;$('shopBtn').hidden=true;renderShop();
   progress();showBest();
   u.wound.value=u.flash.value=0;
   for(const w of Object.values(weapons))w.reset();
@@ -227,6 +269,7 @@ function registerKill(a,head){
   bodies.add(a,ray.ray.direction);
   sound.thud();
   kills++;
+  kit.points++;
   recordBest();
   if(head){
     headshots++;headshotPop=1.15;sound.ding();
@@ -462,12 +505,12 @@ function frame(now){
   }
   if(running){
     if(breakTimer>=0){
-      breakTimer-=real;
+      if(!shopOpen)breakTimer-=real;
       if(breakTimer<=0)beginWave(wave+1);
     }else{
       let alive=0;
       for(let i=0;i<waveCount(wave);i++)if(horde[i].hp>0)alive++;
-      if(!alive){breakTimer=5;waveBanner=0}
+      if(!alive){breakTimer=5;waveBanner=0;openShop()}
     }
     navigate();
     for(const crate of street.supplies){

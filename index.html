@@ -104,8 +104,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #fire svg{width:38%}
 #aim svg{width:42%}
 #touch #fire.held,#touch #aim[aria-pressed=true]{color:#16160e;text-shadow:none;background:var(--gold)}
-#weapon{display:none;position:absolute;left:50%;bottom:max(12vh,calc(var(--bottom) + 52px));transform:translateX(-50%);height:44px;padding:0 13px;align-items:center;justify-content:center;font-size:10px;letter-spacing:.08em;white-space:nowrap;z-index:1}
-.playing #weapon{display:flex}
+
 @media(any-pointer:coarse),(max-width:700px){
   .playing #touch{display:flex}.desktop{display:none}.mobile{display:block}
   #classic{padding:10px}section{bottom:max(5vh,var(--bottom))}
@@ -153,6 +152,36 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #retry{width:min(320px,84vw);min-height:clamp(56px,9vh,68px);display:flex;align-items:center;justify-content:center;background:var(--gold);color:#14150f;border:0;border-radius:4px;font:900 clamp(17px,4.8vw,24px) Arial,sans-serif;letter-spacing:.12em;text-shadow:none}
 #retry:disabled{opacity:.38;cursor:default}
 .dead #classic,.dead #quality,.dead #shake,.dead section,.dead #touch{display:none!important}
+
+#weapon{display:none;position:absolute;left:50%;bottom:max(12vh,calc(var(--bottom) + 52px));transform:translateX(-50%);height:44px;padding:0 13px;align-items:center;justify-content:center;font-size:10px;letter-spacing:.08em;white-space:nowrap;z-index:1}
+.playing #weapon{display:flex}
+#shopBtn{display:none;position:absolute;left:50%;bottom:calc(var(--bottom) + 104px);transform:translateX(-50%);height:40px;padding:0 14px;align-items:center;justify-content:center;font-size:10px;letter-spacing:.08em;white-space:nowrap;z-index:1}
+body.playing #shopBtn:not([hidden]){display:flex}
+#shop{display:none;position:absolute;inset:0;z-index:2;align-items:flex-end;justify-content:center;padding:calc(var(--top) + 46px) var(--left) max(var(--bottom),10px);background:linear-gradient(180deg,#020606aa 0%,#020606ef 46%,#020606fa 100%);pointer-events:auto;overflow:hidden}
+body.playing #shop:not([hidden]){display:flex}
+#shop-panel{width:min(430px,100%);max-height:66vh;overflow:auto;background:#0a1414f2;border:1px solid #dedfcd45;border-radius:6px;padding:clamp(12px,2.2vh,20px);display:flex;flex-direction:column;gap:clamp(8px,1.8vh,14px);text-align:left;box-shadow:0 10px 40px #000}
+#shop-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#shop-title{margin:0;font:900 clamp(18px,4.8vw,26px)/1 Arial,sans-serif;letter-spacing:.02em;color:#fff6e4}
+#shop-points{color:var(--gold);font:900 clamp(14px,4vw,20px)/1 Arial,sans-serif;letter-spacing:.06em;white-space:nowrap}
+#shop-hint{margin:0;color:#b5c1bb;font-size:10px;line-height:1.45}
+.shop-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #ffffff1c;background:#ffffff08;padding:clamp(8px,1.8vh,12px) 10px;border-radius:4px}
+.shop-info{display:flex;flex-direction:column;gap:4px;min-width:0}
+.shop-info strong{font-size:11px;letter-spacing:.12em;color:#fff6e4}
+.shop-info small{font-size:9px;color:#9eaaa4;letter-spacing:.02em}
+.pips{display:flex;gap:4px}
+.pips i{width:16px;height:4px;background:#ffffff22;border-radius:2px}
+.pips i.on{background:var(--gold)}
+.shop-row button{min-width:78px;height:38px;padding:0 10px;font-size:10px;letter-spacing:.06em}
+.shop-row button:disabled{opacity:.36;cursor:default}
+#shop-close{height:48px;background:var(--gold);color:#14150f;border:0;font:900 13px Arial,sans-serif;letter-spacing:.1em;text-shadow:none}
+#wave{z-index:3}
+@media(max-height:480px){
+  #shop{padding-top:8px}
+  #shop-panel{max-height:78vh;padding:8px 10px;gap:6px}
+  .shop-row{padding:5px 8px}
+  #shop-hint{font-size:9px}
+  #shop-close{height:38px}
+}
 </style>
 </head>
 <body>
@@ -193,6 +222,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
     </svg>
   </div>
   <button id="weapon" aria-label="Switch gun">RIFLE</button>
+  <button id="shopBtn" hidden>SHOP · 0 PTS</button>
   <div id="touch">
     <div id="gait">
       <button id="sprint" aria-pressed="false" aria-label="Sprint"><svg viewBox="0 0 24 24"><circle cx="16" cy="4" r="2"/><path d="m3 10 4-3 6 1 4 4h5m-9-4-4 7 6 1 1 6M9 15 6 19H1"/></svg>RUN</button>
@@ -205,6 +235,25 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
     <button id="fire">
       <svg viewBox="0 0 32 32"><g transform="rotate(38 16 16)"><path d="M11 13v12h10V13zM12 13Q12 5 16 2Q20 5 20 13M11 29h10"/></g></svg>FIRE
     </button>
+  </div>
+  <div id="shop" hidden role="dialog" aria-modal="true" aria-labelledby="shop-title">
+    <div id="shop-panel">
+      <div id="shop-head"><h2 id="shop-title">WAVE BREAK</h2><span id="shop-points">0 PTS</span></div>
+      <p id="shop-hint">Spend kill points. The break timer is paused while this shop is open.</p>
+      <div class="shop-row">
+        <div class="shop-info"><strong>DAMAGE</strong><small>+25% damage per level</small><span class="pips" id="pips-damage"><i></i><i></i><i></i></span></div>
+        <button class="buy" id="buy-damage" data-track="damage">2 PTS</button>
+      </div>
+      <div class="shop-row">
+        <div class="shop-info"><strong>MAGAZINE SIZE</strong><small>+25% magazine per level</small><span class="pips" id="pips-magazine"><i></i><i></i><i></i></span></div>
+        <button class="buy" id="buy-magazine" data-track="magazine">2 PTS</button>
+      </div>
+      <div class="shop-row">
+        <div class="shop-info"><strong>RELOAD SPEED</strong><small>-15% reload time per level</small><span class="pips" id="pips-reload"><i></i><i></i><i></i></span></div>
+        <button class="buy" id="buy-reload" data-track="reload">2 PTS</button>
+      </div>
+      <button id="shop-close">CLOSE</button>
+    </div>
   </div>
   <div id="death" hidden role="dialog" aria-modal="true" aria-labelledby="death-title">
     <h2 id="death-title">YOU DIED</h2>
@@ -226,5 +275,5 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz14"></script>
+<script type="module" src="street/main.js?v=dz15"></script>
 </body></html>

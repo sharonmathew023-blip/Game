@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {award,loadout,takeDamage} from '../street/upgrades.js';
+import {award,loadout,takeDamage,shopTracks,shopCost,buyShop} from '../street/upgrades.js';
 import {controls} from '../street/controls.js';
 import {waveCount,bestFrom,saveBest} from '../street/waves.js';
 import {GUNS,GUN_ORDER,gunStats,hitDamage,unlockedGun} from '../street/guns.js';
@@ -19,7 +19,7 @@ test('milestones apply exactly once and a new run starts fresh',()=>{
     }
   }
   assert.deepEqual(earned,[3,6,10,15,20,26,33,41]);
-  assert.deepEqual(kit,{capacity:60,reloadTime:.88,damage:2,armor:0,heal:4,interval:.1,targets:2,level:8});
+  assert.deepEqual(kit,{capacity:60,reloadTime:.88,damage:2,armor:0,heal:4,interval:.1,targets:2,level:8,points:0,shop:{damage:0,magazine:0,reload:0}});
   assert.equal(loadout().capacity,24);
   assert.equal(loadout().level,0);
 });
@@ -42,6 +42,41 @@ test('each gun has its own magazine, pace, recoil and close-range damage',()=>{
   kit.capacity=60;
   assert.equal(gunStats('rifle',kit).mag,60);
   assert.ok(gunStats('shotgun',kit).mag>6);
+});
+
+test('kill points buy three shop tracks up to level 3 and reset on a new run',()=>{
+  const kit=loadout();
+  assert.deepEqual(shopTracks.map(t=>t.key),['damage','magazine','reload']);
+  assert.equal(kit.points,0);
+  assert.deepEqual(kit.shop,{damage:0,magazine:0,reload:0});
+  assert.equal(shopCost(kit,'damage'),2);
+  assert.equal(buyShop(kit,'damage'),false);
+  kit.points=1;
+  assert.equal(buyShop(kit,'damage'),false);
+  kit.points=12;
+  assert.equal(buyShop(kit,'damage'),true);
+  assert.equal(kit.shop.damage,1);
+  assert.equal(kit.points,10);
+  assert.equal(buyShop(kit,'damage'),true);
+  assert.equal(buyShop(kit,'damage'),true);
+  assert.equal(kit.shop.damage,3);
+  assert.equal(kit.points,0);
+  assert.equal(shopCost(kit,'damage'),null);
+  assert.equal(buyShop(kit,'damage'),false);
+  assert.equal(buyShop(kit,'missing'),false);
+  const fresh=loadout();
+  assert.equal(fresh.points,0);
+  assert.deepEqual(fresh.shop,{damage:0,magazine:0,reload:0});
+  const base=gunStats('shotgun',loadout());
+  const shopKit=loadout();
+  shopKit.points=6;
+  assert.equal(buyShop(shopKit,'damage'),true);
+  assert.equal(buyShop(shopKit,'magazine'),true);
+  assert.equal(buyShop(shopKit,'reload'),true);
+  const better=gunStats('shotgun',shopKit);
+  assert.ok(better.damage>base.damage);
+  assert.ok(better.mag>base.mag);
+  assert.ok(better.reloadTime<base.reloadTime);
 });
 
 test('shotgun unlocks at wave 3 and sniper at wave 6',()=>{
