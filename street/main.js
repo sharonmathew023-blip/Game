@@ -30,7 +30,7 @@ let serial=0,reserve,kick,drift,heat,velocity=v(),stance=0;
 const gait=movement(velocity),lowerBody=legs(ctx);
 let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
-let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0;
+let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
   sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
@@ -53,6 +53,17 @@ presets.forEach((el,i)=>el.onclick=()=>{
 });
 preset(u.quality.value);
 try{preset(parseInt(localStorage.getItem('dz-quality'),10))}catch{}
+const shakeBtn=$('shake');
+function showShake(){
+  shakeBtn.textContent='Shake: '+(shakeOn?'ON':'OFF');
+  shakeBtn.setAttribute('aria-pressed',String(shakeOn));
+}
+try{shakeOn=localStorage.getItem('dz-shake')!=='0'}catch{}
+showShake();
+shakeBtn.onclick=()=>{
+  shakeOn=!shakeOn;showShake();shakeBtn.blur();
+  try{localStorage.setItem('dz-shake',shakeOn?'1':'0')}catch{}
+};
 
 function spawn(a,x,z,route='street'){
   const profile=profiles[a.kind];
@@ -74,7 +85,7 @@ function reset(){
   for(const crate of street.supplies){crate.visible=true;crate.userData.wait=0}
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   kit=loadout();hp=100;ammo=kit.capacity;
-  headshots=notice=headshotPop=0;pitch=-.035;
+  headshots=notice=headshotPop=shakeAmt=0;pitch=-.035;
   progress();
   u.wound.value=u.flash.value=0;
   gun.reset();sound.reset();fx.reset();
@@ -151,6 +162,7 @@ function shoot(radius){
   kick=min(.158,kick+(.027+heat*.008)*(1-.57*aim)*(1-.24*stance));
   drift+=.009*(Math.random()-.5)*(1-.7*aim);
   gun.eject(fx);
+  shakeAmt=min(1,shakeAmt+.18);
   const hits=trace(horde,ray.ray);
   const limit=kit.targets;
   ray.far=(hits[limit-1]?.distance??85)+5;
@@ -254,7 +266,7 @@ function animateWalker(a,dt){
     collide(p);
   }else if(running&&d<=1.35&&!a.cool&&!deadTime){
     fromX=p.x;fromZ=p.z;damageTimer=1.05;
-    hp=takeDamage(kit,hp,a.crawl?7:profiles[a.kind].damage);a.cool=1.35;deadTime=.58;sound.hurt();u.wound.value=1;
+    hp=takeDamage(kit,hp,a.crawl?7:profiles[a.kind].damage);a.cool=1.35;deadTime=.58;sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);
   }
   a.pose(time,running&&d>1?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
 }
@@ -313,7 +325,11 @@ function frame(now){
   u.flash.value=max(0,u.flash.value-dt*18);
   heat=max(0,heat-active*.92);
   kick*=Math.exp(-active*4.6);drift*=Math.exp(-active*5);
-  camera.rotation.set(pitch+kick+.039*u.wound.value,yaw+drift,.033*u.wound.value);
+  shakeAmt*=Math.exp(-active*9);
+  const tremble=shakeOn?shakeAmt:0;
+  camera.rotation.set(pitch+kick+.039*u.wound.value+sin(time*67)*.014*tremble,
+    yaw+drift+sin(time*83+1.7)*.011*tremble,
+    .033*u.wound.value+sin(time*71+3.1)*.008*tremble);
   deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);
   // Carry fractional cooldown across frames for a steady fire rate at low FPS.
   fireDelay=fire&&fireDelay>0?fireDelay-active:max(0,fireDelay-active);
