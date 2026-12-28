@@ -164,7 +164,7 @@ function shoot(radius){
     if(leg)a.crawl=true;
     a.hp=max(cripple?1:0,a.hp-(head?3:kit.damage));
     a.flinch=1;hit=.16;
-    hitType=head?'head':a.hp<=0?'kill':'hit';
+    hitType=a.hp<=0?'kill':head?'head':'hit';
     fx.burst(h.point,true);
     if(a.hp<=0)registerKill(a,head);
   }

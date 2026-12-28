@@ -75,7 +75,8 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #reticle svg{width:34px;height:34px;stroke-width:2}
 #reticle .cross{transform:scale(var(--bloom,1));transform-origin:center;transform-box:fill-box}
 #reticle svg{overflow:visible}
-#reticle .mark,#reticle.zoom .cross,#reticle:not([data-hit=""]) .cross{display:none}
+#reticle .mark{display:none}
+#reticle.zoom .cross{display:none}
 #reticle:not([data-hit=""]) .mark{display:block}
 #reticle.zoom[data-hit=""]::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:3px;height:3px;background:#ff5833;border-radius:50%;box-shadow:0 0 4px #ff390a}
 #reticle[data-hit="head"]{color:var(--gold)}
@@ -189,5 +190,5 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz4"></script>
+<script type="module" src="street/main.js?v=dz5"></script>
 </body></html>
