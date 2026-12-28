@@ -302,13 +302,19 @@ function reset(){
 }
 reset();
 const areaButtons=[...document.querySelectorAll('#areaPick button')];
+function areaLabel(){return area==='subway'?'SUBWAY':'STREET'}
 function setArea(id){
   if(!areas[id]||id===area)return;
   area=id;street=areas[id];
   for(const key in areas)areas[key].root.visible=key===id;
+  // Contact shadows live inside each area root, so give every actor a new one.
+  for(const a of horde){
+    const big=a.kind==='boss';
+    a.shade=street.shade(0,0,big?1.9:1.42,big?1.4:1.06);
+  }
   reset();buildNav();
   areaButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.area===id)));
-  $('status').textContent=area==='subway'?'NIGHTFALL   /   SUBWAY':'NIGHTFALL   /   SURVIVAL';
+  $('status').textContent='NIGHTFALL   /   '+areaLabel();
 }
 for(const btn of areaButtons)btn.onclick=()=>{
   btn.blur();if(started)return;setArea(btn.dataset.area);
@@ -325,9 +331,10 @@ function play(on,mouse=false){
   document.body.classList.toggle('dead',!on&&hp<=0);
   $('death').hidden=on||hp>0;
   input.reset();sound.active(on);
+  if(on)$('status').textContent='NIGHTFALL   /   '+areaLabel();
   if(!on){
     document.exitPointerLock?.();
-    $('status').textContent=hp?'STREET PAUSED':'OVERRUN  /  '+kills+' KILLS  /  '+headshots+' HEADSHOTS';
+    $('status').textContent=hp?areaLabel()+' PAUSED':'OVERRUN  /  '+kills+' KILLS  /  '+headshots+' HEADSHOTS';
     $('action').textContent=hp?'RESUME':'TRY AGAIN';
     if(hp<=0){
       recordBest();retryLock=1;
