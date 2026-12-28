@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {award,loadout,takeDamage,shopTracks,shopCost,buyShop} from '../street/upgrades.js';
 import {controls} from '../street/controls.js';
-import {waveCount,bestFrom,saveBest} from '../street/waves.js';
+import {waveCount,waveEnemies,bossWave,bestFrom,saveBest} from '../street/waves.js';
 import {GUNS,GUN_ORDER,gunStats,hitDamage,unlockedGun} from '../street/guns.js';
 
 test('milestones apply exactly once and a new run starts fresh',()=>{
@@ -111,6 +111,11 @@ test('waves send 4, 6, then 8 zombies and stay at 8',()=>{
   assert.deepEqual([1,2,3,4,5,9].map(waveCount),[4,6,8,8,8,8]);
 });
 
+test('every fifth wave adds one boss to the normal group',()=>{
+  assert.deepEqual([1,2,3,4,5,6,9,10,15].map(bossWave),[false,false,false,false,true,false,false,true,true]);
+  assert.deepEqual([1,5,6,10].map(waveEnemies),[4,9,8,9]);
+});
+
 test('best wave and kills survive a bad or blocked store',()=>{
   const memory={'dz-best-wave':'4','dz-best-kills':'57'};
   const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
@@ -212,6 +217,7 @@ test('rotating spawn routes respect the player heading and vehicle cover',()=>{
   const spawn=(i,yaw=0)=>entry(i,player,yaw,cover,[],()=>.5);
   assert.ok(profiles.runner.speed>profiles.walker.speed);
   assert.ok(profiles.tank.hp>profiles.walker.hp);
+  assert.ok(profiles.boss.hp>profiles.tank.hp&&profiles.boss.size>profiles.tank.size);
   assert.equal(spawn(0)[2],'alley');
   const car=spawn(1);
   assert.ok(car[2]==='car'&&car[1]<cover[0].z);

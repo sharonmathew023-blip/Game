@@ -11,19 +11,22 @@ import {storm} from './storm.js';
 import {effects} from './effects.js?v=dz3';
 import {armory} from './weapon.js?v=dz4';
 import {spread,refillMagazine} from './ballistics.js';
-import {entry,profiles} from './spawns.js';
+import {entry,profiles} from './spawns.js?v=dz2';
 import {streetAudio} from './audio.js?v=dz6';
 import {controls} from './controls.js?v=dz3';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
-import {waveCount,bestFrom,saveBest} from './waves.js?v=dz2';
+import {waveCount,waveEnemies,bossWave,bestFrom,saveBest} from './waves.js?v=dz3';
 import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz2';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx, street=city(ctx), weapons=armory(ctx), fx=effects(ctx);
 let gun=weapons.rifle;
 const models=await loadModels(),bodies=ragdolls(ctx.scene);
-const horde=['walker','walker','runner','walker','tank','walker','runner','walker'].map((kind,i)=>
-  models[kind]?zombie(ctx,street,i,kind,models[kind]):Object.assign(infected(ctx,street,i),{kind}));
+const BOSS_INDEX=8;
+const horde=['walker','walker','runner','walker','tank','walker','runner','walker','boss'].map((kind,i)=>{
+  const source=kind==='boss'?'tank':kind;
+  return models[source]?zombie(ctx,street,i,kind,models[source]):Object.assign(infected(ctx,street,i),{kind});
+});
 
 const sound=streetAudio(camera,horde,$("audio"));
 const weather=storm(ctx,sound);
@@ -179,16 +182,21 @@ function beginWave(n){
     $('effect').textContent='Tap the gun button to switch';
     notice=2.5;
   }
-  const count=waveCount(n);
-  for(let i=0;i<count;i++){
-    const a=horde[i];
-    const [x,z,route]=entry(serial++,player,yaw,street.obstacles,horde);
-    spawn(a,x,z,route);
-    collide(a.mesh.position);
+  if(bossWave(n)){
+    $('reward').textContent='BOSS WAVE';
+    $('effect').textContent='A heavy infected is coming';
+    notice=2.5;
   }
-  for(let i=count;i<horde.length;i++){
+  const count=waveCount(n),boss=bossWave(n)?BOSS_INDEX:-1;
+  for(let i=0;i<horde.length;i++){
     const a=horde[i];
-    a.hp=0;a.fall=0;a.mesh.visible=a.shade.visible=false;
+    if(i<count||i===boss){
+      const [x,z,route]=entry(serial++,player,yaw,street.obstacles,horde);
+      spawn(a,x,z,route);
+      collide(a.mesh.position);
+    }else{
+      a.hp=0;a.fall=0;a.down=0;a.mesh.visible=a.shade.visible=false;
+    }
   }
 }
 function reset(){
@@ -262,7 +270,7 @@ function progress(){
 }
 
 function waveCleared(){
-  for(let i=0;i<waveCount(wave);i++)if(horde[i].hp>0)return false;
+  for(let i=0;i<waveEnemies(wave);i++)if(horde[i].hp>0)return false;
   return true;
 }
 function registerKill(a,head){
@@ -509,7 +517,7 @@ function frame(now){
       if(breakTimer<=0)beginWave(wave+1);
     }else{
       let alive=0;
-      for(let i=0;i<waveCount(wave);i++)if(horde[i].hp>0)alive++;
+      for(let i=0;i<waveEnemies(wave);i++)if(horde[i].hp>0)alive++;
       if(!alive){breakTimer=5;waveBanner=0;openShop()}
     }
     navigate();

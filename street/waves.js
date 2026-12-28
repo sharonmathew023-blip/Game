@@ -5,6 +5,14 @@ export function waveCount(wave){
   return WAVE_COUNTS[Math.min(Math.max(1,wave)-1,WAVE_COUNTS.length-1)];
 }
 
+// Every fifth wave adds one boss to the normal street group.
+export function bossWave(wave){
+  return wave>0&&wave%5===0;
+}
+export function waveEnemies(wave){
+  return waveCount(wave)+(bossWave(wave)?1:0);
+}
+
 
 const WAVE_KEY='dz-best-wave',KILLS_KEY='dz-best-kills';
 export function bestFrom(storage){
