@@ -44,6 +44,15 @@ test('each gun has its own magazine, pace, recoil and close-range damage',()=>{
   assert.ok(gunStats('shotgun',kit).mag>6);
 });
 
+test('shotgun unlocks at wave 3 and sniper at wave 6',()=>{
+  assert.equal(unlockedGun('rifle',1),true);
+  assert.equal(unlockedGun('shotgun',2),false);
+  assert.equal(unlockedGun('shotgun',3),true);
+  assert.equal(unlockedGun('sniper',5),false);
+  assert.equal(unlockedGun('sniper',6),true);
+  assert.equal(unlockedGun('missing',6),false);
+});
+
 test('waves send 4, 6, then 8 zombies and stay at 8',()=>{
   assert.deepEqual([1,2,3,4,5,9].map(waveCount),[4,6,8,8,8,8]);
 });

@@ -16,7 +16,7 @@ import {streetAudio} from './audio.js?v=dz6';
 import {controls} from './controls.js?v=dz3';
 import {loadout,upgrades,award,takeDamage} from './upgrades.js';
 import {waveCount,bestFrom,saveBest} from './waves.js?v=dz2';
-import {GUN_ORDER,GUNS,gunStats,hitDamage} from './guns.js?v=dz1';
+import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz2';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx, street=city(ctx), weapons=armory(ctx), fx=effects(ctx);
@@ -97,7 +97,7 @@ function selectGun(id,force=false){
 }
 function cycleGun(){
   if(!running||!hp)return;
-  const list=GUN_ORDER;
+  const list=GUN_ORDER.filter(id=>unlockedGun(id,wave));
   if(list.length<2)return;
   selectGun(list[(list.indexOf(gunId)+1)%list.length]);
 }
@@ -131,6 +131,13 @@ function recordBest(){
 function beginWave(n){
   wave=n;breakTimer=-1;waveBanner=2.2;
   recordBest();
+  const unlocked=GUN_ORDER.filter(id=>GUNS[id].unlockWave===n);
+  if(unlocked.length){
+    const g=GUNS[unlocked[0]];
+    $('reward').textContent=g.name+' unlocked';
+    $('effect').textContent='Tap the gun button to switch';
+    notice=2.5;
+  }
   const count=waveCount(n);
   for(let i=0;i<count;i++){
     const a=horde[i];
