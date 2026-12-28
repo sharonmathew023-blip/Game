@@ -1,0 +1,30 @@
+name: sync-full-upgrade
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-full-upgrade.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: full-upgrade
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull built files from preview
+        run: |
+          set -euo pipefail
+          base="https://dead-zone-full-upgrade-fz8mfi-preview.freebuff.site"
+          mkdir -p street assets/audio .github/workflows
+          for f in index.html street/main.js street/city.js street/subway.js street/controls.js street/audio.js street/settings.js street/weapon.js street/models.js street/effects.js street/waves.js street/spawns.js assets/road.webp assets/wall.webp assets/audio/explosion.ogg assets/audio/groan-1.ogg assets/audio/groan-2.ogg assets/audio/groan-3.ogg assets/audio/shot-rifle.ogg assets/audio/shot-shotgun.ogg assets/audio/shot-sniper.ogg; do
+            curl -fsSL "$base/$f" -o "$f"
+          done
+          git rm -f .github/workflows/sync-full-upgrade.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Full upgrade: boss waves, shop, HUD, CC0 art, subway and words"
+          git push origin HEAD:full-upgrade
