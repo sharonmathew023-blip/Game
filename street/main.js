@@ -21,6 +21,7 @@ import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,st
 import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles} from './progress.js?v=dz2';
 import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,pullProfile,pushProfile,submitScore,fetchTop,fetchFriends,addFriend,removeFriend,friendBoard} from './cloud.js?v=dz1';
 import {settingsFrom,saveSettings} from './settings.js?v=dz1';
+import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const statusEl=$('status');
@@ -99,6 +100,8 @@ saveProfile(localStorage,profile);
 let best={wave:profile.bestWave,kills:profile.bestKills};
 let mode='level',levelId=1,chosen=levelFor(1),stars=profile.stars,levelDone=false;
 let cloudUser=null,boardMode='endless',friendsOnly=false,friends=[];
+let daily=dailyChallenge(todayKey()),bossKills=0,lastRun=null;
+const cleanX=(v)=>Math.max(0,Math.floor(Number(v)||0));
 let score=0,shots=0,hitShots=0,hpLost=0,runTime=0;
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
@@ -193,6 +196,17 @@ const weaponBtn=$('weapon');
 weaponBtn.onpointerdown=e=>{if(e.pointerType!=='mouse'){e.preventDefault();cycleGun()}};
 weaponBtn.onclick=e=>{weaponBtn.blur();if(!e.pointerType||e.pointerType==='mouse')cycleGun()};
 window.addEventListener('keydown',e=>{if(e.code==='KeyQ'&&!e.repeat&&running&&hp)cycleGun()});
+function applySkin(){
+  const tint=skinTint(profile.selectedSkin||'default');
+  for(const key of GUN_ORDER){
+    const mesh=weapons[key].gun;
+    if(!mesh)continue;
+    if(!mesh.userData.baseMat)mesh.userData.baseMat=mesh.material;
+    mesh.material=mesh.userData.baseMat.clone();
+    mesh.material.color.setHex(tint);
+  }
+}
+applySkin();
 
 function spawn(a,x,z,route='street'){
   const profile=profiles[a.kind];
@@ -210,6 +224,8 @@ function showBest(){
   if(mode==='level'&&chosen){
     const s=stars[chosen.id]||0;
     $('best').textContent='LEVEL '+chosen.id+' OF '+TOTAL_LEVELS+'  ·  '+'★'.repeat(s)+'☆'.repeat(3-s)+'  ·  '+totalStars(stars)+' STARS';
+  }else if(mode==='daily'){
+    $('best').textContent='DAILY '+daily.date+'  ·  BEST '+dailyBest(profile,daily)+' / '+daily.target+' PTS  ·  '+rankFor(profile.xp).name.toUpperCase();
   }else{
     $('best').textContent='BEST  '+profile.bestScore+' PTS  ·  WAVE '+(profile.bestWave||'—')+'  ·  '+profile.bestKills+' KILLS  ·  '+totalStars(profile)+' ★';
   }
@@ -306,7 +322,7 @@ function reset(){
   kit=loadout();hp=100;ammoState={};
   selectGun('rifle',true);
   headshots=notice=headshotPop=shakeAmt=slowTimer=0;pitch=-.035;
-  score=shots=hitShots=hpLost=runTime=0;levelDone=false;
+  score=shots=hitShots=hpLost=runTime=0;levelDone=false;bossKills=0;lastRun=null;
   wave=1;breakTimer=-1;waveBanner=2.2;shopOpen=false;
   $('shop').hidden=true;$('shopBtn').hidden=true;$('complete').hidden=true;renderShop();
   progress();showBest();
@@ -375,6 +391,7 @@ function openLevels(){renderLevels();$('levels').hidden=false}
 function closeLevels(){$('levels').hidden=true}
 function updateMenu(){
   document.body.classList.toggle('mode-level',mode==='level');
+  document.body.classList.toggle('mode-daily',mode==='daily');
   modeButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode)));
   $('levelPickBtn').hidden=!(mode==='level'&&chosen);
   $('levelPickBtn').textContent=chosen?'LEVELS · '+chosen.id+'/'+TOTAL_LEVELS:'';
@@ -382,12 +399,26 @@ function updateMenu(){
     $('action').textContent='START LEVEL '+chosen.id+' · '+chosen.name.toUpperCase();
     $('status').textContent=KERALA[area].name.toUpperCase()+'   /   LEVEL '+chosen.id+' OF '+TOTAL_LEVELS;
     $('areaNote').textContent='WAVE GOAL: '+goalText(chosen.two).toUpperCase()+'  ·  '+goalText(chosen.three).toUpperCase();
+  }else if(mode==='daily'){
+    $('action').textContent='START DAILY · '+KERALA[daily.area].name.toUpperCase();
+    $('status').textContent='DAILY CHALLENGE   /   '+daily.date;
+    $('areaNote').textContent='SCORE '+daily.target+' PTS IN ONE RUN · +'+(daily.bonus||DAILY_BONUS)+' XP BONUS';
   }else{
     $('action').textContent='ENTER '+areaLabel();
     $('status').textContent='NIGHTFALL   /   '+areaLabel();
     $('areaNote').textContent=KERALA[area].note;
   }
+  const rank=rankFor(profile.xp);
+  $('rankLine').textContent='RANK · '+rank.name.toUpperCase()+' · '+rank.xp+' XP';
+  refreshDaily();
   showBest();renderLevels();
+}
+function refreshDaily(){
+  const key=todayKey();
+  if(daily.date!==key)daily=dailyChallenge(key);
+  if(mode==='daily'&&area!==daily.area&&!started)setArea(daily.area);
+  const done=dailyDone(profile,daily);
+  $('dailyPlay').textContent='DAILY · '+KERALA[daily.area].name.toUpperCase()+' · TARGET '+daily.target+' · BEST '+dailyBest(profile,daily)+(done?' · ✓ DONE':'');
 }
 function setLevel(id){
   const next=levelFor(id);
@@ -396,6 +427,12 @@ function setLevel(id){
   if(area!==next.area)setArea(next.area);
   updateMenu();
   return true;
+}
+function startDaily(){
+  refreshDaily();
+  mode='daily';
+  if(area!==daily.area)setArea(daily.area);
+  closeLevels();updateMenu();reset();play(true);
 }
 function setMode(next){
   if(started&&running)return;
@@ -408,6 +445,13 @@ function setMode(next){
   }
 }
 for(const btn of modeButtons)btn.onclick=()=>{btn.blur();setMode(btn.dataset.mode)};
+$('dailyPlay').onclick=e=>{
+  e.currentTarget.blur();
+  if(started&&running)return;
+  const unlocked=unlockedAreas(profile);
+  if(!unlocked[daily.area]){$('accountMsg').textContent='Play some levels in that area first.';return}
+  startDaily();
+};
 $('levelPickBtn').onclick=e=>{e.currentTarget.blur();openLevels()};
 $('levels-close').onclick=e=>{e.currentTarget.blur();closeLevels()};
 $('levels-done').onclick=e=>{e.currentTarget.blur();closeLevels()};
@@ -415,6 +459,110 @@ for(const btn of areaButtons)btn.onclick=()=>{
   btn.blur();if(started)return;setArea(btn.dataset.area);updateMenu();
 };
 
+function settleRun(extra={}){
+  const run={mode:mode==='daily'?'daily':mode,score,kills,wave,headshots,stars:extra.stars||0,area,duration:runTime,bossKills,levelId:chosen?chosen.id:0};
+  const before=rankFor(profile.xp);
+  const baseXp=xpForRun(run);
+  let bonus=0;
+  if(mode==='daily'&&daily&&score>=daily.target&&dailyBest(profile,daily)<daily.target)bonus=daily.bonus||DAILY_BONUS;
+  profile.xp=(profile.xp||0)+baseXp+bonus;
+  profile.runs=(profile.runs||0)+1;
+  profile.totalKills=(profile.totalKills||0)+kills;
+  if(mode==='daily'&&daily){
+    const same=profile.daily.date===daily.date;
+    profile.daily={date:daily.date,best:Math.max(same?profile.daily.best:0,score),played:(same?profile.daily.played||0:0)+1};
+  }
+  const unlocked=unlockAchievements(profile,{...run,totalKills:profile.totalKills,dailyDone:mode==='daily'&&dailyDone(profile,daily)});
+  const after=rankFor(profile.xp);
+  saveProfile(localStorage,profile);
+  if(cloudUser)pushProfile(cloudUser.uid,profile).catch(()=>{});
+  lastRun={mode:run.mode,area,areaName:KERALA[area].name,score,kills,wave,headshots,stars:run.stars,levelId:run.levelId,duration:runTime};
+  refreshDaily();
+  return {xp:baseXp+bonus,baseXp,bonus,before,after,rankUp:after.level>before.level,unlocked};
+}
+function renderExtras(){
+  const rank=rankFor(profile.xp);
+  $('rankNow').textContent=rank.name.toUpperCase()+' · '+rank.xp+' XP'+(rank.nextName?' · NEXT: '+rank.nextName.toUpperCase()+' AT '+rank.nextXp+' XP':' · TOP RANK');
+  $('rankBar').style.transform='scaleX('+rank.progress.toFixed(3)+')';
+  const ranks=$('rankList');ranks.innerHTML='';
+  for(const r of RANKS){
+    const row=document.createElement('div');row.className='board-row'+(profile.xp>=r.xp?'':' locked');
+    const name=document.createElement('span');name.className='board-name';name.textContent=r.name;
+    const pts=document.createElement('strong');pts.style.fontSize='10px';pts.textContent=r.xp+' XP';
+    row.append(name,pts);ranks.appendChild(row);
+  }
+  const skins=$('skinList');skins.innerHTML='';
+  for(const sk of skinsFor(profile.xp)){
+    const row=document.createElement('div');row.className='skin-row';
+    const dot=document.createElement('i');dot.style.background=sk.swatch;
+    const name=document.createElement('span');name.className='board-name';name.textContent=sk.name+(sk.id===profile.selectedSkin?' · ON':'');
+    const btn=document.createElement('button');btn.textContent=sk.unlocked?(sk.id===profile.selectedSkin?'EQUIPPED':'EQUIP'):sk.xp+' XP';
+    btn.disabled=!sk.unlocked||sk.id===profile.selectedSkin;
+    btn.onclick=()=>{btn.blur();if(!selectSkin(profile,sk.id))return;saveProfile(localStorage,profile);applySkin();renderExtras();updateAccountUI();if(cloudUser)pushProfile(cloudUser.uid,profile).catch(()=>{});};
+    row.append(dot,name,btn);skins.appendChild(row);
+  }
+  const achs=$('achList');achs.innerHTML='';
+  for(const a of achievementList(profile)){
+    const row=document.createElement('div');row.className='ach-row'+(a.unlocked?' on':'');
+    row.textContent=(a.unlocked?'✓ ':'○ ')+a.name+' — '+a.desc;achs.appendChild(row);
+  }
+}
+function openExtras(){renderExtras();$('extras').hidden=false}
+function closeExtras(){$('extras').hidden=true}
+function shareText(){
+  const r=lastRun;
+  if(!r)return '';
+  return 'I scored '+r.score+' in DEAD ZONE ('+(r.mode==='level'?'Level '+r.levelId:'wave '+r.wave+', '+r.kills+' kills')+') as '+cleanNickname(profile.nickname)+' ['+rankFor(profile.xp).name+']. Can you beat it?';
+}
+function showShare(){
+  if(!lastRun)return;
+  const box=$('shareCanvas'),context=box.getContext('2d');
+  if(!box||!context){$('shareMsg').textContent='This browser cannot draw the card.';return}
+  drawCard(context,{...lastRun,nickname:profile.nickname||'Guest',xp:profile.xp,date:todayKey()},box.width,box.height);
+  $('shareMsg').textContent='';
+  $('share').hidden=false;
+}
+function closeShare(){$('share').hidden=true}
+$('extrasBtn').onclick=e=>{e.currentTarget.blur();openExtras()};
+$('extras-close').onclick=e=>{e.currentTarget.blur();closeExtras()};
+$('extras-done').onclick=e=>{e.currentTarget.blur();closeExtras()};
+$('shareBtn').onclick=e=>{e.currentTarget.blur();showShare()};
+$('death-share').onclick=e=>{
+  e.currentTarget.blur();
+  lastRun={mode:mode==='daily'?'daily':mode==='level'?'level':'endless',area,areaName:KERALA[area].name,score,kills,wave,headshots,stars:0,levelId:chosen?chosen.id:0,duration:runTime};
+  showShare();
+};
+$('share-close').onclick=e=>{e.currentTarget.blur();closeShare()};
+$('share-done').onclick=e=>{e.currentTarget.blur();closeShare()};
+$('shareDownload').onclick=e=>{
+  e.currentTarget.blur();
+  const box=$('shareCanvas');
+  box.toBlob(blob=>{
+    if(!blob){$('shareMsg').textContent='Could not make the image.';return}
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);link.download='dead-zone-'+todayKey()+'.png';
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),4000);
+    $('shareMsg').textContent='Saved the card. Share it with friends.';
+  },'image/png');
+};
+$('shareSend').onclick=e=>{
+  e.currentTarget.blur();
+  const text=shareText();
+  if(!text)return;
+  const box=$('shareCanvas');
+  if(navigator.share){
+    box.toBlob(async blob=>{
+      try{
+        const file=blob?new File([blob],'dead-zone-score.png',{type:'image/png'}):null;
+        if(file&&navigator.canShare?.({files:[file]}))await navigator.share({title:'Dead Zone score',text,files:[file]});
+        else await navigator.share({title:'Dead Zone score',text});
+      }catch{}
+    },'image/png');
+  }else if(navigator.clipboard?.writeText){
+    navigator.clipboard.writeText(text).then(()=>{$('shareMsg').textContent='Score text copied. Download the card to share the image.'}).catch(()=>{$('shareMsg').textContent='Download the card to share it.'});
+  }else $('shareMsg').textContent='Download the card to share it.';
+};
 function finishLevel(){
   if(levelDone||mode!=='level'||!chosen)return;
   levelDone=true;
@@ -446,12 +594,14 @@ function finishLevel(){
   const next=levelFor(chosen.id+1);
   $('complete-next').hidden=!next;
   $('complete-next').textContent=next?(next.area!==chosen.area?'NEXT AREA · '+KERALA[next.area].name.toUpperCase():'NEXT LEVEL '+next.id):'NEXT';
+  const outcome=settleRun({stars:earned});
   const note=[];
   if(record.newStars>0)note.push('+'+record.newStars+' NEW STAR'+(record.newStars>1?'S':''));
-  if(score>=profile.bestScore)note.push('BEST SCORE '+profile.bestScore);
+  if(outcome.rankUp)note.push('RANK UP · '+outcome.after.name.toUpperCase());
+  note.push('+'+outcome.xp+' XP · '+outcome.after.name.toUpperCase());
   if(next)note.push('UNLOCKED · LEVEL '+next.id+' '+next.name.toUpperCase());
   $('complete-note').textContent=note.join('   ·   ');
-  submitCloud({mode:'level',levelId:chosen.id,stars:earned,score,wave:chosen.waves,kills,duration:Math.round(runTime)});
+  submitCloud({mode:mode==='daily'?'daily':'level',dailyDate:daily.date,levelId:chosen.id,stars:earned,score,wave:chosen.waves,kills,duration:Math.round(runTime)});
   $('complete').hidden=false;
   $('status').textContent='LEVEL '+chosen.id+' CLEAR  /  '+earned+' STARS';
   showBest();
@@ -551,10 +701,10 @@ async function refreshBoard(){
     let rows;
     if(friendsOnly){
       friends=await fetchFriends(cloudUser.uid);renderFriends();
-      rows=await friendBoard(boardMode,friends.map(f=>f.uid),{limit:20});
+      rows=await friendBoard(boardMode,friends.map(f=>f.uid),{dailyDate:daily.date,limit:20});
       $('boardStatus').textContent='Friends only · '+friends.length+' friend'+(friends.length===1?'':'s')+' · '+modeLabel(boardMode);
     }else{
-      rows=await fetchTop(boardMode,{limit:20});
+      rows=await fetchTop(boardMode,{dailyDate:daily.date,limit:20});
       $('boardStatus').textContent='Top 20 · '+modeLabel(boardMode);
     }
     renderBoardRows(rows);
@@ -622,10 +772,10 @@ function play(on,mouse=false){
   document.body.classList.toggle('dead',!on&&hp<=0);
   $('death').hidden=on||hp>0;
   input.reset();sound.active(on);
-  if(on)$('status').textContent=(mode==='level'&&chosen?'LEVEL '+chosen.id+'  /  ':'NIGHTFALL   /   ')+areaLabel();
+  if(on)$('status').textContent=(mode==='level'&&chosen?'LEVEL '+chosen.id+'  /  ':mode==='daily'?'DAILY  /  ':'NIGHTFALL   /   ')+areaLabel();
   if(!on){
     document.exitPointerLock?.();
-    $('death-title').textContent=mode==='level'?'LEVEL FAILED':'YOU DIED';
+    $('death-title').textContent=mode==='level'?'LEVEL FAILED':mode==='daily'?'DAILY OVER':'YOU DIED';
     $('status').textContent=hp?areaLabel()+' PAUSED':'OVERRUN  /  '+kills+' KILLS  /  '+headshots+' HEADSHOTS';
     $('action').textContent=hp?'RESUME':'TRY AGAIN';
     if(hp<=0){
@@ -635,7 +785,15 @@ function play(on,mouse=false){
       $('death-pct').textContent=(kills?Math.round(headshots/kills*100):0)+'%';
       $('death-wave').textContent=wave;
       $('death-best').textContent='BEST · '+profile.bestScore+' PTS · WAVE '+(profile.bestWave||'—')+' · '+profile.bestKills+' KILLS';
+      const outcome=settleRun({});
+      if(mode==='daily'&&daily)submitCloud({mode:'daily',dailyDate:daily.date,score,wave,kills,duration:Math.round(runTime)});
+      $('death-rank').textContent=outcome.after.name.toUpperCase()+'  ·  +'+outcome.xp+' XP';
+      const extra=[];
+      if(outcome.rankUp)extra.push('RANK UP · '+outcome.after.name.toUpperCase());
+      if(outcome.unlocked.length)extra.push(outcome.unlocked.map(a=>a.name).join(' · '));
+      $('death-note').textContent=extra.join('   ·   ');
       if(mode==='endless')submitCloud({mode:'endless',score,wave,kills,duration:Math.round(runTime)});
+      if(mode==='daily'&&daily)submitCloud({mode:'daily',dailyDate:daily.date,score,wave,kills,duration:Math.round(runTime)});
       $('retry').disabled=true;
     }
   }else if(mouse){
@@ -672,7 +830,7 @@ function registerKill(a,head){
   score+=points;
   addFloat('+'+points,at.setY(a.kind==='boss'?2.75:a.kind==='tank'?1.95:1.68),head?'#ffb45d':'#fff6e4');
   sound.thud();
-  kills++;
+  kills++;if(a.kind==='boss')bossKills++;
   kit.points++;
   recordBest();
   const fresh=GUN_ORDER.find(id=>unlockedGun(id,wave,kills)&&!unlockedGun(id,wave,kills-1));
@@ -879,6 +1037,7 @@ function updateLabel(id,value){
   if(label.textContent!==text)label.textContent=text;
 }
 function hud(){
+  if($('rankLine'))updateLabel('rankLine',rankFor(profile.xp).name.toUpperCase()+' · '+profile.xp+' XP');
   const arrow=$('damage');
   arrow.hidden=damageTimer<=0;
   if(damageTimer>0){
@@ -896,6 +1055,7 @@ function hud(){
   waveEl.hidden=!waveVisible;
   if(waveVisible)updateLabel('wave','WAVE '+(breakTimer>=0?wave+1:wave));
   if(mode==='level'&&chosen)updateLabel('objective','L'+chosen.id+' · WAVE '+min(wave,chosen.waves)+'/'+chosen.waves+' · ★ '+goalText(chosen.two));
+  else if(mode==='daily')updateLabel('objective','DAILY · TARGET '+daily.target+' · '+score+'/'+daily.target);
   else updateLabel('objective','ENDLESS · BEST WAVE '+(best.wave||'—'));
   updateLabel('hp',hp);
   $('health').style.transform='scaleX('+hp/100+')';
@@ -1018,7 +1178,7 @@ function frame(now){
 await loading(94);
 frame(last);
 await loading(100);
-buildLevelList();updateMenu();updateAccountUI();
+buildLevelList();updateMenu();updateAccountUI();refreshDaily();
 if(cloudConfigured())watchAuth(user=>{if(user)applyCloudSave(user);else{cloudUser=null;updateAccountUI();if(!$('boards').hidden)refreshBoard()}}).catch(error=>console.warn('Cloud auth',error?.message||error));
 $('start').disabled=false;
 document.body.classList.add('ready');

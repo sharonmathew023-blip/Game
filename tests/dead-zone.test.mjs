@@ -535,6 +535,82 @@ test('cloud scores are checked, friends boards filter, and Firestore rules rejec
   assert.match(main,/submitCloud\(/);
 });
 
+test('ranks, XP, achievements, gun skins, the daily challenge and the share card work',async()=>{
+  const M=await import('../street/meta.js');
+  const P=await import('../street/progress.js');
+  assert.equal(M.rankFor(0).name,'Chaya Boy');
+  assert.equal(M.rankFor(1000000).name,'Nattile Hero');
+  assert.equal(M.rankFor(10000).level,10);
+  assert.ok(M.rankFor(1200).nextName);
+  assert.equal(M.rankFor(249).level,1);assert.equal(M.rankFor(250).level,2);
+  const xpRun=M.xpForRun({mode:'endless',score:5000,kills:120,wave:10,headshots:20,stars:3,bossKills:1});
+  assert.ok(xpRun>400,xpRun+' should be generous');
+  assert.equal(M.xpForRun(null),0);
+  assert.ok(M.xpForRun({mode:'daily',score:1,kills:1,wave:1,stars:0,bossKills:0})>1);
+  // achievements unlock only when the profile or run matches
+  const five=Object.fromEntries(Array.from({length:5},(_,i)=>[i+1,1]));
+  const profile={...P.defaultProfile(),runs:1,totalKills:100,xp:500,stars:five,achievements:{}};
+  const fresh=M.unlockAchievements(profile,{wave:10,kills:5,score:6000,bossKills:1,dailyDone:true});
+  assert.ok(fresh.some(a=>a.id==='first_run'));
+  assert.ok(fresh.some(a=>a.id==='kills_100'));
+  assert.ok(fresh.some(a=>a.id==='wave_10'));
+  assert.ok(fresh.some(a=>a.id==='boss_down'));
+  assert.ok(fresh.some(a=>a.id==='level_5'));
+  assert.equal(profile.achievements.level_5,1);
+  assert.ok(!fresh.some(a=>a.id==='level_all'));
+  assert.deepEqual(M.achievementList(profile).filter(a=>a.unlocked).length,fresh.length);
+  assert.ok(M.unlockAchievements(profile,{wave:1,kills:0,score:0}).length===0);
+  // skins unlock by rank and selection is gated
+  assert.equal(M.skinsFor(0).filter(s=>s.unlocked).length,1);
+  assert.ok(M.skinsFor(650).some(s=>s.id==='teak'));
+  const skinProfile={...P.defaultProfile(),xp:1200,selectedSkin:'default'};
+  assert.equal(M.selectSkin(skinProfile,'brass'),true);
+  assert.equal(M.selectSkin(skinProfile,'monsoon'),false);
+  assert.equal(M.selectSkin(skinProfile,'nope'),false);
+  assert.equal(skinProfile.selectedSkin,'brass');
+  assert.equal(M.skinTint('brass'),M.skinsFor(1200).find(s=>s.id==='brass').tint);
+  // daily challenge is deterministic and changes by date
+  const d1=M.dailyChallenge('2026-12-28'),d2=M.dailyChallenge('2026-12-29');
+  assert.equal(d1.area,M.dailyChallenge('2026-12-28').area);
+  assert.notEqual(d1.date,d2.date);
+  assert.ok(d1.target>0&&d1.bonus>0);
+  assert.ok(M.DAILY_AREAS.includes(d1.area));
+  const dp={...P.defaultProfile(),daily:{date:'2026-12-28',best:d1.target,played:1}};
+  assert.equal(M.dailyDone(dp,d1),true);
+  assert.equal(M.dailyBest(dp,d1),d1.target);
+  assert.equal(M.dailyDone(dp,d2),false);
+  const p2={...P.defaultProfile(),daily:{date:'2026-12-28',best:0,played:1}};
+  assert.equal(M.dailyBest(p2,d1),0);
+  // share card data trims the nickname and keeps numbers sane
+  const card=M.cardData({nickname:'  <b>Ravi</b> the Long One   ',score:9999999999,kills:-3,wave:0,stars:9,levelId:2,mode:'level',xp:2500,area:'paddy'});
+  assert.ok(card.nickname.length<=16);
+  assert.equal(card.score,1410065407);
+  assert.equal(card.kills,0);
+  assert.equal(card.stars,3);
+  assert.equal(card.rank,'Paddy Farmer');
+  assert.equal(card.levelId,2);
+  assert.equal(card.mode,'LEVEL 2 CLEAR');
+  assert.equal(M.cardData(null).nickname,'Guest');
+  // the card can be drawn when a 2D canvas is available
+  if(typeof document!=='undefined'&&document.createElement&&document.createElement('canvas').getContext){
+    const c=document.createElement('canvas');c.width=900;c.height=1200;
+    M.drawCard(c.getContext('2d'),card);
+    assert.equal(c.width,900);
+  } else {
+    const ctx={fillStyle:null,fillRect(){},strokeStyle:null,lineWidth:0,strokeRect(){},stroke(){},textAlign:null,textBaseline:null,fillText(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},arc(){},setLineDash(){}};
+    M.drawCard(ctx,card);
+    assert.equal(typeof ctx.fillText,'function');
+  }
+  // main.js wires the new buttons, XP settlement and share dialog
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  for(const text of ['settleRun','shareText','showShare','dailyPlay','xpForRun','unlockAchievements','applySkin','submitCloud','death-note']){
+    assert.ok(main.includes(text),'main.js is missing '+text);
+  }
+  assert.ok(/function settleRun/.test(main));
+  assert.ok(main.includes("stars:earned"));
+  assert.ok(main.includes("'daily'?'daily':'level'"));
+});
+
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{
   for(const name of ['infected','tank']){
     const glb=gunzipSync(await readFile(new URL('../assets/'+name+'.glb.gz',import.meta.url)));

@@ -286,6 +286,28 @@ body.playing #shop:not([hidden]){display:flex}
 .friend-row button{font-size:9px;padding:7px 9px}
 code{font-family:monospace}
 @media(max-height:560px){#account,#boards{padding-top:8px}.panel{gap:8px;padding:9px 10px}}
+
+#rankLine{color:var(--mint);font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+#menuTools{display:flex;flex-wrap:wrap;gap:6px}
+#menuTools button,#dailyPlay{font-size:10px;padding:9px 11px;letter-spacing:.05em}
+#dailyPlay{color:var(--gold);border-color:#ffb45d66;align-self:flex-start;text-align:left}
+.started #dailyPlay{display:none}
+.mode-daily #areaPick{display:none}
+#death-note{min-height:12px;font-size:10px;letter-spacing:.08em;color:var(--gold)}
+#extras,#share{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:calc(var(--top) + 46px) var(--left) var(--bottom);background:#020606e8;pointer-events:auto;overflow:auto}
+#rankNow{font-size:11px;letter-spacing:.08em;color:var(--gold)}
+#rankBar{background:var(--mint)}
+.extras-section h3{margin:0 0 6px;font:700 10px monospace;letter-spacing:.14em;color:var(--gold)}
+#rankList,#skinList,#achList{display:flex;flex-direction:column;gap:4px}
+.board-row.locked{opacity:.45}
+.skin-row{display:flex;align-items:center;gap:8px;padding:6px 9px;border:1px solid #ffffff1c;background:#ffffff08;border-radius:4px;font-size:10px}
+.skin-row i{width:16px;height:16px;border-radius:3px;border:1px solid #ffffff44;flex:none}
+.skin-row button{min-width:74px;padding:7px 9px;font-size:9px}
+.skin-row button:disabled{opacity:.4;cursor:default}
+.ach-row{font-size:10px;letter-spacing:.04em;color:#9eaaa4;padding:3px 0}
+.ach-row.on{color:var(--mint)}
+#shareCanvas{width:100%;height:auto;max-height:56vh;object-fit:contain;border:1px solid #ffffff1c;border-radius:4px;background:#071313}
+@media(max-height:560px){#extras,#share{padding-top:8px}}
 </style>
 </head>
 <body>
@@ -308,6 +330,7 @@ code{font-family:monospace}
   <section>
     <div id="status" role="status">BUILDING STREET…</div>
     <div id="best"></div>
+    <div id="rankLine"></div>
     <div id="modePick" role="group" aria-label="Mode"><button data-mode="level" aria-pressed="true">LEVELS</button><button data-mode="endless" aria-pressed="false">ENDLESS</button></div>
     <div id="areaPick" role="group" aria-label="Area"><button data-area="village" aria-pressed="true">VILLAGE</button><button data-area="paddy" aria-pressed="false">PADDY</button><button data-area="backwaters" aria-pressed="false">BACKWATERS</button><button data-area="munnar" aria-pressed="false">MUNNAR</button></div>
     <div id="areaNote"></div>
@@ -315,10 +338,14 @@ code{font-family:monospace}
     <p class="desktop">WASD move · Shift sprint · C crouch · F flashlight · P pause<br>Hold left click to fire · Right click to aim · R reload</p>
     <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
     <button id="start" disabled><span id="action">ENTER VILLAGE JUNCTION</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
-    <button id="levelPickBtn">LEVELS · 1/20</button>
-    <button id="accountBtn">ACCOUNT · GUEST</button>
-    <button id="boardBtn">LEADERBOARD</button>
-    <button id="settingsBtn">SETTINGS</button>
+    <button id="dailyPlay">DAILY CHALLENGE</button>
+    <div id="menuTools">
+      <button id="levelPickBtn">LEVELS · 1/20</button>
+      <button id="extrasBtn">RANKS &amp; SKINS</button>
+      <button id="accountBtn">ACCOUNT · GUEST</button>
+      <button id="boardBtn">LEADERBOARD</button>
+      <button id="settingsBtn">SETTINGS</button>
+    </div>
   </section>
   <div id="wave" class="hud" role="status" hidden>WAVE 1</div>
   <div id="headshot" class="hud" role="status" hidden>HEADSHOT</div>
@@ -380,6 +407,7 @@ code{font-family:monospace}
       <p class="panel-hint">Clear a level to unlock the next one. Each area has five levels, and every fifth level ends with a boss.</p>
       <div id="levelList"></div>
       <button id="levels-done" class="gold-btn">DONE</button>
+      <p class="panel-hint">A daily run is one night of survival with a point target. The button shows today's area and target.</p>
     </div>
   </div>
   <div id="account" hidden role="dialog" aria-modal="true" aria-labelledby="account-title">
@@ -398,7 +426,7 @@ code{font-family:monospace}
   <div id="boards" hidden role="dialog" aria-modal="true" aria-labelledby="boards-title">
     <div class="panel">
       <div class="panel-head"><h2 id="boards-title">LEADERBOARD</h2><button id="boards-close">CLOSE</button></div>
-      <div id="boardTabs" role="group" aria-label="Board"><button data-board="endless" aria-pressed="true">ENDLESS</button><button data-board="level" aria-pressed="false">LEVELS</button></div>
+      <div id="boardTabs" role="group" aria-label="Board"><button data-board="endless" aria-pressed="true">ENDLESS</button><button data-board="level" aria-pressed="false">LEVELS</button><button data-board="daily" aria-pressed="false">DAILY</button></div>
       <label class="check-row"><input id="friendsOnly" type="checkbox"> FRIENDS ONLY</label>
       <p id="boardStatus" class="panel-hint"></p>
       <div id="boardList"></div>
@@ -407,6 +435,26 @@ code{font-family:monospace}
         <div id="friendList"></div>
       </div>
       <button id="boards-done" class="gold-btn">DONE</button>
+    </div>
+  </div>
+  <div id="extras" hidden role="dialog" aria-modal="true" aria-labelledby="extras-title">
+    <div class="panel">
+      <div class="panel-head"><h2 id="extras-title">RANKS &amp; SKINS</h2><button id="extras-close">CLOSE</button></div>
+      <div id="rankNow"></div>
+      <span class="track"><i id="rankBar"></i></span>
+      <div class="extras-section"><h3>RANKS</h3><div id="rankList"></div></div>
+      <div class="extras-section"><h3>GUN SKINS</h3><div id="skinList"></div></div>
+      <div class="extras-section"><h3>ACHIEVEMENTS</h3><div id="achList"></div></div>
+      <button id="extras-done" class="gold-btn">DONE</button>
+    </div>
+  </div>
+  <div id="share" hidden role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <div class="panel">
+      <div class="panel-head"><h2 id="share-title">SHARE CARD</h2><button id="share-close">CLOSE</button></div>
+      <canvas id="shareCanvas" width="450" height="600" aria-label="Shareable score card"></canvas>
+      <div class="form-row"><button id="shareDownload">DOWNLOAD</button><button id="shareSend">SHARE</button></div>
+      <p id="shareMsg" class="panel-hint"></p>
+      <button id="share-done" class="gold-btn">DONE</button>
     </div>
   </div>
   <div id="complete" hidden role="dialog" aria-modal="true" aria-labelledby="complete-title">
@@ -424,6 +472,7 @@ code{font-family:monospace}
     <div class="complete-actions">
       <button id="complete-next">NEXT LEVEL</button>
       <button id="complete-retry">RETRY</button>
+
       <button id="complete-menu">MENU</button>
     </div>
   </div>
@@ -435,8 +484,12 @@ code{font-family:monospace}
       <div><span>HEADSHOT %</span><strong id="death-pct">0%</strong></div>
       <div><span>WAVE</span><strong id="death-wave">1</strong></div>
       <div class="wide"><span>BEST</span><strong id="death-best">WAVE 1 · 0 KILLS</strong></div>
+      <div class="wide"><span>RANK</span><strong id="death-rank">CHAYA BOY · +0 XP</strong></div>
     </div>
+    <div id="death-note"></div>
+    <div id="death-note"></div>
     <button id="retry" disabled>RETRY</button>
+    <button id="death-share">SHARE CARD</button>
     <button id="death-menu">MENU</button>
   </div>
   <footer class="hud">
@@ -453,5 +506,5 @@ code{font-family:monospace}
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz25"></script>
+<script type="module" src="street/main.js?v=dz26"></script>
 </body></html>
