@@ -123,7 +123,7 @@ export function dailyBest(profile,daily){
 export function cardData(run){
   const r=run||{};
   const rank=rankFor(r.xp||0);
-  const mode=r.mode==='level'?'LEVEL '+(r.levelId||1)+' CLEAR':r.mode==='daily'?'DAILY CHALLENGE':'ENDLESS';
+  const mode=r.mode==='level'?'LEVEL '+(r.levelId||1)+(r.stars>0?' CLEAR':' FAILED'):r.mode==='daily'?'DAILY CHALLENGE':'ENDLESS';
   return {
     nickname:String(r.nickname||'Guest').slice(0,16),
     rank:rank.name,

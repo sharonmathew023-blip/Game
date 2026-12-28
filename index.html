@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Dead Zone">
+<link rel="icon" href="assets/pwa/icon-192.png">
 <link rel="apple-touch-icon" href="assets/pwa/icon-192.png">
 <title>Dead Zone</title>
 <style>
@@ -16,10 +17,11 @@
   --left:max(4vw,env(safe-area-inset-left));--right:max(4vw,env(safe-area-inset-right));
   --top:max(4vh,12px,env(safe-area-inset-top));--bottom:max(4vh,12px,env(safe-area-inset-bottom));
 }
-*{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 body{margin:0;overflow:hidden;overscroll-behavior:none;background:#090f10;color:#fff9eb;font:700 12px monospace;text-shadow:0 2px 5px #000}
-canvas,aside{position:fixed;inset:0;width:100%;height:100%}
-aside{pointer-events:none;background:linear-gradient(0deg,#020707db,transparent 47%),linear-gradient(36deg,#050807bb,transparent 52%),linear-gradient(#02060584,transparent 18%)}
+body>canvas,#touch,.hud,#weapon{touch-action:none}
+body>canvas,aside{position:fixed;inset:0;width:100%;height:100%}
+aside{pointer-events:none;background:linear-gradient(0deg,#020707dc,#02070775 52%,transparent 82%),linear-gradient(36deg,#05080799,transparent 52%),linear-gradient(#02060584,transparent 18%)}
 .playing aside{background:linear-gradient(#020606aa,transparent 20%,transparent 74%,#020607af)}
 header,footer,section{position:absolute;left:var(--left);right:var(--right);display:flex;align-items:center;gap:12px}
 header{top:var(--top);align-items:flex-start;z-index:4}
@@ -58,7 +60,11 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:
 .brand,#status{color:var(--gold);letter-spacing:.19em;display:flex;align-items:center;gap:10px}
 .brand{height:36px;color:#fff6e4}
 .brand::before{content:"";width:22px;height:15px;transform:skewX(-23deg);background:repeating-linear-gradient(90deg,var(--gold) 0 5px,transparent 5px 8px)}
-section{bottom:max(7vh,var(--bottom));align-items:flex-start;flex-direction:column;gap:clamp(8px,1.75vh,18px)}
+section{--base:max(7vh,var(--bottom));bottom:var(--base);max-height:calc(100% - var(--top) - 55px - var(--base));overflow:auto;pointer-events:auto;flex-direction:column;align-items:flex-start;gap:clamp(8px,1.75vh,18px)}
+section>div{flex:none;max-width:100%}
+.menu-info,.menu-entry{display:flex;flex-direction:column;align-items:flex-start;gap:inherit}
+section,[role=dialog]{overscroll-behavior:contain;touch-action:pan-y}
+[role=dialog] :is(.panel,#levels-panel,#settings-panel)>*{flex-shrink:0}
 #status{font-size:clamp(10px,1.7vh,13px)}
 #status::before{content:"";width:24px;height:2px;background:var(--gold)}
 #best{color:#b5c1bb;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
@@ -129,7 +135,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #reload[data-gun=sniper] .g-rifle,#reload[data-gun=sniper] .g-shotgun{display:none}
 #load{display:block;text-transform:uppercase;font-size:10px;margin-bottom:3px}
 #rounds{transform-origin:right;transition:none}
-#touch{position:absolute;left:max(var(--left),6vw);right:max(var(--right),7vw);bottom:max(16vh,calc(var(--bottom) + 60px));align-items:flex-end;gap:clamp(12px,2vw,25px)}
+#touch{position:absolute;left:max(var(--left),6vw);right:max(var(--right),7vw);bottom:max(16vh,calc(var(--bottom) + 94px));align-items:flex-end;gap:clamp(12px,2vw,25px)}
 #stick,#touch button{display:grid;place-items:center;border-radius:50%;border:1.5px solid #fff9;background:#09111164}
 #stick{margin-right:auto;width:clamp(88px,24vmin,130px);aspect-ratio:1;pointer-events:auto}
 #stick i{width:44%;aspect-ratio:1;border-radius:50%;background:#fff5;border:1px solid #fff9}
@@ -141,11 +147,10 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 
 @media(any-pointer:coarse),(max-width:700px){
   .playing #touch{display:flex}.desktop{display:none}.mobile{display:block}
-  #classic{padding:10px}section{bottom:max(5vh,var(--bottom))}
+  #classic{padding:10px}section{--base:max(5vh,var(--bottom))}
 }
 @media(max-width:650px) and (min-height:481px){
   #quality{left:var(--left);right:auto;bottom:var(--bottom);text-align:left}
-  section{bottom:calc(var(--bottom) + 87px)}
 }
 @media(max-width:520px){
   p{max-width:33ch}#status{letter-spacing:.1em}
@@ -168,7 +173,10 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 }
 @media(max-height:340px){
   #gait{bottom:calc(100% + 4px)}
-  #touch{bottom:65px}#stick{width:78px}
+  #stick{width:78px}
+}
+@media(max-height:308px) and (min-width:520px){
+  #gait{bottom:0;left:92px}
 }
 @media(max-width:400px) and (max-height:480px){
   #quality{top:65px;bottom:auto}#touch #fire{width:68px}
@@ -312,11 +320,55 @@ code{font-family:monospace}
 .ach-row{font-size:10px;letter-spacing:.04em;color:#9eaaa4;padding:3px 0}
 .ach-row.on{color:var(--mint)}
 #shareCanvas{width:100%;height:auto;max-height:56vh;object-fit:contain;border:1px solid #ffffff1c;border-radius:4px;background:#071313}
-@media(max-height:560px){#extras,#share{padding-top:8px}}
+#share .form-row button{flex:1;min-height:42px}
+#shareMsg:empty{display:none}
+@media(max-height:560px){
+  #extras,#share{padding-top:8px}
+  #share .panel{display:grid;grid-template-columns:36% 1fr;align-items:center}
+  #share .panel-head{grid-column:1/-1}
+  #shareCanvas{grid-row:2/5}
+  #share .form-row{flex-wrap:wrap}
+}
 
-.pwa-status{position:absolute;left:var(--left);right:var(--right);top:max(58px,var(--top));z-index:5;display:flex;align-items:center;justify-content:center;gap:12px;font-size:10px;letter-spacing:.12em;color:var(--mint);background:#020606e8;border:1px solid #8ee0c645;border-radius:4px;padding:8px 12px;text-align:center}
+.pwa-status{display:flex;align-items:center;justify-content:center;gap:12px;font-size:10px;letter-spacing:.12em;color:var(--mint);background:#020606e8;border:1px solid #8ee0c645;border-radius:4px;padding:8px 12px;text-align:center}
 .pwa-status[hidden]{display:none}
 .pwa-status button{padding:6px 10px;font-size:10px;min-height:0}
+
+/* Keep the title, Start and the map picker clear of the header on short screens. */
+.menu-info{text-shadow:0 1px 3px #000,0 0 7px #000}
+#best,#areaNote{color:#e0e4de}
+@media(max-height:530px) and (min-width:620px){
+  section{--base:var(--bottom);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:940px;gap:8px 18px;align-items:end}
+  .menu-entry{grid-row:1;gap:6px}
+  .menu-info{grid-column:2;gap:6px}
+  #menuTools{grid-column:1/-1}
+  #start{gap:8px;font-size:12px}
+  #dailyPlay{padding:8px}
+  #best,#status,#areaNote{letter-spacing:.04em}
+}
+@media(max-width:390px){
+  .brand{font-size:10px;letter-spacing:.06em;gap:6px}
+  #areaPick button{padding-inline:7px}
+  #start{font-size:12px;gap:8px;padding-inline:13px}
+  #menuTools button{padding-inline:8px}
+}
+#death,#complete{overflow:auto;justify-content:safe center}
+#death>*,#complete>*{flex-shrink:0}
+@media(max-height:560px){
+  .dead header{display:none}
+  #death,#complete{padding-block:var(--top) var(--bottom);gap:6px}
+  #death h2,#complete h2{font-size:clamp(26px,10vh,46px)}
+  #death-stats{width:min(560px,100%);grid-template-columns:repeat(4,1fr);gap:5px}
+  #death-stats .wide{grid-column:span 2}
+  #death-stats div{padding:5px}
+  #death-stats strong,#death-stats .wide strong{font-size:15px}
+  #retry,#death-menu{min-height:38px;font-size:13px}
+  #death-menu{margin-top:0}
+  .complete-actions{width:min(560px,100%);gap:6px}
+  .complete-actions button{min-height:38px;padding:8px}
+  #complete-stars{font-size:28px}
+  #settings,#levels{padding-top:8px}
+}
 </style>
 </head>
 <body>
@@ -337,17 +389,22 @@ code{font-family:monospace}
     <button id="pause" hidden aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18"><path stroke-width="3" d="M6 3v12M12 3v12"/></svg></button>
   </header>
   <section>
-    <div id="status" role="status">BUILDING STREET…</div>
-    <div id="best"></div>
-    <div id="rankLine"></div>
-    <div id="modePick" role="group" aria-label="Mode"><button data-mode="level" aria-pressed="true">LEVELS</button><button data-mode="endless" aria-pressed="false">ENDLESS</button></div>
-    <div id="areaPick" role="group" aria-label="Area"><button data-area="village" aria-pressed="true">VILLAGE</button><button data-area="paddy" aria-pressed="false">PADDY</button><button data-area="backwaters" aria-pressed="false">BACKWATERS</button><button data-area="munnar" aria-pressed="false">MUNNAR</button></div>
-    <div id="areaNote"></div>
-    <h1>DEAD ZONE</h1>
-    <p class="desktop">WASD move · Shift sprint · C crouch · F flashlight · P pause<br>Hold left click to fire · Right click to aim · R reload</p>
-    <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
-    <button id="start" disabled><span id="action">ENTER VILLAGE JUNCTION</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
-    <button id="dailyPlay">DAILY CHALLENGE</button>
+    <div class="menu-info">
+      <div id="pwaStatus" class="pwa-status" hidden><span id="pwaText"></span><button id="pwaUpdate">RELOAD</button></div>
+      <div id="status" role="status">BUILDING STREET…</div>
+      <div id="best"></div>
+      <div id="rankLine"></div>
+      <div id="modePick" role="group" aria-label="Mode"><button data-mode="level" aria-pressed="true">LEVELS</button><button data-mode="endless" aria-pressed="false">ENDLESS</button></div>
+      <div id="areaPick" role="group" aria-label="Area"><button data-area="village" aria-pressed="true">VILLAGE</button><button data-area="paddy" aria-pressed="false">PADDY</button><button data-area="backwaters" aria-pressed="false">BACKWATERS</button><button data-area="munnar" aria-pressed="false">MUNNAR</button></div>
+      <div id="areaNote"></div>
+    </div>
+    <div class="menu-entry">
+      <h1>DEAD ZONE</h1>
+      <p class="desktop">WASD move · Shift sprint · C crouch · F flashlight · P pause<br>Hold left click to fire · Right click to aim · R reload</p>
+      <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
+      <button id="start" disabled><span id="action">ENTER VILLAGE JUNCTION</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
+      <button id="dailyPlay">DAILY CHALLENGE</button>
+    </div>
     <div id="menuTools">
       <button id="levelPickBtn">LEVELS · 1/20</button>
       <button id="extrasBtn">RANKS &amp; SKINS</button>
@@ -419,13 +476,12 @@ code{font-family:monospace}
       <p class="panel-hint">A daily run is one night of survival with a point target. The button shows today's area and target.</p>
     </div>
   </div>
-  <div id="pwaStatus" class="pwa-status" hidden><span id="pwaText"></span><button id="pwaUpdate">RELOAD</button></div>
-<div id="account" hidden role="dialog" aria-modal="true" aria-labelledby="account-title">
+  <div id="account" hidden role="dialog" aria-modal="true" aria-labelledby="account-title">
     <div class="panel">
       <div class="panel-head"><h2 id="account-title">ACCOUNT</h2><button id="account-close">CLOSE</button></div>
       <div id="account-name"></div>
       <div class="form-row"><input id="account-nick" maxlength="16" placeholder="Nickname (no email)" autocomplete="off" spellcheck="false"><button id="account-save">SAVE</button></div>
-      <p id="account-msg" class="panel-hint"></p>
+      <p id="accountMsg" role="status" class="panel-hint"></p>
       <p id="accountSetup" class="panel-hint">Cloud login is off. Paste your Firebase web config into <code>street/firebase-config.js</code> and upload the site again. Guests can still play and save on this phone.</p>
       <button id="googleSignIn" class="gold-btn">SIGN IN WITH GOOGLE</button>
       <div id="cloudCodeRow"><span>FRIEND CODE</span><code id="cloudUid"></code></div>
@@ -461,7 +517,7 @@ code{font-family:monospace}
   <div id="share" hidden role="dialog" aria-modal="true" aria-labelledby="share-title">
     <div class="panel">
       <div class="panel-head"><h2 id="share-title">SHARE CARD</h2><button id="share-close">CLOSE</button></div>
-      <canvas id="shareCanvas" width="450" height="600" aria-label="Shareable score card"></canvas>
+      <canvas id="shareCanvas" width="900" height="1200" aria-label="Shareable score card"></canvas>
       <div class="form-row"><button id="shareDownload">DOWNLOAD</button><button id="shareSend">SHARE</button></div>
       <p id="shareMsg" class="panel-hint"></p>
       <button id="share-done" class="gold-btn">DONE</button>
@@ -482,7 +538,7 @@ code{font-family:monospace}
     <div class="complete-actions">
       <button id="complete-next">NEXT LEVEL</button>
       <button id="complete-retry">RETRY</button>
-
+      <button id="shareBtn">SHARE CARD</button>
       <button id="complete-menu">MENU</button>
     </div>
   </div>
@@ -518,38 +574,27 @@ code{font-family:monospace}
 // Show an offline or update notice without blocking the game.
 (function(){
   const box=document.getElementById('pwaStatus'),text=document.getElementById('pwaText');
-  let offline=false;
-  function show(){
-    if(!box)return;
-    box.hidden=false;
-    text.textContent=offline?'Offline. All game data is saved on this phone.':'New version ready. Reload to start.';
-  }
-  function hide(){if(box)box.hidden=true}
-  addEventListener('offline',()=>{offline=true;show()});
-  addEventListener('online',()=>{offline=false;if(!box||box.hidden)hide()});
   const update=document.getElementById('pwaUpdate');
-  if(update)update.onclick=()=>location.reload();
+  let hasUpdate=false;
+  function sync(){
+    box.hidden=navigator.onLine&&!hasUpdate;
+    update.hidden=!hasUpdate;
+    text.textContent=hasUpdate?'New version ready.':'Offline · Progress stays on this device.';
+  }
+  update.onclick=()=>location.reload();
+  addEventListener('offline',sync);
+  addEventListener('online',sync);
+  sync();
   if('serviceWorker' in navigator){
-    navigator.serviceWorker.addEventListener('message',event=>{
-      if(event.data==='SKIP_WAITING'){offline=false;show()}
+    if(navigator.serviceWorker.controller){
+      navigator.serviceWorker.addEventListener('controllerchange',()=>{hasUpdate=true;sync()});
+    }
+    addEventListener('load',()=>{
+      navigator.serviceWorker.register('sw.js').catch(error=>console.warn('Service worker not registered',error));
     });
-    navigator.serviceWorker.ready.then(reg=>{
-      if(!navigator.onLine&&reg)show();
-    }).catch(()=>{});
   }
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz28"></script>
-<script>
-// Install the app and keep it running offline. Guests can play with no network.
-if('serviceWorker' in navigator){
-  addEventListener('load',()=>{
-    navigator.serviceWorker.register('sw.js').catch(error=>console.warn('Service worker not registered',error));
-  });
-  navigator.serviceWorker.addEventListener('message',event=>{
-    if(event.data==='SKIP_WAITING')location.reload();
-  });
-}
-</script>
+<script type="module" src="street/main.js?v=dz29"></script>
 </body></html>

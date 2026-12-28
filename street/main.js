@@ -13,15 +13,15 @@ import {armory} from './weapon.js?v=dz5';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js?v=dz2';
 import {streetAudio} from './audio.js?v=dz10';
-import {controls} from './controls.js?v=dz4';
+import {controls} from './controls.js?v=dz5';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
 import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz3';
 import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz1';
-import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles} from './progress.js?v=dz2';
+import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles,unlockedAreas,firstLevelOfArea} from './progress.js?v=dz2';
 import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,pullProfile,pushProfile,submitScore,fetchTop,fetchFriends,addFriend,removeFriend,friendBoard} from './cloud.js?v=dz1';
 import {settingsFrom,saveSettings} from './settings.js?v=dz1';
-import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz1';
+import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const statusEl=$('status');
@@ -34,6 +34,8 @@ for(const id of AREA_ORDER){areas[id]=buildArea(ctx,id);await loading(22+AREA_OR
 let area='village',street=areas.village;
 function applyArea(id){
   const a=areas[id];
+  // All area roots start hidden, including the village on first load.
+  for(const key of AREA_ORDER)areas[key].root.visible=key===id;
   ctx.setLamps?.(a.lamps);
   u.fog.value=a.mods.fog;u.rain.value=a.mods.rain;
   u.barrel.value.set(a.fire[0],a.fire[1],a.fire[2]);
@@ -247,7 +249,7 @@ function showBest(){
   }else if(mode==='daily'){
     $('best').textContent='DAILY '+daily.date+'  ·  BEST '+dailyBest(profile,daily)+' / '+daily.target+' PTS  ·  '+rankFor(profile.xp).name.toUpperCase();
   }else{
-    $('best').textContent='BEST  '+profile.bestScore+' PTS  ·  WAVE '+(profile.bestWave||'—')+'  ·  '+profile.bestKills+' KILLS  ·  '+totalStars(profile)+' ★';
+    $('best').textContent='BEST  '+profile.bestScore+' PTS  ·  WAVE '+(profile.bestWave||'—')+'  ·  '+profile.bestKills+' KILLS  ·  '+totalStars(stars)+' ★';
   }
 }
 function recordBest(){
@@ -362,13 +364,11 @@ function areaLabel(){return KERALA[area].name.toUpperCase()}
 function setArea(id){
   if(!areas[id]||id===area)return;
   area=id;street=areas[id];
-  for(const key in areas)areas[key].root.visible=key===id;
   applyArea(id);
   sound.setAmbience(areas[id].mods.frog??1);
-  // Contact shadows live inside each area root, so give every actor a new one.
+  // Keep the same shadows when switching maps.
   for(const a of horde){
-    const big=a.kind==='boss';
-    a.shade=street.shade(0,0,big?1.9:1.42,big?1.4:1.06);
+    street.root.add(a.shade);
   }
   reset();buildNav();
   areaButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.area===id)));
@@ -450,9 +450,13 @@ function setLevel(id){
 }
 function startDaily(){
   refreshDaily();
+  if(!unlockedAreas(profile)[daily.area]){
+    $('status').textContent='CLEAR LEVEL '+(firstLevelOfArea(daily.area)-1)+' TO UNLOCK THE DAILY CHALLENGE';
+    return;
+  }
   mode='daily';
   if(area!==daily.area)setArea(daily.area);
-  closeLevels();updateMenu();reset();play(true);
+  closeLevels();updateMenu();play(true);
 }
 function setMode(next){
   if(started&&running)return;
@@ -468,8 +472,6 @@ for(const btn of modeButtons)btn.onclick=()=>{btn.blur();setMode(btn.dataset.mod
 $('dailyPlay').onclick=e=>{
   e.currentTarget.blur();
   if(started&&running)return;
-  const unlocked=unlockedAreas(profile);
-  if(!unlocked[daily.area]){$('accountMsg').textContent='Play some levels in that area first.';return}
   startDaily();
 };
 $('levelPickBtn').onclick=e=>{e.currentTarget.blur();openLevels()};
@@ -537,21 +539,18 @@ function shareText(){
 function showShare(){
   if(!lastRun)return;
   const box=$('shareCanvas'),context=box.getContext('2d');
-  if(!box||!context){$('shareMsg').textContent='This browser cannot draw the card.';return}
+  $('share').hidden=false;
+  if(!context){$('shareMsg').textContent='This browser cannot draw the card.';return}
   drawCard(context,{...lastRun,nickname:profile.nickname||'Guest',xp:profile.xp,date:todayKey()},box.width,box.height);
   $('shareMsg').textContent='';
-  $('share').hidden=false;
 }
 function closeShare(){$('share').hidden=true}
 $('extrasBtn').onclick=e=>{e.currentTarget.blur();openExtras()};
 $('extras-close').onclick=e=>{e.currentTarget.blur();closeExtras()};
 $('extras-done').onclick=e=>{e.currentTarget.blur();closeExtras()};
-$('shareBtn').onclick=e=>{e.currentTarget.blur();showShare()};
-$('death-share').onclick=e=>{
-  e.currentTarget.blur();
-  lastRun={mode:mode==='daily'?'daily':mode==='level'?'level':'endless',area,areaName:KERALA[area].name,score,kills,wave,headshots,stars:0,levelId:chosen?chosen.id:0,duration:runTime};
-  showShare();
-};
+for(const button of [$('shareBtn'),$('death-share')]){
+  button.onclick=e=>{e.currentTarget.blur();showShare()};
+}
 $('share-close').onclick=e=>{e.currentTarget.blur();closeShare()};
 $('share-done').onclick=e=>{e.currentTarget.blur();closeShare()};
 $('shareDownload').onclick=e=>{
@@ -806,7 +805,6 @@ function play(on,mouse=false){
       $('death-wave').textContent=wave;
       $('death-best').textContent='BEST · '+profile.bestScore+' PTS · WAVE '+(profile.bestWave||'—')+' · '+profile.bestKills+' KILLS';
       const outcome=settleRun({});
-      if(mode==='daily'&&daily)submitCloud({mode:'daily',dailyDate:daily.date,score,wave,kills,duration:Math.round(runTime)});
       $('death-rank').textContent=outcome.after.name.toUpperCase()+'  ·  +'+outcome.xp+' XP';
       const extra=[];
       if(outcome.rankUp)extra.push('RANK UP · '+outcome.after.name.toUpperCase());
@@ -820,7 +818,7 @@ function play(on,mouse=false){
     try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
 }
-$('start').onclick=e=>{e.target.blur();play(true,e.pointerType==='mouse')};
+$('start').onclick=e=>{e.currentTarget.blur();play(true,e.pointerType==='mouse')};
 $('retry').onclick=e=>{
   if($('retry').disabled)return;
   e.currentTarget.blur();
@@ -1094,7 +1092,7 @@ function frame(now){
   const dt=started&&!running?0:raw*(running&&slow?SLOW_SCALE:1);
   const real=running?raw:0;
   last=now;time+=dt;
-  if(running&&mode==='level'&&!levelDone)runTime+=real;
+  if(running&&!levelDone)runTime+=real;
   if(!running&&started&&hp<=0&&retryLock>0){
     retryLock=max(0,retryLock-raw);
     if(retryLock<=0)$('retry').disabled=false;

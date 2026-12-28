@@ -138,11 +138,14 @@ export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,torch
   ]){
     if(!button)continue;
     button.onpointerdown=e=>{
+      // Pause swaps the header buttons. Let the primary tap finish first so
+      // its click cannot land on the Shake switch beneath it.
+      if(button===pause&&e.isPrimary)return;
       if(e.pointerType!=='mouse'){e.preventDefault();action()}
     };
     button.onclick=e=>{
       button.blur();
-      if(!e.pointerType||e.pointerType==='mouse')action();
+      if(button===pause||!e.pointerType||e.pointerType==='mouse')action();
     };
   }
   function sample(dt,ready){

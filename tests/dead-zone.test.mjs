@@ -156,6 +156,24 @@ function send(target,type,pointerId,clientX,clientY){
   target.dispatchEvent(Object.assign(new Event(type),{pointerId,pointerType:'touch',clientX,clientY}));
 }
 
+test('a primary Pause tap finishes before replacing the button under the finger',()=>{
+  globalThis.window=new EventTarget();
+  globalThis.document=new EventTarget();
+  const pause=element();
+  pause.blur=()=>{};
+  let playing=true;
+  controls({canvas:element(),stick:element(),aim:element(),fire:element(),pause,
+    playing:()=>playing,toggle:()=>{playing=false}});
+  const primary={pointerType:'touch',isPrimary:true,preventDefault(){}};
+  pause.onpointerdown(primary);
+  assert.equal(playing,true);
+  pause.onclick(primary);
+  assert.equal(playing,false);
+  playing=true;
+  pause.onpointerdown({...primary,isPrimary:false});
+  assert.equal(playing,false,'a second finger can pause while the first holds Fire');
+});
+
 test('movement, held fire, drag aim and zoom have independent lifetimes',()=>{
   const win=globalThis.window=new EventTarget();
   globalThis.document=new EventTarget();
@@ -590,6 +608,7 @@ test('ranks, XP, achievements, gun skins, the daily challenge and the share card
   assert.equal(card.rank,'Paddy Farmer');
   assert.equal(card.levelId,2);
   assert.equal(card.mode,'LEVEL 2 CLEAR');
+  assert.equal(M.cardData({mode:'level',levelId:2,stars:0}).mode,'LEVEL 2 FAILED');
   assert.equal(M.cardData(null).nickname,'Guest');
   // the card can be drawn when a 2D canvas is available
   if(typeof document!=='undefined'&&document.createElement&&document.createElement('canvas').getContext){
@@ -624,6 +643,39 @@ test('ranks, XP, achievements, gun skins, the daily challenge and the share card
   assert.ok(main.includes("'daily'?'daily':'level'"));
 });
 
+test('every static game UI lookup points to one element in the page',async()=>{
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const ids=[...html.matchAll(/\bid=["']([^"']+)["']/g)].map(m=>m[1]);
+  assert.equal(ids.length,new Set(ids).size,'duplicate HTML IDs');
+  const lookups=[...main.matchAll(/(?:\$|updateLabel)\(\s*['"]([\w-]+)['"]\s*(?=[,)])/g)].map(m=>m[1]);
+  assert.ok(lookups.includes('start'),'expected the Start button lookup');
+  const missing=[...new Set(lookups.filter(id=>!ids.includes(id)))];
+  assert.deepEqual(missing,[],'unresolved game UI IDs: '+missing.join(', '));
+  assert.match(html,/<button id="shareBtn"/);
+  assert.match(html,/<button id="death-share"/);
+});
+
+test('the offline shell covers every local module needed to boot',async()=>{
+  const root=new URL('../',import.meta.url);
+  const sw=await readFile(new URL('sw.js',root),'utf8');
+  const shell=sw.slice(sw.indexOf('const ASSETS='),sw.indexOf('];'));
+  const visited=new Set();
+  async function visit(url){
+    url.search='';
+    if(visited.has(url.href))return;
+    visited.add(url.href);
+    const path='./'+url.href.slice(root.href.length);
+    assert.ok(shell.includes("'"+path+"'"),'missing from offline cache: '+path);
+    const source=await readFile(url,'utf8');
+    for(const [,name] of source.matchAll(/^import\s+.*?from\s*['"](\.[^'"]+)['"]/gm)){
+      await visit(new URL(name,url));
+    }
+  }
+  await visit(new URL('street/main.js',root));
+  assert.ok(visited.has(new URL('vendor/three.module.min.js',root).href));
+});
+
 test('the PWA manifest, icons, service worker and offline registration are wired',async()=>{
   const {readFile,access}=await import('node:fs/promises');
   const root=new URL('../',import.meta.url);
@@ -639,7 +691,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v1'/);
+  assert.match(sw,/const VERSION='dz-v2'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -654,7 +706,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz28'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz29'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
