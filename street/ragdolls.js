@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {v} from './geometry.js?v=dz3';
+import {v} from './geometry.js?v=dz5';
 
 // Joint particles in mesh space. Links hold bone lengths and brace the chest,
 // shoulders and pelvis. Keep a separate skeleton so a respawn can move freely.

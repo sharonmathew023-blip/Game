@@ -1,6 +1,6 @@
 // Cache the whole offline shell. Bump VERSION after any content change so the
 // new copy replaces the old one on the next visit.
-const VERSION='dz-v1';
+const VERSION='dz-v3';
 const SHELL='dead-zone-shell-'+VERSION;
 const ASSETS=[
   './',

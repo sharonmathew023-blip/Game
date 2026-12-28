@@ -1,4 +1,4 @@
-import {AREA_ORDER} from './kerala.js?v=dz2';
+import {AREA_ORDER} from './kerala.js?v=dz5';
 
 // 20 levels: five per area. Each level adds one wave, so the fifth level of
 // every area ends on wave 5 and brings the boss.
