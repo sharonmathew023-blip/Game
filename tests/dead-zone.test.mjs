@@ -611,6 +611,44 @@ test('ranks, XP, achievements, gun skins, the daily challenge and the share card
   assert.ok(main.includes("'daily'?'daily':'level'"));
 });
 
+test('the PWA manifest, icons, service worker and offline registration are wired',async()=>{
+  const {readFile,access}=await import('node:fs/promises');
+  const root=new URL('../',import.meta.url);
+  const base=new URL('./',import.meta.url);
+  const manifest=JSON.parse(await readFile(new URL('../manifest.webmanifest',base),'utf8'));
+  assert.equal(manifest.start_url,'./index.html');
+  assert.equal(manifest.scope,'./');
+  assert.equal(manifest.display,'standalone');
+  assert.ok(manifest.theme_color);
+  assert.ok(manifest.icons.some(i=>i.sizes==='192x192'));
+  assert.ok(manifest.icons.some(i=>i.sizes==='512x512'&&i.purpose==='maskable'));
+  for(const icon of manifest.icons){
+    await access(new URL(icon.src,root));
+  }
+  const sw=await readFile(new URL('../sw.js',base),'utf8');
+  assert.match(sw,/const VERSION='dz-v1'/);
+  assert.match(sw,/addEventListener\('install'/);
+  assert.match(sw,/addEventListener\('activate'/);
+  assert.match(sw,/addEventListener\('fetch'/);
+  assert.match(sw,/request\.mode==='navigate'/);
+  assert.match(sw,/caches\.delete/);
+  assert.match(sw,/\.\/manifest\.webmanifest/);
+  for(const asset of ['./index.html','./street/main.js','./manifest.webmanifest']){
+    assert.ok(sw.includes(asset),'service worker does not cache '+asset);
+  }
+  const html=await readFile(new URL('../index.html',base),'utf8');
+  assert.match(html,/serviceWorker\.register\('sw\.js'\)/);
+  assert.match(html,/pwaStatus/);
+  assert.match(html,/id="pwaUpdate"/);
+  assert.match(html,/Offline|New version ready/);
+  assert.ok(html.includes('street/main.js?v=dz27'),'main.js script version is stale');
+  assert.ok(/<link[^>]*manifest[^>]*>/.test(html),'index.html does not link the web manifest');
+  assert.match(html,/<meta name="viewport"/);
+  for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
+    await access(new URL('../'+file,base));
+  }
+});
+
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{
   for(const name of ['infected','tank']){
     const glb=gunzipSync(await readFile(new URL('../assets/'+name+'.glb.gz',import.meta.url)));

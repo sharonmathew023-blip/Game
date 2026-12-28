@@ -2,6 +2,14 @@
 
 [Play Dead Zone](https://sharonmathew023-blip.github.io/Game/) or [launch Classic](https://sharonmathew023-blip.github.io/Game/classic.html).
 
+## Installable offline game
+
+Open the page in a phone browser and use **Add to home screen**. The app then runs
+offline from a service worker. A small status bar shows when the device is offline
+or a new version is ready. `manifest.webmanifest`, `sw.js` and the icons in
+`assets/pwa/` are the install files. Tests check the manifest, the cached file
+list and the registration.
+
 ## Nightfall survival
 
 Survive a storm on a ruined city street. Track walkers, runners and tanks by sound. Fire in short bursts and collect the amber-marked ammo boxes. Hold and drag **FIRE** on your phone to track targets while shooting. Kills unlock eight automatic upgrades per run. See [controls and upgrades](street/README.md).

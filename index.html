@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1010">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Dead Zone">
+<link rel="apple-touch-icon" href="assets/pwa/icon-192.png">
 <title>Dead Zone</title>
 <style>
 :root{
@@ -308,6 +313,10 @@ code{font-family:monospace}
 .ach-row.on{color:var(--mint)}
 #shareCanvas{width:100%;height:auto;max-height:56vh;object-fit:contain;border:1px solid #ffffff1c;border-radius:4px;background:#071313}
 @media(max-height:560px){#extras,#share{padding-top:8px}}
+
+.pwa-status{position:absolute;left:var(--left);right:var(--right);top:max(58px,var(--top));z-index:5;display:flex;align-items:center;justify-content:center;gap:12px;font-size:10px;letter-spacing:.12em;color:var(--mint);background:#020606e8;border:1px solid #8ee0c645;border-radius:4px;padding:8px 12px;text-align:center}
+.pwa-status[hidden]{display:none}
+.pwa-status button{padding:6px 10px;font-size:10px;min-height:0}
 </style>
 </head>
 <body>
@@ -410,7 +419,8 @@ code{font-family:monospace}
       <p class="panel-hint">A daily run is one night of survival with a point target. The button shows today's area and target.</p>
     </div>
   </div>
-  <div id="account" hidden role="dialog" aria-modal="true" aria-labelledby="account-title">
+  <div id="pwaStatus" class="pwa-status" hidden><span id="pwaText"></span><button id="pwaUpdate">RELOAD</button></div>
+<div id="account" hidden role="dialog" aria-modal="true" aria-labelledby="account-title">
     <div class="panel">
       <div class="panel-head"><h2 id="account-title">ACCOUNT</h2><button id="account-close">CLOSE</button></div>
       <div id="account-name"></div>
@@ -505,6 +515,42 @@ code{font-family:monospace}
     </button>
   </footer>
 </aside>
+<script>
+// Show an offline or update notice without blocking the game.
+(function(){
+  const box=document.getElementById('pwaStatus'),text=document.getElementById('pwaText');
+  let offline=false;
+  function show(){
+    if(!box)return;
+    box.hidden=false;
+    text.textContent=offline?'Offline. All game data is saved on this phone.':'New version ready. Reload to start.';
+  }
+  function hide(){if(box)box.hidden=true}
+  addEventListener('offline',()=>{offline=true;show()});
+  addEventListener('online',()=>{offline=false;if(!box||box.hidden)hide()});
+  const update=document.getElementById('pwaUpdate');
+  if(update)update.onclick=()=>location.reload();
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.addEventListener('message',event=>{
+      if(event.data==='SKIP_WAITING'){offline=false;show()}
+    });
+    navigator.serviceWorker.ready.then(reg=>{
+      if(!navigator.onLine&&reg)show();
+    }).catch(()=>{});
+  }
+})();
+</script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz26"></script>
+<script type="module" src="street/main.js?v=dz27"></script>
+<script>
+// Install the app and keep it running offline. Guests can play with no network.
+if('serviceWorker' in navigator){
+  addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').catch(error=>console.warn('Service worker not registered',error));
+  });
+  navigator.serviceWorker.addEventListener('message',event=>{
+    if(event.data==='SKIP_WAITING')location.reload();
+  });
+}
+</script>
 </body></html>
