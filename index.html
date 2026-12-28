@@ -217,7 +217,7 @@ body.playing #shop:not([hidden]){display:flex}
 <canvas aria-label="Dead Zone 3D street"></canvas>
 <aside>
   <header>
-    <div class="brand">SECTOR 07</div>
+    <div class="brand">KERALA MONSOON</div>
     <div class="hud" id="tally">
       <strong id="kills">0</strong> KILLS<span id="fps"></span>
       <div id="next"></div>
@@ -232,11 +232,11 @@ body.playing #shop:not([hidden]){display:flex}
   <section>
     <div id="status" role="status">BUILDING STREET…</div>
     <div id="best"></div>
-    <div id="areaPick" role="group" aria-label="Area"><button data-area="street" aria-pressed="true">STREET</button><button data-area="subway" aria-pressed="false">SUBWAY</button></div>
+    <div id="areaPick" role="group" aria-label="Area"><button data-area="village" aria-pressed="true">VILLAGE</button><button data-area="paddy" aria-pressed="false">PADDY</button><button data-area="backwaters" aria-pressed="false">BACKWATERS</button><button data-area="munnar" aria-pressed="false">MUNNAR</button></div>
     <h1>DEAD ZONE</h1>
     <p class="desktop">WASD move · Shift sprint · C crouch · F flashlight · P pause<br>Hold left click to fire · Right click to aim · R reload</p>
     <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
-    <button id="start" disabled><span id="action">ENTER STREET</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
+    <button id="start" disabled><span id="action">ENTER VILLAGE JUNCTION</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
     <button id="settingsBtn">SETTINGS</button>
   </section>
   <div id="wave" class="hud" role="status" hidden>WAVE 1</div>
@@ -318,5 +318,5 @@ body.playing #shop:not([hidden]){display:flex}
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz20"></script>
+<script type="module" src="street/main.js?v=dz21"></script>
 </body></html>

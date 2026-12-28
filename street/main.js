@@ -1,8 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz3';
-import {rendererFor} from './renderer.js?v=dz3';
-import {city} from './city.js?v=dz4';
-import {subway} from './subway.js?v=dz1';
+import {rendererFor} from './renderer.js?v=dz4';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz1';
 import {zombie,loadModels} from './models.js?v=dz2';
 import {ragdolls} from './ragdolls.js';
 import {infected} from './infected.js?v=dz3';
@@ -26,10 +25,16 @@ function loading(percent){statusEl.textContent='LOADING '+percent+'%';return new
 await loading(8);
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx;
 await loading(20);
-const areas={street:city(ctx)};
-await loading(28);
-areas.subway=subway(ctx);
-let area='street',street=areas.street;
+const areas={};
+for(const id of AREA_ORDER){areas[id]=buildArea(ctx,id);await loading(22+AREA_ORDER.indexOf(id)*6)}
+let area='village',street=areas.village;
+function applyArea(id){
+  const a=areas[id];
+  ctx.setLamps?.(a.lamps);
+  u.fog.value=a.mods.fog;u.rain.value=a.mods.rain;
+  u.barrel.value.set(a.fire[0],a.fire[1],a.fire[2]);
+}
+applyArea(area);
 await loading(38);
 const weapons=armory(ctx), fx=effects(ctx);
 let gun=weapons.rifle;
@@ -302,11 +307,12 @@ function reset(){
 }
 reset();
 const areaButtons=[...document.querySelectorAll('#areaPick button')];
-function areaLabel(){return area==='subway'?'SUBWAY':'STREET'}
+function areaLabel(){return KERALA[area].name.toUpperCase()}
 function setArea(id){
   if(!areas[id]||id===area)return;
   area=id;street=areas[id];
   for(const key in areas)areas[key].root.visible=key===id;
+  applyArea(id);
   // Contact shadows live inside each area root, so give every actor a new one.
   for(const a of horde){
     const big=a.kind==='boss';
@@ -315,7 +321,10 @@ function setArea(id){
   reset();buildNav();
   areaButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.area===id)));
   $('status').textContent='NIGHTFALL   /   '+areaLabel();
+  $('action').textContent='ENTER '+areaLabel();
 }
+for(const btn of areaButtons)if(btn.dataset.area===area)btn.setAttribute('aria-pressed','true');
+$('action').textContent='ENTER '+areaLabel();
 for(const btn of areaButtons)btn.onclick=()=>{
   btn.blur();if(started)return;setArea(btn.dataset.area);
 };
@@ -623,11 +632,14 @@ function frame(now){
   const blur=sens*(fire ? .115 : .39);
   u.turn.value.set(-dx*blur,dy*blur);
   camera.zoom=1+aim*.45;camera.updateProjectionMatrix();
-  const {stamina,tired}=gait.step(active,x,z,yaw,sprint,crouch,zoom);
+  const grip=street.mods?.move??1;
+  const {stamina,tired}=gait.step(active*grip,x,z,yaw,sprint,crouch,zoom);
   stance+=((crouch?1:0)-stance)*(1-Math.exp(-active*11));
   const prevX=player.x,prevZ=player.z;
   player.addScaledVector(velocity,active);
-  collide(player);player.x=clamp(player.x,-4.95,4.95);player.z=clamp(player.z,-18,12);
+  collide(player);
+  const bounds=street.bounds||{xMin:-4.95,xMax:4.95,zMin:-18,zMax:12};
+  player.x=clamp(player.x,bounds.xMin,bounds.xMax);player.z=clamp(player.z,bounds.zMin,bounds.zMax);
   const speed=active?min(6,hypot(player.x-prevX,player.z-prevZ)/active):0;
   const stride=min(1,speed/3.55);
   step+=active*speed*2.54;
@@ -707,7 +719,7 @@ function frame(now){
 await loading(94);
 frame(last);
 await loading(100);
-$('status').textContent='NIGHTFALL   /   SURVIVAL';
+$('status').textContent='NIGHTFALL   /   '+areaLabel();
 showBest();
 $('start').disabled=false;
 document.body.classList.add('ready');

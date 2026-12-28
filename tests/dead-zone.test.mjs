@@ -179,7 +179,6 @@ test('movement, held fire, drag aim and zoom have independent lifetimes',()=>{
 
 import {readFile,readdir,stat} from 'node:fs/promises';
 import {outfitFor} from '../street/models.js';
-import {SUBWAY_LAYOUT,subway} from '../street/subway.js';
 import {gunzipSync} from 'node:zlib';
 import {Ray,Vector3} from '../vendor/three.module.min.js';
 import {movement} from '../street/body.js';
@@ -297,21 +296,52 @@ test('CC0 sound files are present and small',async()=>{
   }
 });
 
-test('subway is a second area with the same playable bounds',async()=>{
-  assert.equal(typeof subway,'function');
-  assert.equal(SUBWAY_LAYOUT.supplies.length,4);
-  assert.equal(SUBWAY_LAYOUT.barrels.length,3);
-  assert.equal(SUBWAY_LAYOUT.openings.length,3);
-  for(const [x,z] of [...SUBWAY_LAYOUT.supplies,...SUBWAY_LAYOUT.barrels]){
-    assert.ok(Math.abs(x)<4.95&&z>-18&&z<12,'point must be inside player bounds');
+test('four Kerala areas replace the old maps and differ in layout and mood',async()=>{
+  const {KERALA,AREA_ORDER,buildArea}=await import('../street/kerala.js');
+  assert.deepEqual(AREA_ORDER,['village','paddy','backwaters','munnar']);
+  assert.deepEqual(AREA_ORDER.map(id=>KERALA[id].name),['Village Junction','Paddy Fields','Backwaters','Munnar Tea Estate']);
+  const mods=AREA_ORDER.map(id=>KERALA[id].mods);
+  assert.equal(new Set(mods.map(m=>JSON.stringify(m))).size,4,'each area must have its own pace, mist and rain');
+  assert.ok(KERALA.paddy.bounds.xMax<KERALA.village.bounds.xMax);
+  assert.ok(KERALA.backwaters.bounds.xMax<KERALA.village.bounds.xMax);
+  assert.ok(KERALA.munnar.mods.fog>KERALA.village.mods.fog);
+  assert.ok(KERALA.backwaters.mods.rain>KERALA.village.mods.rain);
+  assert.ok(KERALA.paddy.mods.move<KERALA.village.mods.move);
+  for(const id of AREA_ORDER){
+    assert.equal(KERALA[id].ml.length>0,true);
+    assert.equal(typeof buildArea,typeof buildArea);
   }
-  for(const [x,z] of SUBWAY_LAYOUT.pillars)assert.ok(x>-4.95&&x<4.95);
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(main,/areas\.subway=subway\(ctx\)/);
+  assert.match(main,/buildArea\(ctx,id\)/);
+  assert.doesNotMatch(main,/from '\.\/city\.js'|from '\.\/subway\.js'/);
+  for(const id of AREA_ORDER)assert.match(html,new RegExp('data-area="'+id+'"'));
   assert.match(main,/street\.barrels/);
-  assert.match(html,/id="areaPick"/);
-  assert.match(html,/data-area="subway"/);
+  assert.match(main,/street\.mods/);
+  assert.match(main,/street\.bounds/);
+});
+
+test('each Kerala area builds with supplies, barrels, lights and clear cover',async()=>{
+  const prev=globalThis.document;
+  const gradient=()=>({addColorStop(){}});
+  globalThis.document={createElement:()=>{const c=new Proxy({},{get:(t,k)=>k==='createRadialGradient'||k==='createLinearGradient'?gradient:()=>{},set:()=>true});return{width:0,height:0,getContext:()=>c}}};
+  try{
+    const {Scene,MeshBasicMaterial,Vector3}=await import('../vendor/three.module.min.js');
+    const {KERALA,AREA_ORDER,buildArea}=await import('../street/kerala.js');
+    const scene=new Scene();
+    const ctx={scene,world:new MeshBasicMaterial(),uniforms:{barrel:{value:new Vector3()},lamps:{value:[new Vector3(),new Vector3()]}},detail:[]};
+    for(const id of AREA_ORDER){
+      const a=buildArea(ctx,id),b=KERALA[id].bounds;
+      assert.equal(a.lamps.length,2,id+' needs two lamps');
+      assert.equal(a.supplies.length,4,id+' supplies');
+      assert.equal(a.barrels.length,3,id+' barrels');
+      assert.equal(typeof a.shade,'function');
+      assert.ok(a.obstacles.length>=3,id+' needs cover');
+      for(const o of a.obstacles)assert.ok(Math.hypot(o.x,o.z)>.8,id+' cover must not sit on the player start');
+      for(const [x,z] of [...a.supplies.map(c=>[c.position.x,c.position.z]),...a.barrels.map(c=>[c.x,c.z])])
+        assert.ok(x>=b.xMin&&x<=b.xMax&&z>=b.zMin&&z<=b.zMax,id+' item must be inside the playable bounds');
+    }
+  }finally{globalThis.document=prev}
 });
 
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{

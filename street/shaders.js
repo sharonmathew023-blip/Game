@@ -95,7 +95,7 @@ void main(){
 }`;
 
 const shared=`
-uniform float time;
+uniform float time,fog;
 uniform vec3 lamps[2],head[2],beamDir;
 uniform vec2 power;
 uniform vec3 barrel;
@@ -321,7 +321,7 @@ void main(){
     float b=texture2D(field,uv*.0046+vec2(p.y,.08*time)*.008).b;
     float veil=smoothstep(.18,.8,.71*a+.29*b);
     float low=1.-smoothstep(.12,1.16+1.6*a,p.y+.32*b);
-    float density=.002+.018*veil+low*(.021+.23*veil*veil);
+    float density=(.002+.018*veil+low*(.021+.23*veil*veil))*fog;
     float street=cone(p,lamps[0],vec3(0,-1,0),.68,7.3)*power.x
       +cone(p,lamps[1],vec3(0,-1,0),.68,7.3)*power.y;
     float beam=cone(p,head[0],beamDir,.234,10.)+cone(p,head[1],beamDir,.234,10.);

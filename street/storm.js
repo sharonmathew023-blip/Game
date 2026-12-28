@@ -48,7 +48,7 @@ export function storm({scene,uniforms},sound){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let wait=6,strike=0;
   return dt=>{
-    geometry.setDrawRange(0,[1750,3800,6400][uniforms.quality.value]);
+    geometry.setDrawRange(0,Math.min(6400,Math.round([1750,3800,6400][uniforms.quality.value]*Math.min(1.35,uniforms.rain.value||1))));
     wait-=dt;
     if(wait<=0){
       wait=10+Math.random()*11;strike=.42;
