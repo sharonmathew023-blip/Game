@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {award,loadout,takeDamage} from '../street/upgrades.js';
 import {controls} from '../street/controls.js';
 import {waveCount,bestFrom,saveBest} from '../street/waves.js';
+import {GUNS,GUN_ORDER,gunStats,hitDamage,unlockedGun} from '../street/guns.js';
 
 test('milestones apply exactly once and a new run starts fresh',()=>{
   const kit=loadout(), earned=[];
@@ -21,6 +22,26 @@ test('milestones apply exactly once and a new run starts fresh',()=>{
   assert.deepEqual(kit,{capacity:60,reloadTime:.88,damage:2,armor:0,heal:4,interval:.1,targets:2,level:8});
   assert.equal(loadout().capacity,24);
   assert.equal(loadout().level,0);
+});
+
+test('each gun has its own magazine, pace, recoil and close-range damage',()=>{
+  const kit=loadout();
+  assert.deepEqual(GUN_ORDER,['rifle','shotgun','sniper']);
+  const rifle=gunStats('rifle',kit),shotgun=gunStats('shotgun',kit),sniper=gunStats('sniper',kit);
+  assert.equal(rifle.mag,24);
+  assert.equal(shotgun.mag,6);
+  assert.equal(shotgun.pellets,6);
+  assert.equal(sniper.mag,5);
+  assert.equal(sniper.targets,2);
+  assert.ok(shotgun.interval>rifle.interval);
+  assert.ok(sniper.interval>shotgun.interval);
+  assert.ok(sniper.reloadTime>shotgun.reloadTime);
+  assert.ok(shotgun.recoil>rifle.recoil&&sniper.recoil>rifle.recoil);
+  assert.ok(hitDamage(shotgun,3,false)>hitDamage(shotgun,15,false));
+  assert.equal(hitDamage(rifle,3,false),hitDamage(rifle,30,false));
+  kit.capacity=60;
+  assert.equal(gunStats('rifle',kit).mag,60);
+  assert.ok(gunStats('shotgun',kit).mag>6);
 });
 
 test('waves send 4, 6, then 8 zombies and stay at 8',()=>{

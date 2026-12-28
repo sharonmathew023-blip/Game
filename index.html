@@ -104,6 +104,8 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #fire svg{width:38%}
 #aim svg{width:42%}
 #touch #fire.held,#touch #aim[aria-pressed=true]{color:#16160e;text-shadow:none;background:var(--gold)}
+#weapon{display:none;position:absolute;left:50%;bottom:max(12vh,calc(var(--bottom) + 52px));transform:translateX(-50%);height:44px;padding:0 13px;align-items:center;justify-content:center;font-size:10px;letter-spacing:.08em;white-space:nowrap;z-index:1}
+.playing #weapon{display:flex}
 @media(any-pointer:coarse),(max-width:700px){
   .playing #touch{display:flex}.desktop{display:none}.mobile{display:block}
   #classic{padding:10px}section{bottom:max(5vh,var(--bottom))}
@@ -190,6 +192,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
       <path class="mark" d="M-10-10l6 6M10 10l-6-6M-10 10l6-6M10-10l-6 6"/>
     </svg>
   </div>
+  <button id="weapon" aria-label="Switch gun">RIFLE</button>
   <div id="touch">
     <div id="gait">
       <button id="sprint" aria-pressed="false" aria-label="Sprint"><svg viewBox="0 0 24 24"><circle cx="16" cy="4" r="2"/><path d="m3 10 4-3 6 1 4 4h5m-9-4-4 7 6 1 1 6M9 15 6 19H1"/></svg>RUN</button>
@@ -223,5 +226,5 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz12"></script>
+<script type="module" src="street/main.js?v=dz13"></script>
 </body></html>
