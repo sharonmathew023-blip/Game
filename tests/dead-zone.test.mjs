@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {award,loadout,takeDamage,shopTracks,shopCost,buyShop} from '../street/upgrades.js';
 import {controls} from '../street/controls.js';
-import {waveCount,bestFrom,saveBest} from '../street/waves.js';
+import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from '../street/waves.js';
 import {GUNS,GUN_ORDER,gunStats,hitDamage,unlockedGun} from '../street/guns.js';
+import {settingsFrom,saveSettings,cleanVolume,cleanSensitivity} from '../street/settings.js';
 
 test('milestones apply exactly once and a new run starts fresh',()=>{
   const kit=loadout(), earned=[];
@@ -111,6 +112,19 @@ test('waves send 4, 6, then 8 zombies and stay at 8',()=>{
   assert.deepEqual([1,2,3,4,5,9].map(waveCount),[4,6,8,8,8,8]);
 });
 
+test('every fifth wave adds one boss to the normal group',()=>{
+  assert.deepEqual([1,2,3,4,5,6,9,10,15].map(bossWave),[false,false,false,false,true,false,false,true,true]);
+  assert.deepEqual([1,5,6,10].map(waveEnemies),[4,9,8,9]);
+});
+
+test('kills give floating score with a headshot bonus',()=>{
+  assert.equal(killScore('walker',false),100);
+  assert.equal(killScore('walker',true),150);
+  assert.equal(killScore('runner',false),150);
+  assert.ok(killScore('tank',false)>killScore('runner',false));
+  assert.equal(killScore('boss',true),1050);
+});
+
 test('best wave and kills survive a bad or blocked store',()=>{
   const memory={'dz-best-wave':'4','dz-best-kills':'57'};
   const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
@@ -163,7 +177,9 @@ test('movement, held fire, drag aim and zoom have independent lifetimes',()=>{
   assert.ok(!idle.fire&&!idle.aim&&idle.z===0);
 });
 
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir,stat} from 'node:fs/promises';
+import {outfitFor} from '../street/models.js';
+import {SUBWAY_LAYOUT,subway} from '../street/subway.js';
 import {gunzipSync} from 'node:zlib';
 import {Ray,Vector3} from '../vendor/three.module.min.js';
 import {movement} from '../street/body.js';
@@ -212,6 +228,7 @@ test('rotating spawn routes respect the player heading and vehicle cover',()=>{
   const spawn=(i,yaw=0)=>entry(i,player,yaw,cover,[],()=>.5);
   assert.ok(profiles.runner.speed>profiles.walker.speed);
   assert.ok(profiles.tank.hp>profiles.walker.hp);
+  assert.ok(profiles.boss.hp>profiles.tank.hp&&profiles.boss.size>profiles.tank.size);
   assert.equal(spawn(0)[2],'alley');
   const car=spawn(1);
   assert.ok(car[2]==='car'&&car[1]<cover[0].z);
@@ -231,6 +248,70 @@ test('bone hits include rounded ends and exclude targets behind the camera',()=>
   ray.origin.y=1;
   ray.direction.z=1;
   assert.equal(capsule(ray,start,end,.18),Infinity);
+});
+
+test('settings clamp volume and sensitivity and survive bad storage',()=>{
+  assert.equal(cleanVolume(2),1);
+  assert.equal(cleanVolume(-1),0);
+  assert.equal(cleanVolume('oops'),.8);
+  assert.equal(cleanSensitivity(9),2.2);
+  assert.equal(cleanSensitivity(.1),.4);
+  assert.equal(cleanSensitivity('oops'),1);
+  const memory={};
+  const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  saveSettings(store,{volume:.35,sensitivity:1.6});
+  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6});
+  const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
+  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1});
+  assert.doesNotThrow(()=>saveSettings(blocked,{volume:.5,sensitivity:2}));
+});
+
+test('sensitivity scales touch look by the chosen factor',()=>{
+  const win=globalThis.window=new EventTarget();
+  globalThis.document=new EventTarget();
+  globalThis.innerWidth=800;globalThis.innerHeight=360;
+  const bCanvas=element(),fCanvas=element();
+  const b=controls({canvas:bCanvas,stick:element(),aim:element(),fire:element(),pause:element(),reload:element(),playing:()=>true});
+  const f=controls({canvas:fCanvas,stick:element(),aim:element(),fire:element(),pause:element(),reload:element(),playing:()=>true,sensitivity:()=>1.5});
+  send(bCanvas,'pointerdown',11,300,100);send(win,'pointermove',11,340,100);
+  send(fCanvas,'pointerdown',12,300,100);send(win,'pointermove',12,340,100);
+  const slowLook=b.sample(.05,true),fastLook=f.sample(.05,true);
+  assert.ok(Math.abs(slowLook.dx)>0);
+  assert.ok(Math.abs(Math.abs(fastLook.dx)-Math.abs(slowLook.dx)*1.5)<1e-9);
+});
+
+test('four zombie outfits are assigned across the horde',()=>{
+  const ids=[0,1,2,3,4,5,6,7,8].map(i=>outfitFor(['walker','walker','runner','walker','tank','walker','runner','walker','boss'][i],i));
+  assert.deepEqual([...new Set(ids)].sort((a,b)=>a-b),[0,1,2,3]);
+  assert.equal(outfitFor('runner',0),1);
+  assert.equal(outfitFor('boss',0),3);
+});
+
+test('CC0 sound files are present and small',async()=>{
+  const dir=new URL('../assets/audio/',import.meta.url);
+  const names=(await readdir(dir)).filter(n=>n.endsWith('.ogg')).sort();
+  assert.deepEqual(names,['explosion.ogg','groan-1.ogg','groan-2.ogg','groan-3.ogg','shot-rifle.ogg','shot-shotgun.ogg','shot-sniper.ogg']);
+  for(const name of names){
+    const info=await stat(new URL(name,dir));
+    assert.ok(info.size>1000&&info.size<40000,name+' should stay small');
+  }
+});
+
+test('subway is a second area with the same playable bounds',async()=>{
+  assert.equal(typeof subway,'function');
+  assert.equal(SUBWAY_LAYOUT.supplies.length,4);
+  assert.equal(SUBWAY_LAYOUT.barrels.length,3);
+  assert.equal(SUBWAY_LAYOUT.openings.length,3);
+  for(const [x,z] of [...SUBWAY_LAYOUT.supplies,...SUBWAY_LAYOUT.barrels]){
+    assert.ok(Math.abs(x)<4.95&&z>-18&&z<12,'point must be inside player bounds');
+  }
+  for(const [x,z] of SUBWAY_LAYOUT.pillars)assert.ok(x>-4.95&&x<4.95);
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(main,/areas\.subway=subway\(ctx\)/);
+  assert.match(main,/street\.barrels/);
+  assert.match(html,/id="areaPick"/);
+  assert.match(html,/data-area="subway"/);
 });
 
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{

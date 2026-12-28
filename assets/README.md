@@ -10,7 +10,16 @@ Both files contain standard glTF 2.0 binary data compressed with gzip. Decompres
 
 ## Surfaces
 
-Both diffuse maps come from [Poly Haven](https://polyhaven.com/license) under CC0. The game uses resized WebP copies and adds procedural relief, wetness and weathering in the material shader.
+All diffuse maps come from [Poly Haven](https://polyhaven.com/license) under CC0. The game uses resized WebP copies and adds procedural relief, wetness and weathering in the material shader.
 
-- [Asphalt 02](https://polyhaven.com/a/asphalt_02) by Rob Tuytel, 768 × 768
-- [Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007) by Charlotte Baglioni, Dario Barresi and Rico Cilliers, 512 × 512
+- [Asphalt 04](https://polyhaven.com/a/asphalt_04) by Sergej Majboroda (photography) and Jenelle van Heerden (processing), 768 × 768, used for `assets/road.webp`
+- [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008) by Charlotte Baglioni (photography) and Dario Barresi (processing), 512 × 512, used for `assets/wall.webp`
+- Earlier maps were [Asphalt 02](https://polyhaven.com/a/asphalt_02) and [Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007), also CC0 from Poly Haven.
+
+## Sound
+
+All sound files are CC0. They are trimmed to short clips and re-encoded as small mono Ogg Vorbis files for `assets/audio`.
+
+- `shot-rifle.ogg`, `shot-shotgun.ogg`, `shot-sniper.ogg`: adapted from [Random gunfire SFX](https://opengameart.org/content/random-gunfire-sfx) by [iamoneabe](https://opengameart.org/users/iamoneabe), CC0. Variants use different pitch, filters and echo. The original synthetic shots remain as a fallback.
+- `groan-1.ogg`, `groan-2.ogg`, `groan-3.ogg`: adapted from [Zomby sfx pack](https://opengameart.org/content/zomby-sfx-pack) by [saturn91](https://opengameart.org/users/saturn91), CC0. Files used: `01_zombey.mp3`, `03_zombey.mp3`, `04_zombey.mp3`. The original synthetic groans remain as a fallback.
+- `explosion.ogg`: adapted from [Explosions](https://opengameart.org/content/explosions-4) by [EZduzziteh](https://opengameart.org/users/ezduzziteh), CC0, file `explosion3.ogg`.
