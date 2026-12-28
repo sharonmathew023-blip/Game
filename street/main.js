@@ -32,7 +32,8 @@ const gait=movement(velocity),lowerBody=legs(ctx);
 let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
 let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
-let wave=1,breakTimer=-1,waveBanner=0,retryLock=0;
+let wave=1,breakTimer=-1,waveBanner=0,retryLock=0,slowTimer=0;
+const SLOW_SCALE=.3;
 let best={wave:0,kills:0};
 try{best=bestFrom(localStorage)}catch{}
 const input=controls({
@@ -114,7 +115,7 @@ function reset(){
   for(const crate of street.supplies){crate.visible=true;crate.userData.wait=0}
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   kit=loadout();hp=100;ammo=kit.capacity;
-  headshots=notice=headshotPop=shakeAmt=0;pitch=-.035;
+  headshots=notice=headshotPop=shakeAmt=slowTimer=0;pitch=-.035;
   wave=1;breakTimer=-1;waveBanner=2.2;
   progress();showBest();
   u.wound.value=u.flash.value=0;
@@ -173,12 +174,19 @@ function progress(){
   $('capacity').textContent=reserve;
 }
 
+function waveCleared(){
+  for(let i=0;i<waveCount(wave);i++)if(horde[i].hp>0)return false;
+  return true;
+}
 function registerKill(a,head){
   bodies.add(a,ray.ray.direction);
   sound.thud();
   kills++;
   recordBest();
-  if(head){headshots++;headshotPop=1.15;sound.ding()}
+  if(head){
+    headshots++;headshotPop=1.15;sound.ding();
+    if(breakTimer<0&&waveCleared())slowTimer=.5;
+  }
   fx.stamp(a.mesh.position.clone().setY(.025),v(0,1,0),true,1.6);
   const upgrade=award(kit,kills);
   if(upgrade){
@@ -350,7 +358,10 @@ function hud(){
 let fpsCount=0,fpsTime=0;
 function frame(now){
   const elapsed=(now-last)/1000,raw=clamp(elapsed,0,.083);
-  const dt=started&&!running?0:raw;
+  let slow=false;
+  if(running&&slowTimer>0){slowTimer=max(0,slowTimer-raw);slow=slowTimer>0}
+  const dt=started&&!running?0:raw*(running&&slow?SLOW_SCALE:1);
+  const real=running?raw:0;
   last=now;time+=dt;
   if(!running&&started&&hp<=0&&retryLock>0){
     retryLock=max(0,retryLock-raw);
@@ -385,7 +396,7 @@ function frame(now){
   camera.rotation.set(pitch+kick+.039*u.wound.value+sin(time*67)*.014*tremble,
     yaw+drift+sin(time*83+1.7)*.011*tremble,
     .033*u.wound.value+sin(time*71+3.1)*.008*tremble);
-  deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);waveBanner=max(0,waveBanner-active);
+  deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);waveBanner=max(0,waveBanner-real);
   // Carry fractional cooldown across frames for a steady fire rate at low FPS.
   fireDelay=fire&&fireDelay>0?fireDelay-active:max(0,fireDelay-active);
   if(reload){
@@ -395,7 +406,7 @@ function frame(now){
   }
   if(running){
     if(breakTimer>=0){
-      breakTimer-=active;
+      breakTimer-=real;
       if(breakTimer<=0)beginWave(wave+1);
     }else{
       let alive=0;
