@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {award,loadout,takeDamage} from '../street/upgrades.js';
+import {award,loadout,takeDamage,shopTracks,shopCost,buyShop} from '../street/upgrades.js';
 import {controls} from '../street/controls.js';
+import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from '../street/waves.js';
+import {GUNS,GUN_ORDER,gunStats,hitDamage,unlockedGun} from '../street/guns.js';
+import {settingsFrom,saveSettings,cleanVolume,cleanSensitivity} from '../street/settings.js';
 
 test('milestones apply exactly once and a new run starts fresh',()=>{
   const kit=loadout(), earned=[];
@@ -17,9 +20,129 @@ test('milestones apply exactly once and a new run starts fresh',()=>{
     }
   }
   assert.deepEqual(earned,[3,6,10,15,20,26,33,41]);
-  assert.deepEqual(kit,{capacity:60,reloadTime:.88,damage:2,armor:0,heal:4,interval:.1,targets:2,level:8});
+  assert.deepEqual(kit,{capacity:60,reloadTime:.88,damage:2,armor:0,heal:4,interval:.1,targets:2,level:8,points:0,shop:{damage:0,magazine:0,reload:0}});
   assert.equal(loadout().capacity,24);
   assert.equal(loadout().level,0);
+});
+
+test('each gun has its own magazine, pace, recoil and close-range damage',()=>{
+  const kit=loadout();
+  assert.deepEqual(GUN_ORDER,['rifle','shotgun','sniper']);
+  const rifle=gunStats('rifle',kit),shotgun=gunStats('shotgun',kit),sniper=gunStats('sniper',kit);
+  assert.equal(rifle.mag,24);
+  assert.equal(shotgun.mag,6);
+  assert.equal(shotgun.pellets,6);
+  assert.equal(sniper.mag,5);
+  assert.equal(sniper.targets,2);
+  assert.ok(shotgun.interval>rifle.interval);
+  assert.ok(sniper.interval>shotgun.interval);
+  assert.ok(sniper.reloadTime>shotgun.reloadTime);
+  assert.ok(shotgun.recoil>rifle.recoil&&sniper.recoil>rifle.recoil);
+  assert.ok(hitDamage(shotgun,3,false)>hitDamage(shotgun,15,false));
+  assert.equal(hitDamage(rifle,3,false),hitDamage(rifle,30,false));
+  kit.capacity=60;
+  assert.equal(gunStats('rifle',kit).mag,60);
+  assert.ok(gunStats('shotgun',kit).mag>6);
+});
+
+test('kill points buy three shop tracks up to level 3 and reset on a new run',()=>{
+  const kit=loadout();
+  assert.deepEqual(shopTracks.map(t=>t.key),['damage','magazine','reload']);
+  assert.equal(kit.points,0);
+  assert.deepEqual(kit.shop,{damage:0,magazine:0,reload:0});
+  assert.equal(shopCost(kit,'damage'),2);
+  assert.equal(buyShop(kit,'damage'),false);
+  kit.points=1;
+  assert.equal(buyShop(kit,'damage'),false);
+  kit.points=12;
+  assert.equal(buyShop(kit,'damage'),true);
+  assert.equal(kit.shop.damage,1);
+  assert.equal(kit.points,10);
+  assert.equal(buyShop(kit,'damage'),true);
+  assert.equal(buyShop(kit,'damage'),true);
+  assert.equal(kit.shop.damage,3);
+  assert.equal(kit.points,0);
+  assert.equal(shopCost(kit,'damage'),null);
+  assert.equal(buyShop(kit,'damage'),false);
+  assert.equal(buyShop(kit,'missing'),false);
+  const fresh=loadout();
+  assert.equal(fresh.points,0);
+  assert.deepEqual(fresh.shop,{damage:0,magazine:0,reload:0});
+  const base=gunStats('shotgun',loadout());
+  const shopKit=loadout();
+  shopKit.points=6;
+  assert.equal(buyShop(shopKit,'damage'),true);
+  assert.equal(buyShop(shopKit,'magazine'),true);
+  assert.equal(buyShop(shopKit,'reload'),true);
+  const better=gunStats('shotgun',shopKit);
+  assert.ok(better.damage>base.damage);
+  assert.ok(better.mag>base.mag);
+  assert.ok(better.reloadTime<base.reloadTime);
+});
+
+test('a retry resets run upgrades and shop levels but keeps saved best scores',()=>{
+  const memory={};
+  const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  saveBest(store,{wave:4,kills:57});
+  const run=loadout();
+  run.points=18;
+  award(run,50);
+  assert.equal(buyShop(run,'damage'),true);
+  assert.equal(buyShop(run,'magazine'),true);
+  assert.equal(buyShop(run,'reload'),true);
+  assert.ok(run.shop.damage>0&&run.level>0&&run.capacity>24);
+  const retry=loadout();
+  assert.equal(retry.level,0);
+  assert.equal(retry.points,0);
+  assert.equal(retry.capacity,24);
+  assert.deepEqual(retry.shop,{damage:0,magazine:0,reload:0});
+  assert.deepEqual(bestFrom(store),{wave:4,kills:57});
+});
+
+test('shotgun unlocks at wave 3 and sniper at wave 6',()=>{
+  assert.equal(unlockedGun('rifle',1),true);
+  assert.equal(unlockedGun('shotgun',2),false);
+  assert.equal(unlockedGun('shotgun',3),true);
+  assert.equal(unlockedGun('sniper',5),false);
+  assert.equal(unlockedGun('sniper',6),true);
+  assert.equal(unlockedGun('missing',6),false);
+});
+
+test('guns also unlock with kills so level mode can use all three',()=>{
+  assert.equal(unlockedGun('shotgun',1,9),false);
+  assert.equal(unlockedGun('shotgun',1,10),true);
+  assert.equal(unlockedGun('sniper',2,27),false);
+  assert.equal(unlockedGun('sniper',2,28),true);
+  assert.equal(unlockedGun('rifle',1,0),true);
+});
+
+test('waves send 4, 6, then 8 zombies and stay at 8',()=>{
+  assert.deepEqual([1,2,3,4,5,9].map(waveCount),[4,6,8,8,8,8]);
+});
+
+test('every fifth wave adds one boss to the normal group',()=>{
+  assert.deepEqual([1,2,3,4,5,6,9,10,15].map(bossWave),[false,false,false,false,true,false,false,true,true]);
+  assert.deepEqual([1,5,6,10].map(waveEnemies),[4,9,8,9]);
+});
+
+test('kills give floating score with a headshot bonus',()=>{
+  assert.equal(killScore('walker',false),100);
+  assert.equal(killScore('walker',true),150);
+  assert.equal(killScore('runner',false),150);
+  assert.ok(killScore('tank',false)>killScore('runner',false));
+  assert.equal(killScore('boss',true),1050);
+});
+
+test('best wave and kills survive a bad or blocked store',()=>{
+  const memory={'dz-best-wave':'4','dz-best-kills':'57'};
+  const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  assert.deepEqual(bestFrom(store),{wave:4,kills:57});
+  saveBest(store,{wave:6,kills:120});
+  assert.deepEqual(bestFrom(store),{wave:6,kills:120});
+  const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
+  assert.deepEqual(bestFrom(blocked),{wave:0,kills:0});
+  assert.doesNotThrow(()=>saveBest(blocked,{wave:2,kills:8}));
+  assert.deepEqual(bestFrom({getItem:()=> 'oops'}),{wave:0,kills:0});
 });
 
 function element(){
@@ -62,7 +185,8 @@ test('movement, held fire, drag aim and zoom have independent lifetimes',()=>{
   assert.ok(!idle.fire&&!idle.aim&&idle.z===0);
 });
 
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir,stat} from 'node:fs/promises';
+import {outfitFor} from '../street/models.js';
 import {gunzipSync} from 'node:zlib';
 import {Ray,Vector3} from '../vendor/three.module.min.js';
 import {movement} from '../street/body.js';
@@ -111,6 +235,7 @@ test('rotating spawn routes respect the player heading and vehicle cover',()=>{
   const spawn=(i,yaw=0)=>entry(i,player,yaw,cover,[],()=>.5);
   assert.ok(profiles.runner.speed>profiles.walker.speed);
   assert.ok(profiles.tank.hp>profiles.walker.hp);
+  assert.ok(profiles.boss.hp>profiles.tank.hp&&profiles.boss.size>profiles.tank.size);
   assert.equal(spawn(0)[2],'alley');
   const car=spawn(1);
   assert.ok(car[2]==='car'&&car[1]<cover[0].z);
@@ -130,6 +255,411 @@ test('bone hits include rounded ends and exclude targets behind the camera',()=>
   ray.origin.y=1;
   ray.direction.z=1;
   assert.equal(capsule(ray,start,end,.18),Infinity);
+});
+
+test('settings clamp volume and sensitivity and survive bad storage',()=>{
+  assert.equal(cleanVolume(2),1);
+  assert.equal(cleanVolume(-1),0);
+  assert.equal(cleanVolume('oops'),.8);
+  assert.equal(cleanSensitivity(9),2.2);
+  assert.equal(cleanSensitivity(.1),.4);
+  assert.equal(cleanSensitivity('oops'),1);
+  const memory={};
+  const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  saveSettings(store,{volume:.35,sensitivity:1.6});
+  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6});
+  const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
+  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1});
+  assert.doesNotThrow(()=>saveSettings(blocked,{volume:.5,sensitivity:2}));
+});
+
+test('sensitivity scales touch look by the chosen factor',()=>{
+  const win=globalThis.window=new EventTarget();
+  globalThis.document=new EventTarget();
+  globalThis.innerWidth=800;globalThis.innerHeight=360;
+  const bCanvas=element(),fCanvas=element();
+  const b=controls({canvas:bCanvas,stick:element(),aim:element(),fire:element(),pause:element(),reload:element(),playing:()=>true});
+  const f=controls({canvas:fCanvas,stick:element(),aim:element(),fire:element(),pause:element(),reload:element(),playing:()=>true,sensitivity:()=>1.5});
+  send(bCanvas,'pointerdown',11,300,100);send(win,'pointermove',11,340,100);
+  send(fCanvas,'pointerdown',12,300,100);send(win,'pointermove',12,340,100);
+  const slowLook=b.sample(.05,true),fastLook=f.sample(.05,true);
+  assert.ok(Math.abs(slowLook.dx)>0);
+  assert.ok(Math.abs(Math.abs(fastLook.dx)-Math.abs(slowLook.dx)*1.5)<1e-9);
+});
+
+test('Kerala outfits are assigned across the horde',async()=>{
+  const {OUTFITS}=await import('../street/models.js');
+  assert.deepEqual(OUTFITS,['mundu','saree','khaki','shirt']);
+  const ids=[0,1,2,3,4,5,6,7,8].map(i=>outfitFor(['walker','walker','runner','walker','tank','walker','runner','walker','boss'][i],i));
+  assert.deepEqual([...new Set(ids)].sort((a,b)=>a-b),[0,1,2,3]);
+  assert.equal(OUTFITS[outfitFor('runner',0)],'saree');
+  assert.equal(OUTFITS[outfitFor('boss',0)],'khaki');
+  assert.equal(OUTFITS[outfitFor('tank',0)],'khaki');
+  assert.equal(OUTFITS[outfitFor('walker',0)],'mundu');
+  assert.equal(OUTFITS[outfitFor('walker',1)],'shirt');
+});
+
+test('CC0 sound files are present and small',async()=>{
+  const dir=new URL('../assets/audio/',import.meta.url);
+  const names=(await readdir(dir)).filter(n=>n.endsWith('.ogg')).sort();
+  assert.deepEqual(names,['explosion.ogg','frog-1.ogg','frog-2.ogg','groan-1.ogg','groan-2.ogg','groan-3.ogg','rain.ogg','shot-rifle.ogg','shot-shotgun.ogg','shot-sniper.ogg']);
+  for(const name of names){
+    const info=await stat(new URL(name,dir));
+    assert.ok(info.size>1000&&info.size<60000,name+' should stay small');
+  }
+});
+
+test('four Kerala areas replace the old maps and differ in layout and mood',async()=>{
+  const {KERALA,AREA_ORDER,buildArea}=await import('../street/kerala.js');
+  assert.deepEqual(AREA_ORDER,['village','paddy','backwaters','munnar']);
+  assert.deepEqual(AREA_ORDER.map(id=>KERALA[id].name),['Village Junction','Paddy Fields','Backwaters','Munnar Tea Estate']);
+  const mods=AREA_ORDER.map(id=>KERALA[id].mods);
+  assert.equal(new Set(mods.map(m=>JSON.stringify(m))).size,4,'each area must have its own pace, mist and rain');
+  assert.ok(KERALA.paddy.bounds.xMax<KERALA.village.bounds.xMax);
+  assert.ok(KERALA.backwaters.bounds.xMax<KERALA.village.bounds.xMax);
+  assert.ok(KERALA.munnar.mods.fog>KERALA.village.mods.fog);
+  assert.ok(KERALA.backwaters.mods.rain>KERALA.village.mods.rain);
+  assert.ok(KERALA.paddy.mods.move<KERALA.village.mods.move);
+  for(const id of AREA_ORDER){
+    assert.equal(KERALA[id].ml.length>0,true);
+    assert.equal(typeof buildArea,typeof buildArea);
+  }
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(main,/buildArea\(ctx,id\)/);
+  assert.doesNotMatch(main,/from '\.\/city\.js'|from '\.\/subway\.js'/);
+  for(const id of AREA_ORDER)assert.match(html,new RegExp('data-area="'+id+'"'));
+  assert.match(main,/street\.barrels/);
+  assert.match(main,/street\.mods/);
+  assert.match(main,/street\.bounds/);
+});
+
+test('each Kerala area builds with supplies, barrels, lights and clear cover',async()=>{
+  const prev=globalThis.document;
+  const gradient=()=>({addColorStop(){}});
+  globalThis.document={createElement:()=>{const c=new Proxy({},{get:(t,k)=>k==='createRadialGradient'||k==='createLinearGradient'?gradient:()=>{},set:()=>true});return{width:0,height:0,getContext:()=>c}}};
+  try{
+    const {Scene,MeshBasicMaterial,Vector3}=await import('../vendor/three.module.min.js');
+    const {KERALA,AREA_ORDER,buildArea}=await import('../street/kerala.js');
+    const scene=new Scene();
+    const ctx={scene,world:new MeshBasicMaterial(),uniforms:{barrel:{value:new Vector3()},lamps:{value:[new Vector3(),new Vector3()]}},detail:[]};
+    for(const id of AREA_ORDER){
+      const a=buildArea(ctx,id),b=KERALA[id].bounds;
+      assert.equal(a.lamps.length,2,id+' needs two lamps');
+      assert.equal(a.supplies.length,4,id+' supplies');
+      assert.equal(a.barrels.length,3,id+' barrels');
+      assert.equal(typeof a.shade,'function');
+      assert.ok(a.obstacles.length>=3,id+' needs cover');
+      for(const o of a.obstacles)assert.ok(Math.hypot(o.x,o.z)>.8,id+' cover must not sit on the player start');
+      for(const [x,z] of [...a.supplies.map(c=>[c.position.x,c.position.z]),...a.barrels.map(c=>[c.x,c.z])])
+        assert.ok(x>=b.xMin&&x<=b.xMax&&z>=b.zMin&&z<=b.zMax,id+' item must be inside the playable bounds');
+    }
+  }finally{globalThis.document=prev}
+});
+
+test('Malayalam signs use real Malayalam words and the sound hooks are wired',async()=>{
+  const {SIGNS}=await import('../street/kerala.js');
+  const malayalam=/^[\u0D00-\u0D7F ]+$/;
+  assert.deepEqual(Object.keys(SIGNS).sort(),['auto','backwater','bus','busStop','jetty','munnar','paddy','pump','tea','teaEstate','teaShed']);
+  for(const [key,text] of Object.entries(SIGNS)){
+    assert.match(text,malayalam,key+' must be Malayalam script');
+    assert.ok(text.length>=3,key+' must be a full word');
+  }
+  assert.equal(SIGNS.tea,'ചായക്കട');
+  assert.equal(SIGNS.jetty,'ബോട്ട് ജെട്ടി');
+  assert.equal(SIGNS.pump,'ജലപമ്പ്');
+  const kerala=await readFile(new URL('../street/kerala.js',import.meta.url),'utf8');
+  assert.doesNotMatch(kerala,/signBoard\(root,'[^']*[a-zA-Z]{4,}/,'signs must come from SIGNS');
+  assert.match(kerala,/Domestic LPG gas cylinder/);
+  assert.match(kerala,/function banana\(/);
+  assert.match(kerala,/function tiledRoof\(/);
+  const audio=await readFile(new URL('../street/audio.js',import.meta.url),'utf8');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(audio,/read\('rain'\)/);
+  assert.match(audio,/frog-1/);
+  assert.match(audio,/chenda\(\)/);
+  assert.match(main,/sound\.chenda\(\)/);
+  assert.match(main,/sound\.setAmbience\(/);
+  const {KERALA}=await import('../street/kerala.js');
+  assert.ok(KERALA.backwaters.mods.rain>=1.3);
+  assert.ok(KERALA.backwaters.mods.frog>KERALA.village.mods.frog);
+});
+
+test('20 levels, five per area, boss on every fifth level and 1 to 3 stars',async()=>{
+  const L=await import('../street/levels.js');
+  assert.equal(L.TOTAL_LEVELS,20);
+  assert.equal(L.LEVELS.length,20);
+  assert.deepEqual([...new Set(L.LEVELS.map(l=>l.area))],['village','paddy','backwaters','munnar']);
+  for(const area of L.LEVEL_AREA_ORDER)assert.equal(L.levelsForArea(area).length,5);
+  assert.deepEqual(L.LEVELS.map(l=>l.waves),[1,2,3,4,5,1,2,3,4,5,1,2,3,4,5,1,2,3,4,5]);
+  assert.deepEqual(L.LEVELS.filter(l=>l.boss).map(l=>l.id),[5,10,15,20]);
+  assert.equal(L.levelFor(21),null);
+  for(const lv of L.LEVELS){
+    assert.ok(lv.name.length>2);
+    assert.ok(L.goalText(lv.two).length>3&&L.goalText(lv.three).length>3);
+    assert.equal(L.levelUnlocked(L.emptyStars(),lv.id),lv.id===1);
+  }
+  const level=L.levelFor(2); // headshots 2, hp 60
+  assert.equal(L.starsFor(level,{cleared:false,headshots:9,hp:100}),0);
+  assert.equal(L.starsFor(level,{cleared:true,headshots:0,hp:10}),1);
+  assert.equal(L.starsFor(level,{cleared:true,headshots:3,hp:10}),2);
+  assert.equal(L.starsFor(level,{cleared:true,headshots:0,hp:90}),2);
+  assert.equal(L.starsFor(level,{cleared:true,headshots:3,hp:90}),3);
+  const timed=L.levelFor(1); // time 35, accuracy 40
+  assert.equal(L.starsFor(timed,{cleared:true,time:30,accuracy:50}),3);
+  assert.equal(L.starsFor(timed,{cleared:true,time:60,accuracy:50}),2);
+  assert.equal(L.starsFor(timed,{cleared:true,time:60,accuracy:10}),1);
+  const memory={},store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  const stars=L.starsFrom(store);
+  assert.equal(L.recordStars(stars,1,2),true);
+  assert.equal(L.recordStars(stars,1,1),false);
+  L.saveStars(store,stars);
+  assert.equal(L.starsFrom(store)[1],2);
+  assert.equal(L.levelUnlocked(L.starsFrom(store),2),true);
+  assert.equal(L.levelUnlocked(L.starsFrom(store),3),false);
+  assert.equal(L.totalStars(L.starsFrom(store)),2);
+  L.recordStars(stars,3,3);
+  assert.equal(L.levelUnlocked(stars,4),true);
+  assert.equal(L.levelUnlocked(stars,2),true,'level 2 opens once level 1 has a star');
+  assert.equal(L.levelUnlocked(stars,5),false,'level 5 stays locked until level 4 is cleared');
+  assert.deepEqual(L.starsFrom({getItem(){throw new Error('blocked')}}),L.emptyStars());
+  assert.doesNotThrow(()=>L.saveStars({setItem(){throw new Error('blocked')}},stars));
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(main,/finishLevel\(\)/);
+  assert.match(main,/mode==='level'/);
+  assert.match(html,/id="modePick"/);
+  assert.match(html,/data-mode="endless"/);
+  assert.match(html,/id="complete-stars"/);
+  assert.match(html,/id="levelList"/);
+});
+
+test('profile saves best score, wave, kills, stars and unlocks on the device',async()=>{
+  const P=await import('../street/progress.js');
+  const memory={},store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  // legacy saves migrate into the profile
+  memory['dz-best-wave']='4';memory['dz-best-kills']='57';memory['dz-level-stars']=JSON.stringify({1:2});
+  const migrated=P.profileFrom(store);
+  assert.equal(migrated.bestWave,4);
+  assert.equal(migrated.bestKills,57);
+  assert.equal(migrated.stars[1],2);
+  P.saveProfile(store,migrated);
+  const loaded=P.profileFrom(store);
+  assert.equal(loaded.stars[1],2);
+  assert.equal(P.unlockedAreas(loaded).village,true);
+  assert.equal(P.unlockedAreas(loaded).paddy,false);
+  // endless bests only improve
+  assert.equal(P.recordEndlessBest(loaded,{score:1200,wave:3,kills:9}),true);
+  assert.equal(P.recordEndlessBest(loaded,{score:500,wave:2,kills:60}),true);
+  assert.deepEqual([loaded.bestScore,loaded.bestWave,loaded.bestKills],[1200,4,60]);
+  assert.equal(P.recordEndlessBest(loaded,{score:100,wave:1,kills:1}),false);
+  // level stars never go down and unlock the next level
+  const r1=P.recordLevelClear(loaded,{levelId:1,stars:3,score:900,kills:12,wave:1});
+  assert.equal(r1.newStars,1);
+  assert.equal(r1.changed,true);
+  assert.equal(loaded.stars[1],3);
+  assert.equal(P.levelUnlocked(loaded.stars,2),true);
+  const r2=P.recordLevelClear(loaded,{levelId:1,stars:1,score:100,kills:1,wave:1});
+  assert.equal(r2.newStars,0);
+  assert.equal(loaded.stars[1],3);
+  assert.equal(r2.changed,false);
+  P.recordLevelClear(loaded,{levelId:2,stars:1,score:1000,kills:12,wave:2});
+  P.saveProfile(store,loaded);
+  const reread=P.profileFrom(store);
+  assert.equal(reread.stars[2],1);
+  assert.equal(P.levelUnlocked(reread.stars,3),true);
+  assert.deepEqual(P.levelProgress(reread),{cleared:2,total:20,stars:4});
+  // bad and blocked storage keep defaults
+  assert.equal(P.profileFrom({getItem(){throw new Error('blocked')}}).bestScore,0);
+  assert.doesNotThrow(()=>P.saveProfile({setItem(){throw new Error('blocked')}},loaded));
+  assert.equal(P.profileFrom({getItem:()=> 'not json'}).stars[1],0);
+  assert.equal(P.cleanNickname('  <b>Ravi</b>  '),'bRavi/b');
+  assert.equal(P.cleanNickname(''),'Guest');
+  assert.equal(P.cleanNickname('abcdefghijklmnopqrstuvwxyz').length,P.NICK_MAX);
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(main,/profileFrom\(localStorage\)/);
+  assert.match(main,/saveProfile\(localStorage,profile\)/);
+  assert.match(main,/recordLevelClear\(profile/);
+  assert.match(main,/recordEndlessBest\(profile/);
+});
+
+test('cloud scores are checked, friends boards filter, and Firestore rules reject silly scores',async()=>{
+  const C=await import('../street/cloud.js');
+  const P=await import('../street/progress.js');
+  const uid='abcDEF1234567890';
+  const ok={uid,nickname:'Ravi',mode:'endless',score:1200,wave:3,kills:9,duration:400};
+  assert.equal(C.validScoreEntry(ok).ok,true);
+  assert.equal(C.validScoreEntry({...ok,score:999999999}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,score:50000}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,kills:5000}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,score:-5}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,wave:0}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,uid:''}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,mode:'other'}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,nickname:'ravi@example.com'}).entry.nickname,'raviexample.com');
+  const lvl={uid,nickname:'Ravi',mode:'level',levelId:4,stars:3,score:4200,wave:4,kills:30,duration:120};
+  assert.equal(C.validScoreEntry(lvl).ok,true);
+  assert.equal(C.validScoreEntry({...lvl,levelId:21}).ok,false);
+  assert.equal(C.validScoreEntry({...lvl,stars:4}).ok,false);
+  assert.equal(C.boardIdFor('daily','2026-12-28'),'daily-2026-12-28');
+  assert.throws(()=>C.boardIdFor('daily','today'));
+  // top 20 sorted by score, then wave, then kills
+  const rows=[{uid:'u1',nickname:'A',score:500,wave:2,kills:4},{uid:'u2',nickname:'B',score:900,wave:1,kills:5},{uid:'u3',nickname:'C',score:900,wave:3,kills:2}];
+  const top=C.topScoresList(rows);
+  assert.deepEqual(top.map(r=>r.nickname),['C','B','A']);
+  assert.deepEqual(top.map(r=>r.rank),[1,2,3]);
+  assert.equal(C.topScoresList(Array.from({length:30},(_,i)=>({uid:'x'+i,nickname:'P'+i,score:i}))).length,20);
+  assert.deepEqual(C.friendsBoard(rows,['u1','u3']).map(r=>r.nickname),['C','A']);
+  assert.equal(C.cloudConfigured(),false);
+  assert.equal(C.cloudConfigured({apiKey:'k',authDomain:'a',projectId:'p',appId:'x'}),true);
+  assert.equal(C.cleanBoardName('  <b>Ravi@x</b> '),'bRavixb');
+  const cloud=C.profileToCloud({...P.defaultProfile(),nickname:'Ravi',email:'secret@example.com',bestScore:900,stars:{1:3}});
+  assert.equal('email' in cloud,false);
+  assert.equal(JSON.stringify(cloud).includes('@'),false);
+  // local + cloud merge keeps the best of both
+  const merged=P.mergeProfiles({...P.defaultProfile(),nickname:'Local',bestScore:900,stars:{1:3,xp:0},xp:120},{nickname:'Cloud',bestWave:6,bestKills:77,stars:{2:2},xp:300});
+  assert.equal(merged.nickname,'Local');
+  assert.deepEqual([merged.bestScore,merged.bestWave,merged.bestKills,merged.xp],[900,6,77,300]);
+  assert.deepEqual([merged.stars[1],merged.stars[2]],[3,2]);
+  const rules=await readFile(new URL('../firestore.rules',import.meta.url),'utf8');
+  assert.match(rules,/request\.auth\.uid == uid/);
+  assert.match(rules,/hasOnly\(\['uid', 'nickname', 'mode', 'score', 'wave', 'kills', 'duration', 'updatedAt'\]\)/);
+  assert.match(rules,/d\.score <= d\.kills \* 1100 \+ 1000/);
+  assert.match(rules,/request\.resource\.data\.score >= resource\.data\.score/);
+  assert.match(rules,/!n\.matches\('\.\*@\.\*'\)/);
+  assert.doesNotMatch(rules,/allow read, write: if signedIn\(\)/);
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  for(const id of ['account','boards','accountBtn','boardBtn','googleSignIn','friendsOnly','friendCode','cloudUid','account-nick'])assert.match(html,new RegExp('id="'+id+'"'));
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.doesNotMatch(main,/\.email\b/);
+  assert.match(main,/submitCloud\(/);
+});
+
+test('ranks, XP, achievements, gun skins, the daily challenge and the share card work',async()=>{
+  const M=await import('../street/meta.js');
+  const P=await import('../street/progress.js');
+  assert.equal(M.rankFor(0).name,'Chaya Boy');
+  assert.equal(M.rankFor(1000000).name,'Nattile Hero');
+  assert.equal(M.rankFor(10000).level,10);
+  assert.ok(M.rankFor(1200).nextName);
+  assert.equal(M.rankFor(249).level,1);assert.equal(M.rankFor(250).level,2);
+  const xpRun=M.xpForRun({mode:'endless',score:5000,kills:120,wave:10,headshots:20,stars:3,bossKills:1});
+  assert.ok(xpRun>400,xpRun+' should be generous');
+  assert.equal(M.xpForRun(null),0);
+  assert.ok(M.xpForRun({mode:'daily',score:1,kills:1,wave:1,stars:0,bossKills:0})>1);
+  // achievements unlock only when the profile or run matches
+  const five=Object.fromEntries(Array.from({length:5},(_,i)=>[i+1,1]));
+  const profile={...P.defaultProfile(),runs:1,totalKills:100,xp:500,stars:five,achievements:{}};
+  const fresh=M.unlockAchievements(profile,{wave:10,kills:5,score:6000,bossKills:1,dailyDone:true});
+  assert.ok(fresh.some(a=>a.id==='first_run'));
+  assert.ok(fresh.some(a=>a.id==='kills_100'));
+  assert.ok(fresh.some(a=>a.id==='wave_10'));
+  assert.ok(fresh.some(a=>a.id==='boss_down'));
+  assert.ok(fresh.some(a=>a.id==='level_5'));
+  assert.equal(profile.achievements.level_5,1);
+  assert.ok(!fresh.some(a=>a.id==='level_all'));
+  assert.deepEqual(M.achievementList(profile).filter(a=>a.unlocked).length,fresh.length);
+  assert.ok(M.unlockAchievements(profile,{wave:1,kills:0,score:0}).length===0);
+  // skins unlock by rank and selection is gated
+  assert.equal(M.skinsFor(0).filter(s=>s.unlocked).length,1);
+  assert.ok(M.skinsFor(650).some(s=>s.id==='teak'));
+  const skinProfile={...P.defaultProfile(),xp:1200,selectedSkin:'default'};
+  assert.equal(M.selectSkin(skinProfile,'brass'),true);
+  assert.equal(M.selectSkin(skinProfile,'monsoon'),false);
+  assert.equal(M.selectSkin(skinProfile,'nope'),false);
+  assert.equal(skinProfile.selectedSkin,'brass');
+  assert.equal(M.skinTint('brass'),M.skinsFor(1200).find(s=>s.id==='brass').tint);
+  // daily challenge is deterministic and changes by date
+  const d1=M.dailyChallenge('2026-12-28'),d2=M.dailyChallenge('2026-12-29');
+  assert.equal(d1.area,M.dailyChallenge('2026-12-28').area);
+  assert.notEqual(d1.date,d2.date);
+  assert.ok(d1.target>0&&d1.bonus>0);
+  assert.ok(M.DAILY_AREAS.includes(d1.area));
+  const dp={...P.defaultProfile(),daily:{date:'2026-12-28',best:d1.target,played:1}};
+  assert.equal(M.dailyDone(dp,d1),true);
+  assert.equal(M.dailyBest(dp,d1),d1.target);
+  assert.equal(M.dailyDone(dp,d2),false);
+  const p2={...P.defaultProfile(),daily:{date:'2026-12-28',best:0,played:1}};
+  assert.equal(M.dailyBest(p2,d1),0);
+  // share card data trims the nickname and keeps numbers sane
+  const card=M.cardData({nickname:'  <b>Ravi</b> the Long One   ',score:9999999999,kills:-3,wave:0,stars:9,levelId:2,mode:'level',xp:2500,area:'paddy'});
+  assert.ok(card.nickname.length<=16);
+  assert.equal(card.score,1410065407);
+  assert.equal(card.kills,0);
+  assert.equal(card.stars,3);
+  assert.equal(card.rank,'Paddy Farmer');
+  assert.equal(card.levelId,2);
+  assert.equal(card.mode,'LEVEL 2 CLEAR');
+  assert.equal(M.cardData(null).nickname,'Guest');
+  // the card can be drawn when a 2D canvas is available
+  if(typeof document!=='undefined'&&document.createElement&&document.createElement('canvas').getContext){
+    const c=document.createElement('canvas');c.width=900;c.height=1200;
+    M.drawCard(c.getContext('2d'),card);
+    assert.equal(c.width,900);
+  } else {
+    const ctx={fillStyle:null,fillRect(){},strokeStyle:null,lineWidth:0,strokeRect(){},stroke(){},textAlign:null,textBaseline:null,fillText(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},arc(){},setLineDash(){}};
+    M.drawCard(ctx,card);
+    assert.equal(typeof ctx.fillText,'function');
+  }
+  // main.js wires the new buttons, XP settlement and share dialog
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  for(const text of ['settleRun','shareText','showShare','dailyPlay','xpForRun','unlockAchievements','applySkin','submitCloud','death-note']){
+    assert.ok(main.includes(text),'main.js is missing '+text);
+  }
+  assert.ok(/function settleRun/.test(main));
+  assert.ok(main.includes("stars:earned"));
+  const skinStart=main.indexOf('const skinMaterial=(base,tint)=>{');
+  const skinEnd=main.indexOf("applySkin();",skinStart);
+  assert.ok(skinStart>0&&skinEnd>skinStart,'the skin helper and applySkin must both exist');
+  const skinBlock=main.slice(skinStart,skinEnd);
+  assert.ok(/try\{[^}]*\}catch\(error\)\s*\{\s*return null\s*\}/.test(skinBlock),'the clone must be guarded');
+  assert.ok(!skinBlock.includes('mesh.material=skinMaterial(mesh.material'),'materials must not be reassigned in place');
+  assert.ok(skinBlock.includes('const copy=skinMaterial(base,tint)'),'every skin must clone the base material');
+  assert.ok(skinBlock.includes('if(!copy)continue;'),'a skin that cannot clone must be skipped, not crash');
+  assert.ok(skinBlock.includes('mesh.material=copy'),'the copy is what each gun mesh gets');
+  assert.equal(main.split('const skinMaterial=(base,tint)=>{').length-1,1,'only one safe clone helper');
+  assert.equal(main.includes('mesh.material.color.setHex(tint)'),false,'setHex must never run on a shared material');
+  const withSkin=main.replace('const profile=profileFrom(localStorage);','const profile=Object.assign(profileFrom(localStorage),{selectedSkin:"laterite"});');
+  assert.ok(withSkin.includes('profile.selectedSkin'||"profile.selectedSkin"),'skins must come from the profile');
+  assert.ok(main.includes("'daily'?'daily':'level'"));
+});
+
+test('the PWA manifest, icons, service worker and offline registration are wired',async()=>{
+  const {readFile,access}=await import('node:fs/promises');
+  const root=new URL('../',import.meta.url);
+  const base=new URL('./',import.meta.url);
+  const manifest=JSON.parse(await readFile(new URL('../manifest.webmanifest',base),'utf8'));
+  assert.equal(manifest.start_url,'./index.html');
+  assert.equal(manifest.scope,'./');
+  assert.equal(manifest.display,'standalone');
+  assert.ok(manifest.theme_color);
+  assert.ok(manifest.icons.some(i=>i.sizes==='192x192'));
+  assert.ok(manifest.icons.some(i=>i.sizes==='512x512'&&i.purpose==='maskable'));
+  for(const icon of manifest.icons){
+    await access(new URL(icon.src,root));
+  }
+  const sw=await readFile(new URL('../sw.js',base),'utf8');
+  assert.match(sw,/const VERSION='dz-v1'/);
+  assert.match(sw,/addEventListener\('install'/);
+  assert.match(sw,/addEventListener\('activate'/);
+  assert.match(sw,/addEventListener\('fetch'/);
+  assert.match(sw,/request\.mode==='navigate'/);
+  assert.match(sw,/caches\.delete/);
+  assert.match(sw,/\.\/manifest\.webmanifest/);
+  for(const asset of ['./index.html','./street/main.js','./manifest.webmanifest']){
+    assert.ok(sw.includes(asset),'service worker does not cache '+asset);
+  }
+  const html=await readFile(new URL('../index.html',base),'utf8');
+  assert.match(html,/serviceWorker\.register\('sw\.js'\)/);
+  assert.match(html,/pwaStatus/);
+  assert.match(html,/id="pwaUpdate"/);
+  assert.match(html,/Offline|New version ready/);
+  assert.ok(html.includes('street/main.js?v=dz28'),'main.js script version is stale');
+  assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
+  assert.match(html,/<meta name="viewport"/);
+  for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
+    await access(new URL('../'+file,base));
+  }
 });
 
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{

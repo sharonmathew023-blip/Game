@@ -3,12 +3,17 @@ import { Batch, random, v, sin, cos, PI, max, min, clamp, SKIN, CLOTH, STEEL, EY
 
 const blood=0x610f0a, cut=0x351512, boot=0x231e19, bone=0xbca784;
 const skins=[0xaca88d,0x8a967f,0xa4a797,0x8b7b68];
-const shirts=[0x60332a,0x3e5656,0x918477,0x6d5a3e];
-const pants=[0x283238,0x342b24,0x343733,0x2e3635];
+// 0 mundu and shirt, 1 saree, 2 khaki, 3 shirt and dark trousers.
+const looks=[
+  {top:0x17505f,leg:0xd9cfb4,trim:0xb8933c,foot:boot},
+  {top:0x1f4a35,leg:0xd9cfb4,trim:0xa3281d,foot:boot},
+  {top:0x6e5c36,leg:0x51442a,trim:0x3a3220,foot:0x171411},
+  {top:0xcfc7ad,leg:0x262b31,trim:0x8c8672,foot:boot}
+];
 
 // One batched skinned mesh per walker. The bind pose faces +Z and uses metres.
 export function infected(ctx,street,index) {
-  const k=index%4, skin=skins[k], top=shirts[k], leg=pants[k];
+  const k=index%4, skin=skins[k], look=looks[k], top=look.top, leg=look.leg, foot=look.foot;
   const r=random(624+index*198), b=new Batch(true), bones=[], joints={};
   function joint(name,x,y,z,parent) {
     const bone=new T.Bone();
@@ -89,9 +94,10 @@ export function infected(ctx,street,index) {
     const shin=joint('knee'+s,x,.512,.016,'hip'+s);
     b.rod([x,.526,.016],[x,.134,-.005],.079,leg,CLOTH,.063,10);
     b.oval(x,.349,-.013,.081,.174,.084,leg,CLOTH);
+    if(k<2)b.bead(x,k===1?.19:.44,0,.083,.043,.086,look.trim,CLOTH);
     for(const y of [.225,.194,.172,.147])b.bead(x,y,0,.078,.029,.073,leg,CLOTH,.21);
-    b.bead(x,.113,0,.074,.105,.089,boot,CLOTH);
-    b.oval(x,.068,.071,.08,.061,.144,boot,CLOTH);
+    b.bead(x,.113,0,.074,.105,.089,foot,CLOTH);
+    b.oval(x,.068,.071,.08,.061,.144,foot,CLOTH);
     b.box(x,.031,.073,.152,.045,.259,0x141618,CLOTH);
     const a=s*.234;
     const shoulder=joint('arm'+s,a,1.429,-.026,'spine');

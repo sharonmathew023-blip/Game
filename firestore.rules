@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function own(uid) { return signedIn() && request.auth.uid == uid; }
+    function nameOk(n) {
+      return n is string && n.size() >= 2 && n.size() <= 16
+        && !n.matches('.*@.*') && !n.matches('.*[<>].*');
+    }
+    function whole(v, lo, hi) { return v is int && v >= lo && v <= hi; }
+    // Mirrors validScoreEntry() in street/cloud.js. Emails are never stored.
+    function endlessOk(d) {
+      return d.mode in ['endless', 'daily']
+        && whole(d.score, 0, 20000000) && whole(d.wave, 1, 9999) && whole(d.kills, 0, 100000)
+        && whole(d.duration, 0, 86400)
+        && d.score <= d.kills * 1100 + 1000
+        && d.kills <= d.wave * 60 + 40
+        && nameOk(d.nickname) && d.uid == request.auth.uid
+        && d.keys().hasOnly(['uid', 'nickname', 'mode', 'score', 'wave', 'kills', 'duration', 'updatedAt'])
+        && d.updatedAt == request.time;
+    }
+    function levelOk(d) {
+      return d.mode == 'level'
+        && whole(d.levelId, 1, 20) && whole(d.stars, 0, 3) && whole(d.wave, 1, 20)
+        && whole(d.score, 0, 220000) && whole(d.kills, 0, 2000) && whole(d.duration, 0, 86400)
+        && d.score <= d.kills * 1100 + 1000
+        && d.kills <= d.wave * 60 + 40
+        && nameOk(d.nickname) && d.uid == request.auth.uid
+        && d.keys().hasOnly(['uid', 'nickname', 'mode', 'levelId', 'stars', 'score', 'wave', 'kills', 'duration', 'updatedAt'])
+        && d.updatedAt == request.time;
+    }
+    function boardOk(board, d) {
+      return (board == 'endless' && endlessOk(d))
+        || (board == 'level' && levelOk(d))
+        || (board.matches('daily-[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.mode == 'daily' && endlessOk(d));
+    }
+
+    // Private cloud save. Only the owner can read or write it.
+    match /players/{uid} {
+      allow read, write: if own(uid);
+    }
+    // Public nickname only. No email, photo or other profile fields.
+    match /publicNames/{uid} {
+      allow read: if signedIn();
+      allow write: if own(uid) && request.resource.data.keys().hasOnly(['nickname'])
+        && nameOk(request.resource.data.nickname);
+    }
+    // Leaderboards. One entry per player per board, and only better scores replace it.
+    match /boards/{board}/scores/{uid} {
+      allow read: if signedIn();
+      allow create: if own(uid) && boardOk(board, request.resource.data);
+      allow update: if own(uid) && boardOk(board, request.resource.data)
+        && request.resource.data.score >= resource.data.score;
+      allow delete: if own(uid);
+    }
+    // Each player owns only their own friend list of uids.
+    match /friends/{uid}/list/{friendUid} {
+      allow read: if own(uid);
+      allow create, update: if own(uid) && friendUid is string
+        && request.resource.data.keys().hasOnly(['nickname', 'addedAt']);
+      allow delete: if own(uid);
+    }
+  }
+}

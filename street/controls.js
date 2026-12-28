@@ -1,6 +1,7 @@
 // Pointer ownership lasts until lift or cancellation, even outside a button.
 // Camera deltas are radians, so firing and looking use exactly the same scale.
-export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,torch,light,playing,toggle,refill}){
+export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,torch,light,playing,toggle,refill,sensitivity}){
+  const sense=()=>typeof sensitivity==='function'?sensitivity():sensitivity??1;
   const keys=new Set(), contacts=new Map();
   let turn=0,tilt=0,strafe=0,forward=0,mouseFire=false,mouseAim=false;
   let zoom=false,queued=false,rush=false,low=false;
@@ -84,9 +85,9 @@ export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,torch
     const dx=e.clientX-p.x,dy=e.clientY-p.y;
     p.x=e.clientX;p.y=e.clientY;
     if(p.mouse){
-      turn+=dx*.0025;tilt+=dy*.0025;
+      turn+=dx*.0025*sense();tilt+=dy*.0025*sense();
     }else{
-      const scale=2.2/Math.max(320,Math.min(innerWidth,innerHeight));
+      const scale=2.2/Math.max(320,Math.min(innerWidth,innerHeight))*sense();
       turn+=dx*scale;tilt+=dy*scale*.82;
       // At the screen edge keep turning without lifting the shooting thumb.
       // A reverse swipe or a second aiming finger immediately stops the turn.
@@ -112,7 +113,7 @@ export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,torch
   });
   window.addEventListener('mousemove',e=>{
     if(!playing()||document.pointerLockElement!==canvas)return;
-    turn+=e.movementX*.0025;tilt+=e.movementY*.0025;
+    turn+=e.movementX*.0025*sense();tilt+=e.movementY*.0025*sense();
   });
   window.addEventListener('keydown',e=>{
     if(e.code==='KeyP'&&!e.repeat){toggle(true);return}
@@ -146,7 +147,7 @@ export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,torch
   }
   function sample(dt,ready){
     const held=hasRole('fire');
-    if(held)for(const p of contacts.values())turn+=p.edge*dt*2.45;
+    if(held)for(const p of contacts.values())turn+=p.edge*dt*2.45*sense();
     const input={
       x:strafe+keys.has('KeyD')-keys.has('KeyA'),
       z:-forward+keys.has('KeyS')-keys.has('KeyW'),

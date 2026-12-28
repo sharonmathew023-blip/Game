@@ -58,7 +58,7 @@ export function rendererFor(canvas) {
     orient:u(new T.Matrix3()),frustum:u(new T.Vector2()),
     pixel:u(new T.Vector2()),clipZ:u(new T.Vector2(camera.near,camera.far)),
     haze:u(mist.texture),bloom:u(blur.texture),
-    turn:u(new T.Vector2()),wound:u(0)
+    turn:u(new T.Vector2()),wound:u(0),fog:u(1),rain:u(1)
   };
   function surface(viewModel){
     return new T.ShaderMaterial({
@@ -82,6 +82,15 @@ export function rendererFor(canvas) {
     scene.add(s,s.target);
     return s;
   });
+  function setLamps(points){
+    if(!Array.isArray(points))return;
+    points.slice(0,2).forEach((p,i)=>{
+      uniforms.lamps.value[i].set(p[0],p[1],p[2]);
+      lights[i].position.set(p[0],p[1],p[2]);
+      lights[i].target.position.set(p[0],0,p[2]);
+      lights[i].target.updateMatrixWorld();
+    });
+  }
   const fogPass=pass(shader.volume,uniforms);
   const blurX=pass(shader.blur,{image:uniforms.image,axis:u(new T.Vector2()),extract:u(true)});
   const blurY=pass(shader.blur,{image:u(bright.texture),axis:u(new T.Vector2()),extract:u(false)});
@@ -160,5 +169,5 @@ export function rendererFor(canvas) {
     drawPass(blur,blurY);
     drawPass(null,finalPass);
   }
-  return {renderer,render,quality,detail,scene,gunScene,camera,gunCamera,world,weapon,uniforms,lights};
+  return {renderer,render,quality,detail,scene,gunScene,camera,gunCamera,world,weapon,uniforms,lights,setLamps};
 }
