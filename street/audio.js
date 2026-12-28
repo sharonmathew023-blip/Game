@@ -55,6 +55,11 @@ export function streetAudio(camera,horde,button){
       hurt:sample(.34,(t,n,l,m)=>(Math.sin(tau*(175*t-130*t*t))+.5*Math.sin(tau*(350*t-260*t*t))+1.4*m)*Math.exp(-9*t)*Math.min(1,t*60)),
       smack:sample(.17,(t,n,l,m)=>(3.2*l+m)*Math.exp(-30*t)+n*.35*Math.exp(-90*t)),
       ding:sample(.42,(t,n)=>(Math.sin(tau*1318.5*t)+.42*Math.sin(tau*2637*t)+.18*Math.sin(tau*3951*t))*Math.exp(-10*t)*(1-Math.exp(-t*120))),
+      shotgun:sample(.62,(t,n,l,m)=>
+        n*1.7*Math.exp(-62*t)+(m*2.2+4.6*l)*Math.exp(-10*t)+Math.sin(tau*(40*t+2.2*(1-Math.exp(-40*t))))*1.08*Math.exp(-11*t)),
+      sniper:sample(.8,(t,n,l,m)=>
+        n*.85*Math.exp(-170*t)+m*1.45*Math.exp(-30*t)+Math.sin(tau*1730*t)*.52*Math.exp(-48*t)
+        +(2.8*l+.8*m)*Math.exp(-8*t)*Math.min(1,t*40)),
       thud:sample(.4,(t,n,l)=>(Math.sin(tau*62*t)*.9+2.5*l)*Math.exp(-13*t)),
       snarl:sample(.7,(t,n,l,m)=>{
         const f=tau*(115*t+70*t*t);
@@ -112,6 +117,8 @@ export function streetAudio(camera,horde,button){
   return {
     active,
     shot(){if(ac)one(clips.shot,.88,.94+Math.random()*.1)},
+    shotgun(){if(ac)one(clips.shotgun,.9,.95+Math.random()*.08)},
+    sniper(){if(ac)one(clips.sniper,.9,.96+Math.random()*.06)},
     shell(){if(ac&&clink<=0){clink=.075;one(clips.shell,.16,.9+Math.random()*.3)}},
     glass(){if(ac)one(clips.glass,.5)},
     click(rate=1){if(ac)one(clips.click,.54,rate)},
