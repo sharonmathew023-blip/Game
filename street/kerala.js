@@ -1,11 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
 import {Batch, drawn, random, sin, cos, PI, WALL, ROAD, RUST, GLASS, STEEL, LIGHT, NEON, PAINT, BRICK, CLOTH} from './geometry.js?v=dz5';
 import {group, plane, iron, dark} from './blocks.js?v=dz5';
+import {OPEN_WORLD,buildOpenWorld} from './open-world.js?v=dz1';
 
 // Four monsoon areas, each with its own bounds, mood and cover.
 // navObstacles augment existing player collision footprints for infected only.
 // They describe solid geometry already present, not new map objects.
 export const KERALA={
+  openworld:OPEN_WORLD,
   village:{
     id:'village',name:'Village Junction',ml:'നാട്ടിൻ ജംഗ്ഷൻ',tag:'CHAYAKKADA · AUTOS · BUS',
     note:'Open junction. Autos and a parked bus give hard cover.',
@@ -118,7 +120,7 @@ function addBarrels(root,world,r,spots,obstacles,hard){
   });
 }
 
-function finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps,fire,extra,r}){
+function finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps,fire,extra,r,clutter=true}){
   const {world}=ctx;
   const shade=contactShade(root);
   const crate=supplies.length?crateBatch().mesh(root,world,false):null;
@@ -129,6 +131,7 @@ function finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps,fire,e
     return mesh;
   });
   const barrelList=addBarrels(root,world,r,barrelSpots,obstacles,hard);
+  if(clutter){
   const wide=new Batch(),edge=extra.bounds.xMax;
   for(let i=0;i<22;i++){
     const x=(i%2?1:-1)*r(5.8,edge-1),z=-38+i*2.3;
@@ -139,6 +142,7 @@ function finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps,fire,e
   hard.push(wide.mesh(root,world,true));
   if(crate)for(const [x,z] of [[edge-2,-30],[2-edge,-22],[edge-2,8]]){
     const m=crate.clone();m.position.set(x,0,z);m.userData.wait=0;root.add(m);crateList.push(m);
+  }
   }
   for(const mesh of hard)mesh.geometry.computeBoundingBox();
   ctx.scene.updateMatrixWorld();
@@ -820,7 +824,7 @@ function munnar(ctx){
     lamps:[[-3.9,2.9,-14.2],[3.9,2.9,11.2]],fire:[2.1,1.1,-4.9],extra:{mods:KERALA.munnar.mods,bounds:KERALA.munnar.bounds,navObstacles}});
 }
 
-const builders={village,paddy,backwaters,munnar};
+const builders={village,paddy,backwaters,munnar,openworld:ctx=>buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,finish})};
 export function buildArea(ctx,id){
   if(!builders[id])throw Error('Unknown area '+id);
   return builders[id](ctx);

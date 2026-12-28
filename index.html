@@ -117,6 +117,8 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #progress{transition:transform .25s}
 #headshot{position:absolute;left:50%;top:calc(50% + clamp(46px,9vh,88px));transform:translateX(-50%);color:var(--gold);font:900 clamp(18px,4.6vw,30px) Arial,sans-serif;letter-spacing:.14em;white-space:nowrap;text-shadow:0 2px 10px #000,0 0 18px #ff8a2a88;pointer-events:none}
 #wave{position:absolute;left:50%;top:26%;transform:translateX(-50%);font:1000 clamp(34px,9vw,72px)/1 Arial,sans-serif;letter-spacing:-.04em;color:#fff6e4;text-shadow:0 4px 22px #000,0 0 28px #ffb45d55;white-space:nowrap;text-align:center;pointer-events:none}
+#zonePopup{position:absolute;top:max(calc(var(--top) + 45px),16vh);left:50%;transform:translateX(-50%);padding:6px 12px;max-width:49vw;white-space:nowrap;text-align:center;font:800 clamp(11px,2.5vmin,16px) Arial,sans-serif;letter-spacing:.06em;color:#ffe3b8;background:#0b1715d9;border-bottom:1px solid #d3a66c;pointer-events:none;z-index:2}
+@media(max-aspect-ratio:1/1){#zonePopup{top:22vh}}
 #notice{position:absolute;top:max(15vh,calc(var(--top) + 62px));left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;background:linear-gradient(90deg,transparent,#061010de 17% 83%,transparent);padding:8px 40px;line-height:1.55}
 #floaters{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .floater{position:absolute;font:900 clamp(15px,3.7vw,23px) Arial,sans-serif;letter-spacing:.06em;color:var(--gold);text-shadow:0 2px 7px #000,0 0 12px #ff8a2a55;white-space:nowrap;will-change:transform,opacity}
@@ -239,7 +241,9 @@ body.playing #shop:not([hidden]){display:flex}
 #modePick button:first-child{border-radius:4px 0 0 4px}
 #modePick button:last-child{border-radius:0 4px 4px 0;border-right-width:1px}
 #modePick button[aria-pressed=true]{background:#ffb45d24;color:var(--gold);box-shadow:inset 0 -2px currentColor}
-.started #modePick,.mode-level #areaPick{display:none}
+.started #modePick,.mode-level #areaPick,.mode-openworld #areaPick{display:none}
+#leaveWorld{display:none}
+.mode-openworld.started:not(.playing):not(.dead) #leaveWorld{display:inline-flex}
 #areaPick button{padding:9px 10px;font-size:10px}
 #areaNote{font-size:10px;letter-spacing:.08em;color:#b5c1bb;max-width:48ch;line-height:1.5}
 #levelPickBtn{font-size:11px;padding:10px 16px}
@@ -404,7 +408,7 @@ code{font-family:monospace}
       <div id="status" role="status">BUILDING STREET…</div>
       <div id="best"></div>
       <div id="rankLine"></div>
-      <div id="modePick" role="group" aria-label="Mode"><button data-mode="level" aria-pressed="true">LEVELS</button><button data-mode="endless" aria-pressed="false">ENDLESS</button></div>
+      <div id="modePick" role="group" aria-label="Mode"><button data-mode="level" aria-pressed="true">LEVELS</button><button data-mode="endless" aria-pressed="false">ENDLESS</button><button data-mode="openworld" aria-pressed="false">OPEN WORLD</button></div>
       <div id="areaPick" role="group" aria-label="Area"><button data-area="village" aria-pressed="true">VILLAGE</button><button data-area="paddy" aria-pressed="false">PADDY</button><button data-area="backwaters" aria-pressed="false">BACKWATERS</button><button data-area="munnar" aria-pressed="false">MUNNAR</button></div>
       <div id="areaNote"></div>
     </div>
@@ -420,9 +424,10 @@ code{font-family:monospace}
       <button id="extrasBtn">RANKS &amp; SKINS</button>
       <button id="accountBtn">ACCOUNT · GUEST</button>
       <button id="boardBtn">LEADERBOARD</button>
-      <button id="settingsBtn">SETTINGS</button>
+      <button id="settingsBtn">SETTINGS</button><button id="leaveWorld">EXIT OPEN WORLD</button>
     </div>
   </section>
+  <div id="zonePopup" class="hud" role="status" aria-live="polite" hidden></div>
   <div id="wave" class="hud" role="status" hidden>WAVE 1</div>
   <div id="headshot" class="hud" role="status" hidden>HEADSHOT</div>
   <div id="notice" class="hud" role="status" hidden><div id="reward"></div><div id="effect"></div></div>
@@ -607,5 +612,5 @@ code{font-family:monospace}
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz32"></script>
+<script type="module" src="street/main.js?v=dz33"></script>
 </body></html>
