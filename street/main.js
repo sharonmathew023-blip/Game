@@ -17,7 +17,8 @@ import {controls} from './controls.js?v=dz4';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
 import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz3';
-import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,starsFrom,saveStars,totalStars,recordStars,levelUnlocked} from './levels.js?v=dz1';
+import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz1';
+import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname} from './progress.js?v=dz1';
 import {settingsFrom,saveSettings} from './settings.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
@@ -92,9 +93,10 @@ let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,
 let gunId='rifle',stats,ammoState={};
 let wave=1,breakTimer=-1,waveBanner=0,retryLock=0,slowTimer=0,shopOpen=false;
 const SLOW_SCALE=.3;
-let best={wave:0,kills:0};
-try{best=bestFrom(localStorage)}catch{}
-let mode='level',levelId=1,chosen=levelFor(1),stars=starsFrom(localStorage),levelDone=false;
+const profile=profileFrom(localStorage);
+saveProfile(localStorage,profile);
+let best={wave:profile.bestWave,kills:profile.bestKills};
+let mode='level',levelId=1,chosen=levelFor(1),stars=profile.stars,levelDone=false;
 let score=0,shots=0,hitShots=0,hpLost=0,runTime=0;
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
@@ -207,15 +209,14 @@ function showBest(){
     const s=stars[chosen.id]||0;
     $('best').textContent='LEVEL '+chosen.id+' OF '+TOTAL_LEVELS+'  ·  '+'★'.repeat(s)+'☆'.repeat(3-s)+'  ·  '+totalStars(stars)+' STARS';
   }else{
-    $('best').textContent='BEST  WAVE '+(best.wave||'—')+'  ·  '+best.kills+' KILLS';
+    $('best').textContent='BEST  '+profile.bestScore+' PTS  ·  WAVE '+(profile.bestWave||'—')+'  ·  '+profile.bestKills+' KILLS  ·  '+totalStars(profile)+' ★';
   }
 }
 function recordBest(){
   if(mode!=='endless'){showBest();return}
-  let changed=false;
-  if(wave>best.wave){best.wave=wave;changed=true}
-  if(kills>best.kills){best.kills=kills;changed=true}
-  if(changed){try{saveBest(localStorage,best)}catch{}}
+  const changed=recordEndlessBest(profile,{score,wave,kills});
+  best={wave:profile.bestWave,kills:profile.bestKills};
+  if(changed)saveProfile(localStorage,profile);
   showBest();
 }
 function renderShop(){
@@ -418,7 +419,9 @@ function finishLevel(){
   const accuracy=shots?Math.round(hitShots/shots*100):0;
   const result={cleared:true,time:runTime,headshots,accuracy,hp,kills,score};
   const earned=starsFor(chosen,result);
-  if(recordStars(stars,chosen.id,earned))saveStars(localStorage,stars);
+  const record=recordLevelClear(profile,{levelId:chosen.id,stars:earned,score,kills,wave});
+  stars=profile.stars;
+  if(record.changed)saveProfile(localStorage,profile);
   running=false;shopOpen=false;
   document.body.classList.remove('playing');
   document.body.classList.add('dead');
@@ -441,6 +444,11 @@ function finishLevel(){
   const next=levelFor(chosen.id+1);
   $('complete-next').hidden=!next;
   $('complete-next').textContent=next?(next.area!==chosen.area?'NEXT AREA · '+KERALA[next.area].name.toUpperCase():'NEXT LEVEL '+next.id):'NEXT';
+  const note=[];
+  if(record.newStars>0)note.push('+'+record.newStars+' NEW STAR'+(record.newStars>1?'S':''));
+  if(score>=profile.bestScore)note.push('BEST SCORE '+profile.bestScore);
+  if(next)note.push('UNLOCKED · LEVEL '+next.id+' '+next.name.toUpperCase());
+  $('complete-note').textContent=note.join('   ·   ');
   $('complete').hidden=false;
   $('status').textContent='LEVEL '+chosen.id+' CLEAR  /  '+earned+' STARS';
   showBest();
@@ -487,7 +495,7 @@ function play(on,mouse=false){
       $('death-headshots').textContent=headshots;
       $('death-pct').textContent=(kills?Math.round(headshots/kills*100):0)+'%';
       $('death-wave').textContent=wave;
-      $('death-best').textContent='WAVE '+(best.wave||'—')+' · '+best.kills+' KILLS';
+      $('death-best').textContent='BEST · '+profile.bestScore+' PTS · WAVE '+(profile.bestWave||'—')+' · '+profile.bestKills+' KILLS';
       $('retry').disabled=true;
     }
   }else if(mouse){

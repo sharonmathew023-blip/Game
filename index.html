@@ -249,6 +249,7 @@ body.playing #shop:not([hidden]){display:flex}
 #complete-stats div{display:flex;flex-direction:column;gap:3px;border:1px solid #ffffff1c;background:#ffffff08;padding:8px 6px;border-radius:4px}
 #complete-stats span{font-size:9px;letter-spacing:.12em;color:#9eaaa4}
 #complete-stats strong{font:900 clamp(15px,4vw,22px)/1 Arial,sans-serif;color:#fff6e4}
+#complete-note{min-height:12px;font-size:10px;letter-spacing:.08em;color:var(--gold)}
 #complete-goals{display:flex;flex-direction:column;gap:4px;width:min(430px,100%);font-size:10px;letter-spacing:.06em;text-align:left}
 .goal-row{color:#9eaaa4}
 .goal-row.met{color:var(--mint)}
@@ -361,6 +362,7 @@ body.playing #shop:not([hidden]){display:flex}
       <div><span>ACCURACY</span><strong id="complete-acc">0%</strong></div>
       <div><span>SCORE</span><strong id="complete-score">0</strong></div>
     </div>
+    <div id="complete-note"></div>
     <div id="complete-goals"></div>
     <div class="complete-actions">
       <button id="complete-next">NEXT LEVEL</button>
@@ -394,5 +396,5 @@ body.playing #shop:not([hidden]){display:flex}
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz23"></script>
+<script type="module" src="street/main.js?v=dz24"></script>
 </body></html>

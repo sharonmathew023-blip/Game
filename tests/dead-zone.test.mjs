@@ -434,6 +434,55 @@ test('20 levels, five per area, boss on every fifth level and 1 to 3 stars',asyn
   assert.match(html,/id="levelList"/);
 });
 
+test('profile saves best score, wave, kills, stars and unlocks on the device',async()=>{
+  const P=await import('../street/progress.js');
+  const memory={},store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  // legacy saves migrate into the profile
+  memory['dz-best-wave']='4';memory['dz-best-kills']='57';memory['dz-level-stars']=JSON.stringify({1:2});
+  const migrated=P.profileFrom(store);
+  assert.equal(migrated.bestWave,4);
+  assert.equal(migrated.bestKills,57);
+  assert.equal(migrated.stars[1],2);
+  P.saveProfile(store,migrated);
+  const loaded=P.profileFrom(store);
+  assert.equal(loaded.stars[1],2);
+  assert.equal(P.unlockedAreas(loaded).village,true);
+  assert.equal(P.unlockedAreas(loaded).paddy,false);
+  // endless bests only improve
+  assert.equal(P.recordEndlessBest(loaded,{score:1200,wave:3,kills:9}),true);
+  assert.equal(P.recordEndlessBest(loaded,{score:500,wave:2,kills:60}),true);
+  assert.deepEqual([loaded.bestScore,loaded.bestWave,loaded.bestKills],[1200,4,60]);
+  assert.equal(P.recordEndlessBest(loaded,{score:100,wave:1,kills:1}),false);
+  // level stars never go down and unlock the next level
+  const r1=P.recordLevelClear(loaded,{levelId:1,stars:3,score:900,kills:12,wave:1});
+  assert.equal(r1.newStars,1);
+  assert.equal(r1.changed,true);
+  assert.equal(loaded.stars[1],3);
+  assert.equal(P.levelUnlocked(loaded.stars,2),true);
+  const r2=P.recordLevelClear(loaded,{levelId:1,stars:1,score:100,kills:1,wave:1});
+  assert.equal(r2.newStars,0);
+  assert.equal(loaded.stars[1],3);
+  assert.equal(r2.changed,false);
+  P.recordLevelClear(loaded,{levelId:2,stars:1,score:1000,kills:12,wave:2});
+  P.saveProfile(store,loaded);
+  const reread=P.profileFrom(store);
+  assert.equal(reread.stars[2],1);
+  assert.equal(P.levelUnlocked(reread.stars,3),true);
+  assert.deepEqual(P.levelProgress(reread),{cleared:2,total:20,stars:4});
+  // bad and blocked storage keep defaults
+  assert.equal(P.profileFrom({getItem(){throw new Error('blocked')}}).bestScore,0);
+  assert.doesNotThrow(()=>P.saveProfile({setItem(){throw new Error('blocked')}},loaded));
+  assert.equal(P.profileFrom({getItem:()=> 'not json'}).stars[1],0);
+  assert.equal(P.cleanNickname('  <b>Ravi</b>  '),'bRavi/b');
+  assert.equal(P.cleanNickname(''),'Guest');
+  assert.equal(P.cleanNickname('abcdefghijklmnopqrstuvwxyz').length,P.NICK_MAX);
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(main,/profileFrom\(localStorage\)/);
+  assert.match(main,/saveProfile\(localStorage,profile\)/);
+  assert.match(main,/recordLevelClear\(profile/);
+  assert.match(main,/recordEndlessBest\(profile/);
+});
+
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{
   for(const name of ['infected','tank']){
     const glb=gunzipSync(await readFile(new URL('../assets/'+name+'.glb.gz',import.meta.url)));
