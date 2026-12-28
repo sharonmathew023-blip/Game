@@ -258,6 +258,34 @@ body.playing #shop:not([hidden]){display:flex}
 #complete-next{background:var(--gold);color:#14150f;border:0;font-weight:900;text-shadow:none;flex:1}
 #death-menu{margin-top:-6px;width:min(320px,84vw);min-height:44px;font-size:11px}
 @media(max-height:560px){#complete{gap:6px;padding-top:8px}#complete-stats{gap:5px}#complete-stats div{padding:5px 4px}#complete-goals{font-size:9px}}
+
+#account,#boards{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:calc(var(--top) + 46px) var(--left) var(--bottom);background:#020606e8;pointer-events:auto;overflow:auto}
+.panel{width:min(430px,100%);max-height:86vh;overflow:auto;background:#0a1414f5;border:1px solid #dedfcd45;border-radius:6px;padding:clamp(12px,2.2vh,20px);display:flex;flex-direction:column;gap:12px;text-align:left;box-shadow:0 10px 40px #000}
+#account-name{font-size:11px;letter-spacing:.1em;color:var(--gold)}
+.form-row{display:flex;gap:8px}
+.form-row input{flex:1;min-width:0;background:#0a1414;border:1px solid #dedfcd45;color:#fff6e4;padding:10px;font:inherit;pointer-events:auto;user-select:text;-webkit-user-select:text;touch-action:auto;border-radius:3px}
+.form-row button{min-width:74px;padding:0 12px;font-size:10px}
+#cloudCodeRow{display:flex;flex-direction:column;gap:4px;font-size:9px;letter-spacing:.12em;color:#9eaaa4}
+#cloudCodeRow code{display:block;padding:8px;background:#00000055;border:1px solid #ffffff1c;border-radius:3px;color:#fff6e4;font-size:10px;word-break:break-all;user-select:text;-webkit-user-select:text}
+#cloudSignOut{font-size:10px;padding:10px}
+#boardTabs{display:flex}
+#boardTabs button{flex:1;border-radius:0;border-right-width:0;padding:11px;font-size:10px;color:#d6d8ce}
+#boardTabs button:first-child{border-radius:4px 0 0 4px}
+#boardTabs button:last-child{border-radius:0 4px 4px 0;border-right-width:1px}
+#boardTabs button[aria-pressed=true]{background:#ffb45d24;color:var(--gold);box-shadow:inset 0 -2px currentColor}
+.check-row{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.12em;color:#d6d8ce}
+.check-row input{width:20px;height:20px;accent-color:var(--gold);pointer-events:auto}
+#boardList{display:flex;flex-direction:column;gap:4px;min-height:30px}
+.board-row{display:flex;align-items:center;gap:8px;padding:8px 9px;border:1px solid #ffffff1c;background:#ffffff08;border-radius:4px;font-size:10px}
+.board-rank{color:var(--gold);min-width:28px;font-weight:900}
+.board-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff6e4}
+.board-meta{color:#9eaaa4;font-size:9px;white-space:nowrap}
+.board-row strong{font:900 13px Arial,sans-serif;color:var(--gold);min-width:52px;text-align:right}
+#friendsBox{display:flex;flex-direction:column;gap:8px}
+.friend-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;letter-spacing:.06em;color:#fff6e4;border-bottom:1px solid #ffffff14;padding:5px 0}
+.friend-row button{font-size:9px;padding:7px 9px}
+code{font-family:monospace}
+@media(max-height:560px){#account,#boards{padding-top:8px}.panel{gap:8px;padding:9px 10px}}
 </style>
 </head>
 <body>
@@ -288,6 +316,8 @@ body.playing #shop:not([hidden]){display:flex}
     <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
     <button id="start" disabled><span id="action">ENTER VILLAGE JUNCTION</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
     <button id="levelPickBtn">LEVELS · 1/20</button>
+    <button id="accountBtn">ACCOUNT · GUEST</button>
+    <button id="boardBtn">LEADERBOARD</button>
     <button id="settingsBtn">SETTINGS</button>
   </section>
   <div id="wave" class="hud" role="status" hidden>WAVE 1</div>
@@ -352,6 +382,33 @@ body.playing #shop:not([hidden]){display:flex}
       <button id="levels-done" class="gold-btn">DONE</button>
     </div>
   </div>
+  <div id="account" hidden role="dialog" aria-modal="true" aria-labelledby="account-title">
+    <div class="panel">
+      <div class="panel-head"><h2 id="account-title">ACCOUNT</h2><button id="account-close">CLOSE</button></div>
+      <div id="account-name"></div>
+      <div class="form-row"><input id="account-nick" maxlength="16" placeholder="Nickname (no email)" autocomplete="off" spellcheck="false"><button id="account-save">SAVE</button></div>
+      <p id="account-msg" class="panel-hint"></p>
+      <p id="accountSetup" class="panel-hint">Cloud login is off. Paste your Firebase web config into <code>street/firebase-config.js</code> and upload the site again. Guests can still play and save on this phone.</p>
+      <button id="googleSignIn" class="gold-btn">SIGN IN WITH GOOGLE</button>
+      <div id="cloudCodeRow"><span>FRIEND CODE</span><code id="cloudUid"></code></div>
+      <button id="cloudSignOut" hidden>SIGN OUT</button>
+      <button id="account-done" class="gold-btn">DONE</button>
+    </div>
+  </div>
+  <div id="boards" hidden role="dialog" aria-modal="true" aria-labelledby="boards-title">
+    <div class="panel">
+      <div class="panel-head"><h2 id="boards-title">LEADERBOARD</h2><button id="boards-close">CLOSE</button></div>
+      <div id="boardTabs" role="group" aria-label="Board"><button data-board="endless" aria-pressed="true">ENDLESS</button><button data-board="level" aria-pressed="false">LEVELS</button></div>
+      <label class="check-row"><input id="friendsOnly" type="checkbox"> FRIENDS ONLY</label>
+      <p id="boardStatus" class="panel-hint"></p>
+      <div id="boardList"></div>
+      <div id="friendsBox" hidden>
+        <div class="form-row"><input id="friendCode" maxlength="128" placeholder="Friend code" autocomplete="off" spellcheck="false"><button id="friendAdd">ADD</button></div>
+        <div id="friendList"></div>
+      </div>
+      <button id="boards-done" class="gold-btn">DONE</button>
+    </div>
+  </div>
   <div id="complete" hidden role="dialog" aria-modal="true" aria-labelledby="complete-title">
     <h2 id="complete-title">LEVEL CLEAR</h2>
     <div id="complete-name"></div>
@@ -396,5 +453,5 @@ body.playing #shop:not([hidden]){display:flex}
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz24"></script>
+<script type="module" src="street/main.js?v=dz25"></script>
 </body></html>

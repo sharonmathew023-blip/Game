@@ -18,7 +18,8 @@ import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './u
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
 import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz3';
 import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz1';
-import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname} from './progress.js?v=dz1';
+import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles} from './progress.js?v=dz2';
+import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,pullProfile,pushProfile,submitScore,fetchTop,fetchFriends,addFriend,removeFriend,friendBoard} from './cloud.js?v=dz1';
 import {settingsFrom,saveSettings} from './settings.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
@@ -97,6 +98,7 @@ const profile=profileFrom(localStorage);
 saveProfile(localStorage,profile);
 let best={wave:profile.bestWave,kills:profile.bestKills};
 let mode='level',levelId=1,chosen=levelFor(1),stars=profile.stars,levelDone=false;
+let cloudUser=null,boardMode='endless',friendsOnly=false,friends=[];
 let score=0,shots=0,hitShots=0,hpLost=0,runTime=0;
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
@@ -449,6 +451,7 @@ function finishLevel(){
   if(score>=profile.bestScore)note.push('BEST SCORE '+profile.bestScore);
   if(next)note.push('UNLOCKED · LEVEL '+next.id+' '+next.name.toUpperCase());
   $('complete-note').textContent=note.join('   ·   ');
+  submitCloud({mode:'level',levelId:chosen.id,stars:earned,score,wave:chosen.waves,kills,duration:Math.round(runTime)});
   $('complete').hidden=false;
   $('status').textContent='LEVEL '+chosen.id+' CLEAR  /  '+earned+' STARS';
   showBest();
@@ -469,6 +472,142 @@ $('complete-next').onclick=e=>{
 $('complete-retry').onclick=e=>{e.currentTarget.blur();$('complete').hidden=true;reset();play(true)};
 $('complete-menu').onclick=e=>{e.currentTarget.blur();toMenu()};
 $('death-menu').onclick=e=>{e.currentTarget.blur();toMenu()};
+
+// ---- Optional cloud account and leaderboards (guests never need them) ----
+function updateAccountUI(){
+  const name=cleanNickname(profile.nickname);
+  const configured=cloudConfigured();
+  $('accountBtn').textContent='ACCOUNT · '+(cloudUser?cleanBoardName(profile.nickname||cloudUser.displayName):name).toUpperCase();
+  $('account-name').textContent=cloudUser?'SIGNED IN · '+cleanBoardName(profile.nickname||cloudUser.displayName):'GUEST · '+name;
+  $('account-nick').value=profile.nickname||'';
+  $('accountSetup').hidden=configured;
+  $('googleSignIn').hidden=!configured||!!cloudUser;
+  $('cloudSignOut').hidden=!cloudUser;
+  $('cloudCodeRow').hidden=!cloudUser;
+  $('cloudUid').textContent=cloudUser?cloudUser.uid:'';
+  $('accountMsg').textContent=cloudUser?'Progress syncs to your Google account. Only your nickname is shown on boards.':'Sign in is optional. Guests keep all progress on this phone.';
+}
+function submitCloud(entry){
+  if(!cloudUser)return;
+  submitScore(cloudUser.uid,{...entry,nickname:profile.nickname||cloudUser.displayName}).catch(error=>console.warn('Score not saved',error?.message||error));
+}
+async function applyCloudSave(user){
+  cloudUser=user;
+  try{
+    const remote=await pullProfile(user.uid);
+    const merged=mergeProfiles(profile,remote||{});
+    Object.assign(profile,merged);
+    if(!profile.nickname)profile.nickname=cleanNickname(user.displayName);
+    profile.nickname=cleanNickname(profile.nickname);
+    stars=profile.stars;
+    saveProfile(localStorage,profile);
+    await pushProfile(user.uid,profile);
+    updateMenu();updateAccountUI();
+    if(profile.bestScore>0)submitCloud({mode:'endless',score:profile.bestScore,wave:profile.bestWave||1,kills:profile.bestKills,duration:0});
+    if(!$('boards').hidden)refreshBoard();
+  }catch(error){
+    $('accountMsg').textContent='Sync failed: '+(error?.message||'check your connection');
+  }
+  updateAccountUI();
+}
+function renderFriends(){
+  const box=$('friendList');box.innerHTML='';
+  if(!friends.length){const p=document.createElement('p');p.className='panel-hint';p.textContent='No friends added yet.';box.appendChild(p);return}
+  for(const f of friends){
+    const row=document.createElement('div');row.className='friend-row';
+    const name=document.createElement('span');name.textContent=cleanBoardName(f.nickname);
+    const del=document.createElement('button');del.textContent='REMOVE';del.onclick=()=>removeFriend(cloudUser.uid,f.uid).then(()=>{friends=friends.filter(x=>x.uid!==f.uid);renderFriends();if(friendsOnly)refreshBoard()}).catch(()=>{});
+    row.append(name,del);box.appendChild(row);
+  }
+}
+function renderBoardRows(rows){
+  const box=$('boardList');box.innerHTML='';
+  if(!rows.length){const p=document.createElement('p');p.className='panel-hint';p.textContent='No scores yet. Play a run to put your nickname on the board.';box.appendChild(p);return}
+  for(const row of rows){
+    const el=document.createElement('div');el.className='board-row';
+    const rank=document.createElement('span');rank.className='board-rank';rank.textContent='#'+row.rank;
+    const who=document.createElement('span');who.className='board-name';who.textContent=row.nickname;
+    const meta=document.createElement('span');meta.className='board-meta';meta.textContent=row.levelId?('L'+row.levelId+' · '+row.stars+'★'):('W'+row.wave+' · '+row.kills+'K');
+    const pts=document.createElement('strong');pts.textContent=row.score;
+    el.append(rank,who,meta,pts);box.appendChild(el);
+  }
+}
+function modeLabel(m){return m==='endless'?'ENDLESS':m==='level'?'LEVELS':'DAILY'}
+async function refreshBoard(){
+  $('boardStatus').textContent='';
+  renderBoardRows([]);
+  if(!cloudConfigured()){
+    $('boardStatus').textContent='Cloud login is not set up yet. Guest progress stays on this phone.';
+    $('friendsBox').hidden=true;
+    return;
+  }
+  $('friendsBox').hidden=!cloudUser;
+  if(!cloudUser){
+    $('boardStatus').textContent='Sign in with Google from ACCOUNT to see the top 20 and friends leaderboards.';
+    return;
+  }
+  $('boardStatus').textContent='Loading…';
+  try{
+    let rows;
+    if(friendsOnly){
+      friends=await fetchFriends(cloudUser.uid);renderFriends();
+      rows=await friendBoard(boardMode,friends.map(f=>f.uid),{limit:20});
+      $('boardStatus').textContent='Friends only · '+friends.length+' friend'+(friends.length===1?'':'s')+' · '+modeLabel(boardMode);
+    }else{
+      rows=await fetchTop(boardMode,{limit:20});
+      $('boardStatus').textContent='Top 20 · '+modeLabel(boardMode);
+    }
+    renderBoardRows(rows);
+  }catch(error){
+    $('boardStatus').textContent='Leaderboard failed: '+(error?.message||'check your connection');
+  }
+}
+const boardModeButtons=[...document.querySelectorAll('#boardTabs button')];
+function openAccount(){updateAccountUI();$('account').hidden=false}
+function closeAccount(){$('account').hidden=true}
+function openBoards(){refreshBoard();$('boards').hidden=false}
+function closeBoards(){$('boards').hidden=true}
+$('accountBtn').onclick=e=>{e.currentTarget.blur();openAccount()};
+$('account-close').onclick=e=>{e.currentTarget.blur();closeAccount()};
+$('account-done').onclick=e=>{e.currentTarget.blur();closeAccount()};
+$('boardBtn').onclick=e=>{e.currentTarget.blur();openBoards()};
+$('boards-close').onclick=e=>{e.currentTarget.blur();closeBoards()};
+$('boards-done').onclick=e=>{e.currentTarget.blur();closeBoards()};
+$('account-save').onclick=e=>{
+  e.currentTarget.blur();
+  profile.nickname=cleanNickname($('account-nick').value);
+  saveProfile(localStorage,profile);updateMenu();updateAccountUI();
+  if(cloudUser)pushProfile(cloudUser.uid,profile).catch(error=>{$('accountMsg').textContent='Name not saved to cloud: '+(error?.message||'check your connection')});
+};
+$('googleSignIn').onclick=e=>{
+  e.currentTarget.blur();
+  $('accountMsg').textContent='Opening Google sign in…';
+  signInWithGoogle().then(user=>{if(user)applyCloudSave(user)}).catch(error=>{$('accountMsg').textContent='Sign in failed: '+(error?.code||error?.message||'try again')});
+};
+$('cloudSignOut').onclick=e=>{
+  e.currentTarget.blur();
+  signOutCloud().then(()=>{cloudUser=null;updateAccountUI();if(!$('boards').hidden)refreshBoard()}).catch(()=>{});
+};
+for(const btn of boardModeButtons)btn.onclick=()=>{
+  btn.blur();boardMode=btn.dataset.board;
+  boardModeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  refreshBoard();
+};
+$('friendsOnly').onchange=()=>{friendsOnly=$('friendsOnly').checked;refreshBoard()};
+$('friendAdd').onclick=async e=>{
+  e.currentTarget.blur();
+  if(!cloudUser)return;
+  const code=$('friendCode').value.trim();
+  try{
+    const friend=await addFriend(cloudUser.uid,code);
+    $('friendCode').value='';
+    friends=await fetchFriends(cloudUser.uid);renderFriends();
+    $('boardStatus').textContent='Added '+friend.nickname+'.';
+    if(friendsOnly)refreshBoard();
+  }catch(error){
+    $('boardStatus').textContent=error?.message||'Could not add friend.';
+  }
+};
 
 function play(on,mouse=false){
   if(on&&levelDone)return;
@@ -496,6 +635,7 @@ function play(on,mouse=false){
       $('death-pct').textContent=(kills?Math.round(headshots/kills*100):0)+'%';
       $('death-wave').textContent=wave;
       $('death-best').textContent='BEST · '+profile.bestScore+' PTS · WAVE '+(profile.bestWave||'—')+' · '+profile.bestKills+' KILLS';
+      if(mode==='endless')submitCloud({mode:'endless',score,wave,kills,duration:Math.round(runTime)});
       $('retry').disabled=true;
     }
   }else if(mouse){
@@ -878,6 +1018,7 @@ function frame(now){
 await loading(94);
 frame(last);
 await loading(100);
-buildLevelList();updateMenu();
+buildLevelList();updateMenu();updateAccountUI();
+if(cloudConfigured())watchAuth(user=>{if(user)applyCloudSave(user);else{cloudUser=null;updateAccountUI();if(!$('boards').hidden)refreshBoard()}}).catch(error=>console.warn('Cloud auth',error?.message||error));
 $('start').disabled=false;
 document.body.classList.add('ready');

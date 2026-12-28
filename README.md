@@ -42,6 +42,29 @@ Open http://localhost:8000.
 - Performance depends on the device GPU and browser.
 - External libraries and fonts load from CDNs, so the first load needs an internet connection.
 
+
+## Optional Google login, cloud save and leaderboards (Firebase)
+
+The game works fully as a guest. Cloud save and leaderboards turn on only after
+you paste your own Firebase web config into `street/firebase-config.js`.
+
+Phone-friendly setup steps:
+
+1. Open [console.firebase.google.com](https://console.firebase.google.com) in your phone browser and create a project. Turn Google Analytics off if you do not need it.
+2. Open **Build > Authentication > Get started > Sign-in method**. Enable **Google** and save.
+3. In **Authentication > Settings > Authorized domains**, add the domain where you host the game (for example `sharonmathew023-blip.github.io` and your preview domain).
+4. Open **Build > Firestore Database > Create database**. Pick **Production mode** and a region near you.
+5. Open **Project settings** (gear icon) and add a **Web app**. Copy the `firebaseConfig` object.
+6. Open `street/firebase-config.js` and paste the object after `export const FIREBASE_CONFIG=`. It replaces `null`.
+7. Open Firestore **Rules**, paste the full text of `firestore.rules`, and press **Publish**.
+8. Upload or publish the site again. Open **ACCOUNT**, save a nickname, and press **SIGN IN WITH GOOGLE**.
+9. Your friend code appears in **ACCOUNT**. Friends paste it under **LEADERBOARD > FRIENDS ONLY > ADD**.
+
+What is stored: nickname, best scores, stars, XP, achievements and skins. Email
+addresses are never saved and never shown. `firestore.rules` rejects scores that
+are impossible for the kills and waves, and only a better score can replace an
+older board entry.
+
 ## Deployment
 
 The static game is published through GitHub Pages from the `main` branch.

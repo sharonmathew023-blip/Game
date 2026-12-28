@@ -483,6 +483,58 @@ test('profile saves best score, wave, kills, stars and unlocks on the device',as
   assert.match(main,/recordEndlessBest\(profile/);
 });
 
+test('cloud scores are checked, friends boards filter, and Firestore rules reject silly scores',async()=>{
+  const C=await import('../street/cloud.js');
+  const P=await import('../street/progress.js');
+  const uid='abcDEF1234567890';
+  const ok={uid,nickname:'Ravi',mode:'endless',score:1200,wave:3,kills:9,duration:400};
+  assert.equal(C.validScoreEntry(ok).ok,true);
+  assert.equal(C.validScoreEntry({...ok,score:999999999}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,score:50000}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,kills:5000}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,score:-5}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,wave:0}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,uid:''}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,mode:'other'}).ok,false);
+  assert.equal(C.validScoreEntry({...ok,nickname:'ravi@example.com'}).entry.nickname,'raviexample.com');
+  const lvl={uid,nickname:'Ravi',mode:'level',levelId:4,stars:3,score:4200,wave:4,kills:30,duration:120};
+  assert.equal(C.validScoreEntry(lvl).ok,true);
+  assert.equal(C.validScoreEntry({...lvl,levelId:21}).ok,false);
+  assert.equal(C.validScoreEntry({...lvl,stars:4}).ok,false);
+  assert.equal(C.boardIdFor('daily','2026-12-28'),'daily-2026-12-28');
+  assert.throws(()=>C.boardIdFor('daily','today'));
+  // top 20 sorted by score, then wave, then kills
+  const rows=[{uid:'u1',nickname:'A',score:500,wave:2,kills:4},{uid:'u2',nickname:'B',score:900,wave:1,kills:5},{uid:'u3',nickname:'C',score:900,wave:3,kills:2}];
+  const top=C.topScoresList(rows);
+  assert.deepEqual(top.map(r=>r.nickname),['C','B','A']);
+  assert.deepEqual(top.map(r=>r.rank),[1,2,3]);
+  assert.equal(C.topScoresList(Array.from({length:30},(_,i)=>({uid:'x'+i,nickname:'P'+i,score:i}))).length,20);
+  assert.deepEqual(C.friendsBoard(rows,['u1','u3']).map(r=>r.nickname),['C','A']);
+  assert.equal(C.cloudConfigured(),false);
+  assert.equal(C.cloudConfigured({apiKey:'k',authDomain:'a',projectId:'p',appId:'x'}),true);
+  assert.equal(C.cleanBoardName('  <b>Ravi@x</b> '),'bRavixb');
+  const cloud=C.profileToCloud({...P.defaultProfile(),nickname:'Ravi',email:'secret@example.com',bestScore:900,stars:{1:3}});
+  assert.equal('email' in cloud,false);
+  assert.equal(JSON.stringify(cloud).includes('@'),false);
+  // local + cloud merge keeps the best of both
+  const merged=P.mergeProfiles({...P.defaultProfile(),nickname:'Local',bestScore:900,stars:{1:3,xp:0},xp:120},{nickname:'Cloud',bestWave:6,bestKills:77,stars:{2:2},xp:300});
+  assert.equal(merged.nickname,'Local');
+  assert.deepEqual([merged.bestScore,merged.bestWave,merged.bestKills,merged.xp],[900,6,77,300]);
+  assert.deepEqual([merged.stars[1],merged.stars[2]],[3,2]);
+  const rules=await readFile(new URL('../firestore.rules',import.meta.url),'utf8');
+  assert.match(rules,/request\.auth\.uid == uid/);
+  assert.match(rules,/hasOnly\(\['uid', 'nickname', 'mode', 'score', 'wave', 'kills', 'duration', 'updatedAt'\]\)/);
+  assert.match(rules,/d\.score <= d\.kills \* 1100 \+ 1000/);
+  assert.match(rules,/request\.resource\.data\.score >= resource\.data\.score/);
+  assert.match(rules,/!n\.matches\('\.\*@\.\*'\)/);
+  assert.doesNotMatch(rules,/allow read, write: if signedIn\(\)/);
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  for(const id of ['account','boards','accountBtn','boardBtn','googleSignIn','friendsOnly','friendCode','cloudUid','account-nick'])assert.match(html,new RegExp('id="'+id+'"'));
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.doesNotMatch(main,/\.email\b/);
+  assert.match(main,/submitCloud\(/);
+});
+
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{
   for(const name of ['infected','tank']){
     const glb=gunzipSync(await readFile(new URL('../assets/'+name+'.glb.gz',import.meta.url)));

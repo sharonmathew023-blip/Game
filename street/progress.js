@@ -8,7 +8,7 @@ export const NICK_MAX=16;
 
 export function defaultProfile(){
   return {
-    nickname:'',bestScore:0,bestWave:0,bestKills:0,totalKills:0,runs:0,
+    nickname:'',bestScore:0,bestWave:0,bestKills:0,totalKills:0,runs:0,xp:0,
     stars:emptyStars(),
     skins:['default'],selectedSkin:'default',
     achievements:{},
@@ -35,6 +35,7 @@ export function cleanProfile(raw){
   if(!raw||typeof raw!=='object')return base;
   base.nickname=raw.nickname?cleanNickname(raw.nickname):'';
   base.bestScore=count(raw.bestScore,1e9);
+  base.xp=count(raw.xp,1e9);
   base.bestWave=count(raw.bestWave,9999);
   base.bestKills=count(raw.bestKills,999999);
   base.totalKills=count(raw.totalKills,1e9);
@@ -121,4 +122,24 @@ export function levelProgress(profile){
   let cleared=0;
   for(let i=1;i<=TOTAL_LEVELS;i++)if((profile.stars[i]||0)>0)cleared++;
   return {cleared,total:TOTAL_LEVELS,stars:totalStars(profile)};
+}
+
+// Merge a cloud save with the local phone save. Best results win on both sides.
+export function mergeProfiles(local,remote){
+  const a=cleanProfile(local),b=cleanProfile(remote),out=defaultProfile();
+  out.nickname=a.nickname||b.nickname;
+  out.bestScore=Math.max(a.bestScore,b.bestScore);
+  out.bestWave=Math.max(a.bestWave,b.bestWave);
+  out.bestKills=Math.max(a.bestKills,b.bestKills);
+  out.totalKills=Math.max(a.totalKills,b.totalKills);
+  out.runs=Math.max(a.runs,b.runs);
+  out.xp=Math.max(a.xp,b.xp);
+  for(let i=1;i<=TOTAL_LEVELS;i++)out.stars[i]=Math.max(a.stars[i]||0,b.stars[i]||0);
+  out.skins=[...new Set(['default',...a.skins,...b.skins])];
+  out.selectedSkin=out.skins.includes(a.selectedSkin)?a.selectedSkin:(out.skins.includes(b.selectedSkin)?b.selectedSkin:'default');
+  out.achievements={...b.achievements,...a.achievements};
+  if(a.daily.date>b.daily.date)out.daily={...a.daily};
+  else if(b.daily.date>a.daily.date)out.daily={...b.daily};
+  else out.daily={date:a.daily.date,best:Math.max(a.daily.best,b.daily.best),played:Math.max(a.daily.played,b.daily.played)};
+  return out;
 }
