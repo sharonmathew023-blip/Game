@@ -25,8 +25,16 @@ function addArm(b){
   }
   b.rod([-.093,.012,-.536],[-.063,.038,-.638],.023,grip,CLOTH,.018,10);
   b.bead(-.062,.038,-.632,.022,.018,.027,0x695544,CLOTH,-.13);
+  // Right arm comes in from the lower corner, with sleeve folds and a glove.
+  b.rod([.26,-.39,-.02],[.105,-.185,-.225],.086,0x4b5046,CLOTH,.06,12);
+  for(let j=0;j<5;j++){
+    const t=j/4,x=.235-.105*t,y=-.345+.135*t,z=-.04-.145*t;
+    b.oval(x,y,z,.077-.004*j,.07-.004*j,.042,0x41473d,CLOTH,.62,-.3,.2);
+  }
   b.rod([.125,-.239,-.095],[.036,-.094,-.319],.062,grip,CLOTH,.057);
+  b.rod([.102,-.198,-.155],[.058,-.128,-.26],.061,bronze,CLOTH,.056,12);
   b.oval(.027,-.078,-.325,.072,.07,.056,rubber,CLOTH);
+  b.oval(.004,-.052,-.337,.036,.045,.045,grip,CLOTH,.3,-.25,-.1);
 }
 
 function buildCarbine(b,mag,r){
@@ -119,7 +127,7 @@ function buildShotgun(b,mag,r){
   for(let j=0;j<20;j++)b.box(0,.079,-.27-j*.016,.052,.008,.009,j%3?parker:iron,STEEL);
   b.bead(0,.061,-.885,.012,.012,.012,copper,EYE);
   b.box(.052,.002,-.30,.008,.042,.075,rubber,STEEL);
-  b.box(.048,.026,-.30,.012,.012,.06,0xd8b25a,STEEL);
+  b.box(.048,.026,-.30,.012,.012,.06,brassTone(),STEEL);
   // Side shell carrier with five spare shells.
   for(let j=0;j<5;j++){
     const z=-.225-j*.031;
@@ -133,6 +141,8 @@ function buildShotgun(b,mag,r){
   b.rod([-.04,.035,-.33],[-.04,.035,-.36],.016,wear,STEEL,.016,10);
   addArm(b);
 }
+
+function brassTone(){return 0xd8b25a}
 
 function buildSniper(b,mag,r){
   const tube=(x,y,from,to,radius,c=iron,k=STEEL,sides=12)=>b.rod([x,y,from],[x,y,to],radius,c,k,radius,sides);
@@ -168,7 +178,7 @@ function buildSniper(b,mag,r){
   b.rod([.045,.032,-.30],[.108,.008,-.275],.012,wear,STEEL,.009,8);
   b.bead(.112,.006,-.271,.023,.023,.023,rubber,STEEL);
   b.box(.04,.02,-.22,.014,.03,.06,iron,STEEL);
-  b.box(-.048,.01,-.33,.008,.04,.08,rubber,STEEL);
+  b.box(-.048,.01,-.33,.008,.05,.08,rubber,STEEL);
   // Sling loop and trigger guard.
   b.box(0,-.086,-.25,.03,.008,.085,iron,STEEL);
   b.rod([0,-.07,-.03],[0,-.07,-.15],.008,wear,STEEL,.008,8);

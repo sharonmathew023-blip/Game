@@ -1,32 +1,80 @@
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz3';
 import {rendererFor} from './renderer.js?v=dz3';
-import {city} from './city.js?v=dz3';
-import {zombie,loadModels} from './models.js';
+import {city} from './city.js?v=dz4';
+import {subway} from './subway.js?v=dz1';
+import {zombie,loadModels} from './models.js?v=dz2';
 import {ragdolls} from './ragdolls.js';
 import {infected} from './infected.js?v=dz3';
 import {hitZones,trace} from './hits.js';
 import {movement,legs} from './body.js';
 import {storm} from './storm.js';
-import {effects} from './effects.js?v=dz3';
-import {armory} from './weapon.js?v=dz4';
+import {effects} from './effects.js?v=dz4';
+import {armory} from './weapon.js?v=dz5';
 import {spread,refillMagazine} from './ballistics.js';
-import {entry,profiles} from './spawns.js';
-import {streetAudio} from './audio.js?v=dz6';
-import {controls} from './controls.js?v=dz3';
+import {entry,profiles} from './spawns.js?v=dz2';
+import {streetAudio} from './audio.js?v=dz9';
+import {controls} from './controls.js?v=dz4';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
-import {waveCount,bestFrom,saveBest} from './waves.js?v=dz2';
+import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
 import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz2';
+import {settingsFrom,saveSettings} from './settings.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
-const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx, street=city(ctx), weapons=armory(ctx), fx=effects(ctx);
+const statusEl=$('status');
+function loading(percent){statusEl.textContent='LOADING '+percent+'%';return new Promise(r=>requestAnimationFrame(()=>r()))}
+await loading(8);
+const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx;
+await loading(20);
+const areas={street:city(ctx)};
+await loading(28);
+areas.subway=subway(ctx);
+let area='street',street=areas.street;
+await loading(38);
+const weapons=armory(ctx), fx=effects(ctx);
 let gun=weapons.rifle;
-const models=await loadModels(),bodies=ragdolls(ctx.scene);
-const horde=['walker','walker','runner','walker','tank','walker','runner','walker'].map((kind,i)=>
-  models[kind]?zombie(ctx,street,i,kind,models[kind]):Object.assign(infected(ctx,street,i),{kind}));
+await loading(52);
+const models=await loadModels();
+await loading(64);
+const bodies=ragdolls(ctx.scene);
+const BOSS_INDEX=8;
+const horde=['walker','walker','runner','walker','tank','walker','runner','walker','boss'].map((kind,i)=>{
+  const source=kind==='boss'?'tank':kind;
+  return models[source]?zombie(ctx,street,i,kind,models[source]):Object.assign(infected(ctx,street,i),{kind});
+});
 
+await loading(80);
+const savedSettings=settingsFrom(localStorage);
+let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity;
 const sound=streetAudio(camera,horde,$("audio"));
+sound.setVolume(volume);
+await loading(88);
 const weather=storm(ctx,sound);
+const floatBox=$('floaters'),floaters=[];
+for(let i=0;i<12;i++){
+  const el=document.createElement('span');el.className='floater';floatBox.appendChild(el);
+  floaters.push({el,life:0,max:1});
+}
+let floatNext=0;
+function addFloat(text,pos,color){
+  camera.updateMatrixWorld();
+  const p=pos.clone().project(camera);
+  if(p.z>1||p.z<-1)return;
+  const f=floaters[floatNext];floatNext=(floatNext+1)%floaters.length;
+  f.el.textContent=text;f.el.style.color=color||'#ffb45d';
+  f.el.style.left=((p.x*.5+.5)*innerWidth)+'px';f.el.style.top=((-p.y*.5+.5)*innerHeight)+'px';
+  f.el.style.opacity='1';f.el.style.transform='translate(-50%,-50%)';f.life=f.max=.85;
+}
+function updateFloats(dt){
+  for(const f of floaters){
+    if(f.life<=0)continue;
+    f.life-=dt;
+    if(f.life<=0){f.el.style.opacity='0';continue}
+    const t=1-f.life/f.max;
+    f.el.style.transform='translate(-50%,calc(-50% - '+(t*44)+'px)) scale('+(1+.12*Math.sin(t*Math.PI))+')';
+    f.el.style.opacity=String(Math.min(1,f.life*2.4));
+  }
+}
 const player=camera.position,ray=new T.Raycaster(),center=new T.Vector2();
 for(const a of horde)a.zones=hitZones(a);
 let serial=0,reserve,kick,drift,heat,velocity=v(),stance=0;
@@ -42,14 +90,15 @@ try{best=bestFrom(localStorage)}catch{}
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
   sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
-  playing:()=>running,toggle:mouse=>play(!running,mouse),refill
+  playing:()=>running,toggle:mouse=>play(!running,mouse),refill,
+  sensitivity:()=>sensitivity
 });
 
 function light(on){
   u.torch.value=on;
   $('torch').setAttribute('aria-pressed',String(on));
 }
-const presets=[...document.querySelectorAll('#quality button')];
+const presets=[...document.querySelectorAll('#qualityPick button')];
 function preset(level){
   if(!presets[level])return;
   if(u.quality.value!==level)ctx.quality(level);
@@ -61,6 +110,31 @@ presets.forEach((el,i)=>el.onclick=()=>{
 });
 preset(u.quality.value);
 try{preset(parseInt(localStorage.getItem('dz-quality'),10))}catch{}
+const volumeInput=$('volume'),volumeVal=$('volume-val'),sensInput=$('sens'),sensVal=$('sens-val');
+function syncSettings(){
+  volumeInput.value=String(Math.round(volume*100));volumeVal.textContent=Math.round(volume*100)+'%';
+  sensInput.value=String(Math.round(sensitivity*100));sensVal.textContent=sensitivity.toFixed(1)+'x';
+}
+function setVolume(value){
+  volume=Math.min(1,Math.max(0,value));
+  sound.setVolume(volume);syncSettings();saveSettings(localStorage,{volume,sensitivity});
+}
+function setSensitivity(value){
+  sensitivity=Math.min(2.2,Math.max(.4,value));
+  syncSettings();saveSettings(localStorage,{volume,sensitivity});
+}
+volumeInput.oninput=()=>{volume=Math.min(1,Math.max(0,Number(volumeInput.value)/100));volumeVal.textContent=Math.round(volume*100)+'%';sound.setVolume(volume);saveSettings(localStorage,{volume,sensitivity})};
+sensInput.oninput=()=>{sensitivity=Math.min(2.2,Math.max(.4,Number(sensInput.value)/100));sensVal.textContent=sensitivity.toFixed(1)+'x';saveSettings(localStorage,{volume,sensitivity})};
+volumeInput.onchange=sensInput.onchange=()=>syncSettings();
+function openSettings(){
+  if(running)return;
+  syncSettings();$('settings').hidden=false;
+}
+function closeSettings(){$('settings').hidden=true}
+$('settingsBtn').onclick=e=>{e.currentTarget.blur();openSettings()};
+$('settings-close').onclick=e=>{e.currentTarget.blur();closeSettings()};
+$('settingsDone').onclick=e=>{e.currentTarget.blur();closeSettings()};
+syncSettings();
 const shakeBtn=$('shake');
 function showShake(){
   shakeBtn.textContent='Shake: '+(shakeOn?'ON':'OFF');
@@ -77,6 +151,7 @@ function showWeapon(){
   const btn=$('weapon');
   btn.textContent=stats?stats.short:'RIFLE';
   btn.setAttribute('aria-label','Switch gun: '+(stats?stats.name:'Rifle'));
+  $('reload').dataset.gun=gunId;
 }
 function saveGunAmmo(){ammoState[gunId]={ammo,reserve}}
 function selectGun(id,force=false){
@@ -179,16 +254,21 @@ function beginWave(n){
     $('effect').textContent='Tap the gun button to switch';
     notice=2.5;
   }
-  const count=waveCount(n);
-  for(let i=0;i<count;i++){
-    const a=horde[i];
-    const [x,z,route]=entry(serial++,player,yaw,street.obstacles,horde);
-    spawn(a,x,z,route);
-    collide(a.mesh.position);
+  if(bossWave(n)){
+    $('reward').textContent='BOSS WAVE';
+    $('effect').textContent='A heavy infected is coming';
+    notice=2.5;
   }
-  for(let i=count;i<horde.length;i++){
+  const count=waveCount(n),boss=bossWave(n)?BOSS_INDEX:-1;
+  for(let i=0;i<horde.length;i++){
     const a=horde[i];
-    a.hp=0;a.fall=0;a.mesh.visible=a.shade.visible=false;
+    if(i<count||i===boss){
+      const [x,z,route]=entry(serial++,player,yaw,street.obstacles,horde);
+      spawn(a,x,z,route);
+      collide(a.mesh.position);
+    }else{
+      a.hp=0;a.fall=0;a.down=0;a.mesh.visible=a.shade.visible=false;
+    }
   }
 }
 function reset(){
@@ -197,6 +277,12 @@ function reset(){
   serial=0;bodies.reset();
   for(const car of street.glass)car.userData.restore();
   for(const crate of street.supplies){crate.visible=true;crate.userData.wait=0}
+  for(const barrel of street.barrels){
+    barrel.alive=true;barrel.hp=barrel.maxHp;barrel.mesh.visible=true;
+    if(barrel.obstacle){barrel.obstacle.w=.32;barrel.obstacle.d=.32}
+    if(!street.hard.includes(barrel.mesh))street.hard.push(barrel.mesh);
+  }
+  for(const f of floaters){f.life=0;f.el.style.opacity='0'}
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   kit=loadout();hp=100;ammoState={};
   selectGun('rifle',true);
@@ -215,9 +301,23 @@ function reset(){
   }
 }
 reset();
+const areaButtons=[...document.querySelectorAll('#areaPick button')];
+function setArea(id){
+  if(!areas[id]||id===area)return;
+  area=id;street=areas[id];
+  for(const key in areas)areas[key].root.visible=key===id;
+  reset();buildNav();
+  areaButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.area===id)));
+  $('status').textContent=area==='subway'?'NIGHTFALL   /   SUBWAY':'NIGHTFALL   /   SURVIVAL';
+}
+for(const btn of areaButtons)btn.onclick=()=>{
+  btn.blur();if(started)return;setArea(btn.dataset.area);
+};
 function play(on,mouse=false){
-  if(on&&!hp)reset();
+  if(on&&(!started||!hp))reset();
   running=on;started=true;
+  document.body.classList.toggle('started',started);
+  $('settings').hidden=true;
   if(on)recordBest();
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
@@ -262,11 +362,13 @@ function progress(){
 }
 
 function waveCleared(){
-  for(let i=0;i<waveCount(wave);i++)if(horde[i].hp>0)return false;
+  for(let i=0;i<waveEnemies(wave);i++)if(horde[i].hp>0)return false;
   return true;
 }
 function registerKill(a,head){
+  const at=a.mesh.position.clone();
   bodies.add(a,ray.ray.direction);
+  addFloat('+'+killScore(a.kind,head),at.setY(a.kind==='boss'?2.75:a.kind==='tank'?1.95:1.68),head?'#ffb45d':'#fff6e4');
   sound.thud();
   kills++;
   kit.points++;
@@ -323,6 +425,15 @@ function shoot(radius){
     const limit=shot.targets;
     ray.far=(hits[limit-1]?.distance??85)+5;
     const surface=ray.intersectObjects(street.hard,false)[0];
+    if(surface&&surface.object.userData.barrel){
+      const barrel=surface.object.userData.barrel;
+      fx.burst(surface.point,false,true);
+      barrel.hp-=hitDamage(shot,surface.distance,false);
+      if(barrel.hp<=0)destroyBarrel(barrel);
+      sound.smack();
+      if(!shotHit){shotHit='hit'}
+      continue;
+    }
     let lastHit=null,struck=0;
     for(const h of hits){
       if(struck===limit||(surface&&h.distance>=surface.distance))break;
@@ -354,16 +465,46 @@ function shoot(radius){
   if(shotHit){hit=.16;hitType=shotHit}
   if(!ammo)refill();
 }
+function destroyBarrel(barrel){
+  if(!barrel.alive)return;
+  barrel.alive=false;barrel.hp=0;barrel.mesh.visible=false;
+  const at=street.hard.indexOf(barrel.mesh);
+  if(at>=0)street.hard.splice(at,1);
+  if(barrel.obstacle){barrel.obstacle.w=-1;barrel.obstacle.d=-1}
+  const origin=barrel.mesh.position.clone(),center=origin.clone().setY(.55);
+  fx.blast(center);sound.boom();u.flash.value=1;
+  shakeAmt=min(1,shakeAmt+.9);
+  const victims=[];
+  for(const a of horde){
+    if(a.hp<=0)continue;
+    const d=hypot(a.mesh.position.x-origin.x,a.mesh.position.z-origin.z);
+    if(d>=4.6)continue;
+    a.hp=max(0,a.hp-12*(1-d/5.2));a.flinch=1;
+    if(a.hp<=0)victims.push(a);
+  }
+  for(const a of victims)registerKill(a,false);
+  const pd=hypot(player.x-origin.x,player.z-origin.z);
+  if(pd<3.5&&hp>0){
+    hp=takeDamage(kit,hp,Math.round(22*(1-pd/4)));deadTime=.3;
+    sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.5);
+  }
+  for(const other of street.barrels)
+    if(other!==barrel&&other.alive&&hypot(other.mesh.position.x-origin.x,other.mesh.position.z-origin.z)<3.4)destroyBarrel(other);
+}
 // Rebuild a half-metre distance field only when the player changes cells.
 const cols=23,rows=117,total=cols*rows,dist=new Int16Array(total),queue=new Int16Array(total);
 const cell=p=>clamp(Math.round(p.z*2)+90,0,rows-1)*cols+clamp(Math.round(p.x*2)+11,1,cols-2);
 const cx=i=>(i%cols-11)/2,cz=i=>(Math.floor(i/cols)-90)/2;
-const blocked=Uint8Array.from({length:total},(_,i)=>{
-  const p=v(cx(i),0,cz(i));
-  collide(p);
-  return i%cols===0||i%cols===cols-1||p.x!==cx(i)||p.z!==cz(i);
-});
-let previous=-1;
+let blocked=new Uint8Array(total),previous=-1;
+function buildNav(){
+  for(let i=0;i<total;i++){
+    const p=v(cx(i),0,cz(i));
+    collide(p);
+    blocked[i]=(i%cols===0||i%cols===cols-1||p.x!==cx(i)||p.z!==cz(i))?1:0;
+  }
+  previous=-1;
+}
+buildNav();
 function navigate(){
   const start=cell(player);
   if(start===previous)return;
@@ -495,7 +636,13 @@ function frame(now){
   camera.rotation.set(pitch+kick+.039*u.wound.value+sin(time*67)*.014*tremble,
     yaw+drift+sin(time*83+1.7)*.011*tremble,
     .033*u.wound.value+sin(time*71+3.1)*.008*tremble);
+  if(!started){
+    const t=time*.32;
+    player.set(sin(t*.33)*1.35,1.72+.08*sin(t*.57),1.2+sin(t*.18)*2.2);
+    camera.rotation.set(-.07+sin(t*.24)*.025,.16+sin(t*.19)*.24,0);
+  }
   deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);waveBanner=max(0,waveBanner-real);
+  updateFloats(active);
   // Carry fractional cooldown across frames for a steady fire rate at low FPS.
   fireDelay=fire&&fireDelay>0?fireDelay-active:max(0,fireDelay-active);
   if(reload){
@@ -509,7 +656,7 @@ function frame(now){
       if(breakTimer<=0)beginWave(wave+1);
     }else{
       let alive=0;
-      for(let i=0;i<waveCount(wave);i++)if(horde[i].hp>0)alive++;
+      for(let i=0;i<waveEnemies(wave);i++)if(horde[i].hp>0)alive++;
       if(!alive){breakTimer=5;waveBanner=0;openShop()}
     }
     navigate();
@@ -550,7 +697,9 @@ function frame(now){
   ctx.render(time,elapsed);
   requestAnimationFrame(frame);
 }
+await loading(94);
 frame(last);
+await loading(100);
 $('status').textContent='NIGHTFALL   /   SURVIVAL';
 showBest();
 $('start').disabled=false;

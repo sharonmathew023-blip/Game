@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 // Build short mono samples once. The browser handles panning, attenuation and
 // playback on the audio clock even when the rendering frame rate changes.
 export function streetAudio(camera,horde,button){
-  let ac,listener,bus,voices,clips,muted=false,enabled=false;
+  let ac,listener,bus,voices,clips,muted=false,enabled=false,volume=.8;
   let foot=0,pulse=0,clink=0,thunder=0;
   const tau=2*Math.PI;
   function sample(seconds,fn){
@@ -61,6 +61,7 @@ export function streetAudio(camera,horde,button){
         n*.85*Math.exp(-170*t)+m*1.45*Math.exp(-30*t)+Math.sin(tau*1730*t)*.52*Math.exp(-48*t)
         +(2.8*l+.8*m)*Math.exp(-8*t)*Math.min(1,t*40)),
       thud:sample(.4,(t,n,l)=>(Math.sin(tau*62*t)*.9+2.5*l)*Math.exp(-13*t)),
+      boom:sample(1.1,(t,n,l,m)=>n*2.2*Math.exp(-24*t)+(m*3+l*5)*Math.exp(-5*t)+Math.sin(tau*(44*t+2*(1-Math.exp(-24*t))))*.9*Math.exp(-4*t)),
       snarl:sample(.7,(t,n,l,m)=>{
         const f=tau*(115*t+70*t*t);
         return (Math.sin(f)+.6*Math.sin(2*f)+.4*Math.sin(3*f)+1.8*m)*(.6+.4*Math.sin(t*190))*Math.sin(t*Math.PI/.7);
@@ -85,6 +86,24 @@ export function streetAudio(camera,horde,button){
       a.head.add(source);
       return {a,source,wait:Math.random()*3};
     });
+    loadReal();
+  }
+  // Small CC0 recordings replace the synthetic clips as soon as they decode.
+  function loadReal(){
+    if(!ac)return;
+    async function read(name){
+      const response=await fetch(new URL('../assets/audio/'+name+'.ogg',import.meta.url));
+      if(!response.ok)throw Error(name+' HTTP '+response.status);
+      return ac.decodeAudioData(await response.arrayBuffer());
+    }
+    for(const [key,name] of [['shot','shot-rifle'],['shotgun','shot-shotgun'],['sniper','shot-sniper'],['boom','explosion']])
+      read(name).then(buffer=>{clips[key]=buffer}).catch(error=>console.warn('Audio fallback',name,error));
+    Promise.all(['groan-1','groan-2','groan-3'].map(read))
+      .then(buffers=>{
+        clips.groans=buffers;
+        for(const voice of voices){if(voice.source.isPlaying)voice.source.stop();voice.wait=0}
+      })
+      .catch(error=>console.warn('Groan fallback',error));
   }
   function one(buffer,level,rate=1,delay=0){
     if(!ac||!enabled||muted)return;
@@ -101,7 +120,7 @@ export function streetAudio(camera,horde,button){
     }
     if(!ac)return;
     if(on&&!muted){
-      listener.setMasterVolume(.83);
+      listener.setMasterVolume(.83*volume);
       ac.resume().catch(()=>{});
     }else{
       listener.setMasterVolume(0);
@@ -116,6 +135,10 @@ export function streetAudio(camera,horde,button){
   };
   return {
     active,
+    setVolume(value){
+      volume=Math.min(1,Math.max(0,Number.isFinite(value)?value:.8));
+      if(ac&&enabled&&!muted)listener.setMasterVolume(.83*volume);
+    },
     shot(){if(ac)one(clips.shot,.88,.94+Math.random()*.1)},
     shotgun(){if(ac)one(clips.shotgun,.9,.95+Math.random()*.08)},
     sniper(){if(ac)one(clips.sniper,.9,.96+Math.random()*.06)},
@@ -127,6 +150,7 @@ export function streetAudio(camera,horde,button){
     smack(){if(ac)one(clips.smack,.6,.85+Math.random()*.3)},
     ding(){if(ac)one(clips.ding,.62)},
     thud(){if(ac)one(clips.thud,.65,.9+Math.random()*.2,.45)},
+    boom(){if(ac)one(clips.boom,.95,.95+Math.random()*.08)},
     snarl(actor){
       if(!ac||!enabled||muted)return;
       const voice=voices.find(x=>x.a===actor);

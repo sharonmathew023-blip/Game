@@ -94,7 +94,8 @@ function wreck(parent,ctx,r,obstacles,glass,x,z,yaw,paint,kind){
 
 export function city(ctx) {
   const {scene,world,uniforms}=ctx,r=random(720);
-  const base=group(scene),ruins=group(scene);
+  const root=group(scene);
+  const base=group(root),ruins=group(root);
   const obstacles=[],glass=[],hard=[], far=new Batch();
   const road=new Batch();
   road.box(0,-.085,-16,23,.17,93,0x424543,ROAD);
@@ -191,16 +192,30 @@ export function city(ctx) {
     stuff.rod([x,.299,z],[x,.38,z],.111,0xe9d2b5,0,.092,12);
     stuff.rod([x,.45,z],[x,.513,z],.077,0xd8c5ad,0,.061,12);
   }
-  const {x:bx,z:bz}=uniforms.barrel.value;
-  stuff.rod([bx,0,bz],[bx,.823,bz],.339,0x884224,RUST,.339,16);
-  for(let i=0;i<4;i++)stuff.rod([bx,.045+i*.25,bz],[bx,.1+i*.25,bz],.354,dark,RUST,.354,16);
-  stuff.rod([bx,.82,bz],[bx,.84,bz],.326,0xff8622,LIGHT,.326,16);
-  obstacles.push({x:bx,z:bz,w:.32,d:.32,yaw:0});
   hard.push(stuff.mesh(ruins,world));
+  const bx=uniforms.barrel.value.x,bz=uniforms.barrel.value.z;
+  const barrelB=new Batch();
+  barrelB.rod([0,0,0],[0,.823,0],.339,0x884224,RUST,.339,16);
+  for(let i=0;i<4;i++)barrelB.rod([0,.045+i*.25,0],[0,.1+i*.25,0],.354,dark,RUST,.354,16);
+  barrelB.rod([0,.82,0],[0,.84,0],.326,0xff8622,LIGHT,.326,16);
+  const barrelMesh=barrelB.mesh(root,world,true);
+  const barrelMeshes=[barrelMesh,barrelMesh.clone(),barrelMesh.clone()];
+  for(let i=1;i<barrelMeshes.length;i++){
+    const mesh=barrelMeshes[i];root.add(mesh);mesh.castShadow=mesh.receiveShadow=true;
+  }
+  const barrels=[[bx,bz],[-2.5,-11.1],[2.15,-16.6]].map(([x,z],i)=>{
+    const mesh=barrelMeshes[i];
+    mesh.position.set(x,0,z);mesh.rotation.y=r(0,2);
+    const obstacle={x,z,w:.32,d:.32,yaw:0};
+    obstacles.push(obstacle);hard.push(mesh);
+    const barrel={mesh,obstacle,hp:5,maxHp:5,alive:true,x,z};
+    mesh.userData.barrel=barrel;
+    return barrel;
+  });
   const litter=junk.mesh(ruins,world,false);
   ctx.detail.push(litter);
 
-  const contact=group(scene);
+  const contact=group(root);
   const ao=drawn(128,128,c=>{
     const fill=c.createRadialGradient(64,64,0,64,64,64);
     fill.addColorStop(0,'#010200');fill.addColorStop(.48,'rgba(1,3,3,.84)');fill.addColorStop(1,'rgba(1,3,3,0)');
@@ -220,11 +235,11 @@ export function city(ctx) {
   for(let j=-1;j<=1;j++)box.box(j*.071,.15,.187,.036,.119,.012,0xffb143,NEON);
   box.box(0,.30,0,.37,.013,.045,0xffb143,NEON);
   const supplies=[[-1.9,2.7],[2,-12.5],[-1.25,9.5],[-1.5,-17]].map(([x,z])=>{
-    const crate=box.mesh(scene,world,false);crate.position.set(x,0,z);
+    const crate=box.mesh(root,world,false);crate.position.set(x,0,z);
     crate.userData.wait=0;
     return crate;
   });
   for(const mesh of hard)mesh.geometry.computeBoundingBox();
   scene.updateMatrixWorld();
-  return {hard,glass,obstacles,shade,supplies};
+  return {root,hard,glass,obstacles,shade,supplies,barrels};
 }
