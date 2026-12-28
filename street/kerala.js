@@ -9,28 +9,34 @@ export const KERALA={
     id:'village',name:'Village Junction',ml:'നാട്ടിൻ ജംഗ്ഷൻ',tag:'CHAYAKKADA · AUTOS · BUS',
     note:'Open junction. Autos and a parked bus give hard cover.',
     bounds:{xMin:-4.95,xMax:4.95,zMin:-18,zMax:12},
-    mods:{move:1,fog:.86,rain:.95}
+    mods:{move:1,fog:.86,rain:1.1,frog:.6}
   },
   paddy:{
     id:'paddy',name:'Paddy Fields',ml:'നെൽപ്പാടം',tag:'BUNDS · COCONUT TREES · PUMP HOUSE',
     note:'Narrow mud bunds. Deep paddy water on both sides. Slow footing.',
     bounds:{xMin:-2.3,xMax:2.3,zMin:-18,zMax:12},
-    mods:{move:.84,fog:1.05,rain:1.15}
+    mods:{move:.84,fog:1.05,rain:1.28,frog:1.2}
   },
   backwaters:{
     id:'backwaters',name:'Backwaters',ml:'കായലോരം',tag:'JETTY · HOUSEBOAT · CANOES',
     note:'A narrow wooden jetty over black water. Heavy rain and lantern light.',
     bounds:{xMin:-2.4,xMax:2.4,zMin:-18,zMax:12},
-    mods:{move:1.02,fog:1,rain:1.3}
+    mods:{move:1.02,fog:1,rain:1.35,frog:1.4}
   },
   munnar:{
     id:'munnar',name:'Munnar Tea Estate',ml:'തേയിലത്തോട്ടം',tag:'SLOPES · MIST · TIN SHED',
     note:'Tea terraces climb into thick mist. Wet slope slows the pace.',
     bounds:{xMin:-4.4,xMax:4.4,zMin:-18,zMax:12},
-    mods:{move:.92,fog:1.85,rain:1.05}
+    mods:{move:.92,fog:1.85,rain:1.2,frog:.4}
   }
 };
 export const AREA_ORDER=['village','paddy','backwaters','munnar'];
+// Correct Malayalam board text. Tests check every entry is Malayalam script.
+export const SIGNS={
+  tea:'ചായക്കട',bus:'ബസ്',busStop:'ബസ് സ്റ്റോപ്പ്',auto:'ഓട്ടോ',
+  paddy:'നെൽപ്പാടം',pump:'ജലപമ്പ്',backwater:'കായലോരം',jetty:'ബോട്ട് ജെട്ടി',
+  munnar:'മൂന്നാർ',teaEstate:'തേയിലത്തോട്ടം',teaShed:'തേയില'
+};
 const OPENINGS=[-17.6,-6.5,4.5];
 
 // Canvas-drawn Malayalam board. Text is plain Unicode so phones use their own font.
@@ -73,10 +79,24 @@ function crateBatch(){
 }
 
 function barrelBatch(){
+  // Domestic LPG gas cylinder: red body, rounded shoulder, shroud ring and brass valve.
   const b=new Batch();
-  b.rod([0,0,0],[0,.823,0],.339,0x884224,RUST,.339,16);
-  for(let i=0;i<4;i++)b.rod([0,.045+i*.25,0],[0,.1+i*.25,0],.354,dark,RUST,.354,16);
-  b.rod([0,.82,0],[0,.84,0],.326,0xff8622,LIGHT,.326,16);
+  b.rod([0,0,0],[0,.05,0],.315,0x3a3a36,STEEL,.325,16);
+  b.rod([0,.05,0],[0,.6,0],.298,0xbf3a27,RUST,.298,18);
+  b.rod([0,.6,0],[0,.74,0],.298,0xbf3a27,RUST,.2,18);
+  b.rod([0,.74,0],[0,.805,0],.2,0xa93224,RUST,.1,16);
+  b.rod([0,.805,0],[0,.86,0],.1,0x8d2a1e,STEEL,.085,12);
+  b.rod([0,.34,0],[0,.36,0],.303,0xd8d0bd,STEEL,.303,18);
+  b.rod([0,.56,0],[0,.58,0],.303,0xd8d0bd,STEEL,.303,18);
+  b.rod([0,.86,0],[0,.9,0],.152,0x3b3d3a,STEEL,.152,14);
+  b.rod([0,.9,0],[0,.925,0],.152,0x2b2d2a,STEEL,.085,14);
+  b.rod([0,.885,0],[0,1.0,0],.048,0xb99a4a,STEEL,.048,8);
+  b.bead(0,1.01,0,.06,.04,.06,0x8d7a3b,STEEL);
+  b.box(0,.985,.02,.19,.035,.05,0x9c8642,STEEL);
+  b.box(0,.42,.288,.3,.17,.025,0xe9e1cc,STEEL);
+  b.box(0,.42,.3,.24,.035,.012,0xa93224,STEEL);
+  b.box(0,.47,.3,.2,.025,.012,0xa93224,STEEL);
+  b.rod([0,.14,.298],[0,.14,.31],.045,0x8d2a1e,STEEL,.045,8);
   return b;
 }
 
@@ -110,7 +130,7 @@ function finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps,fire,e
   const barrelList=addBarrels(root,world,r,barrelSpots,obstacles,hard);
   for(const mesh of hard)mesh.geometry.computeBoundingBox();
   ctx.scene.updateMatrixWorld();
-  return {root,hard,glass,obstacles,shade,supplies:crateList,barrels:barrelList,lamps,fire,...extra};
+  return {root,hard,glass,obstacles,shade,supplies:crateList,barrels:barrelList,lamps,fire:[0,-60,0],...extra};
 }
 
 function lampPost(b,x,y,z,color=0xffe2a0,wood=0x4a3d31){
@@ -283,7 +303,7 @@ function village(ctx){
     // tiled roof
     tiledRoof(ruins,(x0+x1)/2-.1,2.2,(z0+z1)/2-.15,3.55,4.5,.72,0xa0482a);
     // sign board above the counter, facing the road
-    signBoard(root,'ചായക്കട','CHAYAKKADA · TEA & SNACKS',x1+.22,2.02,-8.3,2.5,.78,PI/2,{bg:'#f3e4b6',ink:'#9b2c1c'});
+    signBoard(root,SIGNS.tea,'CHAYAKKADA · TEA & SNACKS',x1+.22,2.02,-8.3,2.5,.78,PI/2,{bg:'#f3e4b6',ink:'#9b2c1c'});
     ruins.rod([x1+.2,1.72,-9.45],[x1+.2,2.55,-9.45],.03,0x4a3a2a,CLOTH,.02,6);
     obstacles.push({x:-4.35,z:-8.3,yaw:0,w:.82,d:1.85});
   }
@@ -341,12 +361,12 @@ function village(ctx){
     }
     b.box(bx,2.44,bz+1.8,.9,.06,.5,0x5b5f5a,STEEL);
     b.mesh(root,world,true);
-    signBoard(root,'ബസ്','PRIVATE BUS',bx-1.09,1.62,bz+.2,1.9,.42,-PI/2,{bg:'#e8d8ae',ink:'#7d2c1c'});
+    signBoard(root,SIGNS.bus,'PRIVATE BUS',bx-1.09,1.62,bz+.2,1.9,.42,-PI/2,{bg:'#e8d8ae',ink:'#7d2c1c'});
     obstacles.push({x:bx,z:bz,yaw:0,w:1.05,d:2.68});
   }
   // bus stop post and board on the left, past the shop
   ruins.rod([-4.55,0,-2.6],[-4.55,2.35,-2.6],.06,0x4a4038,CLOTH,.05,7);
-  signBoard(root,'ബസ് സ്റ്റോപ്പ്','BUS STOP',-4.5,2.15,-2.6,1.9,.6,PI/2);
+  signBoard(root,SIGNS.busStop,'BUS STOP',-4.5,2.15,-2.6,1.9,.6,PI/2);
 
   // street furniture: bench, tea crates, bollards, electric post
   for(const [x,z] of [[-4.5,4.9],[4.45,-3.1],[4.5,4.2]]){
@@ -359,7 +379,27 @@ function village(ctx){
   lampPost(ruins,-2.9,3.05,-8.3);
   lampPost(ruins,2.15,3.0,-9.2);
 
-  // supplies and fire barrels
+  // Banana clumps and tiled-roof houses inside the laterite compounds.
+  const plants=new Batch();
+  for(const [x,z,h] of [[-7.2,-13.8,2.4],[7.1,-12.5,2.2],[-7.6,-2.6,2.5],[7.4,-1.2,2.3],[-7.3,7.2,2.3],[7.5,9.6,2.4],[-5.7,-5.2,2.0],[5.6,1.9,2.0]]){
+    if(OPENINGS.some(o=>Math.abs(z-o)<1.7))continue;
+    banana(plants,x,z,h,r);
+  }
+  for(const [s,z] of [[-1,-12],[1,-12],[-1,-1],[1,-1],[-1,10],[1,10]]){
+    const x=s*9.9,lit=(s<0?z:-z)<-4;
+    plants.box(x,1.35,z,4.2,2.7,5.4,r()<.5?0xbfb49a:0xa89a80,WALL);
+    plants.box(x,2.76,z,4.36,.16,5.56,0x8d8170,WALL);
+    tiledRoof(plants,x,2.86,z,4.9,5.9,1.05,r()<.5?0xa64a29:0x93422a);
+    const fx=x-s*2.11;
+    plants.box(fx,1.05,z,.06,1.9,.95,0x3a2a1e,CLOTH);
+    for(const dz of [-1.55,1.55]){
+      plants.box(fx,1.6,z+dz,.06,.72,.9,lit?0xffb35f:0x223033,lit?LIGHT:GLASS);
+      plants.box(fx,1.24,z+dz,.09,.09,1.04,0x6f5f4c,WALL);
+    }
+  }
+  plants.mesh(root,world,false);
+
+  // supplies and gas cylinders
   const supplies=[[-1.9,2.7],[2,-12.9],[-1.25,9.5],[1.6,-16.4]];
   const barrelSpots=[[-2.5,-11.1],[2.15,-16.6],[-3.9,-.4]];
   ruins.mesh(root,world,false);
@@ -437,7 +477,7 @@ function paddy(ctx){
     stuff.rod([x-.95,.36,z+.1],[x-1.5,.36,z+.1],.055,0x454c4c,STEEL,.055,8);
     stuff.rod([x-1.5,.36,z+.1],[x-1.8,.06,z+.1],.055,0x454c4c,STEEL,.055,8);
     stuff.rod([x-1.8,.06,z+.1],[x-2.35,-.1,z+.1],.06,0x3f4a4a,STEEL,.055,8);
-    signBoard(root,'ജലപമ്പ്','PUMP HOUSE',x-.02,1.5,z+d/2+.075,1.15,.4,0,{bg:'#e9dfbf',ink:'#24452f'});
+    signBoard(root,SIGNS.pump,'PUMP HOUSE',x-.02,1.5,z+d/2+.075,1.15,.4,0,{bg:'#e9dfbf',ink:'#24452f'});
     obstacles.push({x,z,w:.56,d:.72,yaw:0});
     lampPost(stuff,x+1.05,2.7,z-.5,0xffe3a6);
   }
@@ -456,6 +496,17 @@ function paddy(ctx){
     stuff.rod([x,2.1,z-.05],[x,2.32,z-.05],.1,0xc9a44a,CLOTH,.01,7);
     obstacles.push({x,z,w:.2,d:.2,yaw:0});
   }
+  // Banana clumps on the bund edge and tiled farmhouses across the fields.
+  for(const [x,z,h] of [[-3.15,-2.6,2.1],[3.2,-15.8,2.2],[-3.2,6.4,2.3],[3.1,9.4,2.0],[-3.0,11.4,2.2]])banana(stuff,x,z,h,r);
+  for(const [x,z] of [[8.6,-1.6],[-8.8,-11.2]]){
+    stuff.box(x,1.3,z,4.0,2.6,5.0,0xb7ab90,WALL);
+    tiledRoof(stuff,x,2.62,z,4.7,5.7,1.0,0x9c4528);
+    const fx=x-Math.sign(x)*1.94;
+    stuff.box(fx,1.7,z,.06,.7,.9,0xffb35f,LIGHT);
+    stuff.box(fx,1.05,z+.6,.06,1.85,.85,0x3c2b1e,CLOTH);
+  }
+  for(const s of [-1,1])stuff.rod([s*1.95,0,11.2],[s*1.95,2.5,11.2],.07,0x4a3826,CLOTH,.055,7);
+  signBoard(root,SIGNS.paddy,'PADDY FIELDS',0,2.15,11.2,3.3,.62,PI,{bg:'#f1e2b8',ink:'#2c5a30'});
   // A small footbridge rail near the rear lamp.
   lampPost(stuff,-2.05,2.85,-5.5,0xffe3a6);
   lampPost(stuff,2.05,2.85,-15.5,0xffe3a6);
@@ -616,7 +667,14 @@ function backwaters(ctx){
   // sign at the jetty
   wood.rod([-2.2,0,11.3],[-2.2,2.5,11.3],.07,0x4a3826,CLOTH,.06,7);
   wood.rod([-2.2,0,11.3],[-.7,2.5,11.3],.07,0x4a3826,CLOTH,.06,7);
-  signBoard(root,'ബോട്ട് ജെട്ടി','BOAT JETTY',-1.45,2.18,11.3,2.15,.68,PI,{bg:'#efe0b4',ink:'#1f4434'});
+  signBoard(root,SIGNS.jetty,'BOAT JETTY',-1.45,2.18,11.3,2.15,.68,PI,{bg:'#efe0b4',ink:'#1f4434'});
+  for(const [x,z,h] of [[12.6,-9,2.3],[-12.5,2.5,2.2],[12.7,9.6,2.0]])banana(wood,x,z,h,r);
+  for(const [x,z] of [[13.4,-3.5],[-13.2,8.0]]){
+    wood.box(x,1.2,z,3.6,2.4,4.6,0xb3a78d,WALL);
+    tiledRoof(wood,x,2.42,z,4.3,5.3,.95,0x9b4428);
+    wood.box(x-Math.sign(x)*1.76,1.5,z,.06,.6,.8,0xffb35f,LIGHT);
+  }
+  signBoard(root,SIGNS.backwater,'BACKWATERS',-2.42,1.9,6.2,1.7,.52,PI/2,{bg:'#efe0b4',ink:'#1f4434'});
   lampPost(wood,-2.3,2.85,-3.0,0xffd98f);
   lampPost(wood,2.3,2.85,-15.4,0xffd98f);
   lampPost(wood,2.3,2.85,8.0,0xffd98f);
@@ -704,7 +762,7 @@ function munnar(ctx){
     stuff.rod([x-.5,0,z-d/2-.38],[x-.5,.62,z-d/2-.38],.035,0x4a443c,STEEL,.035,6);
     stuff.box(x-.5,.6,z-d/2-.38,.5,.07,.35,0x6a746f,STEEL);
     stuff.bead(x-.5,.7,z-d/2-.38,.09,.09,.09,0x333, STEEL);
-    signBoard(root,'തേയില','TEA SHED',x+.18,1.62,z-d/2-.045,1.15,.4,PI,{bg:'#e8dcb9',ink:'#2c4b36'});
+    signBoard(root,SIGNS.teaShed,'TEA SHED',x+.18,1.62,z-d/2-.045,1.15,.4,PI,{bg:'#e8dcb9',ink:'#2c4b36'});
     obstacles.push({x,z,w:.94,d:.84,yaw:0});
     lampPost(stuff,x+1.15,2.6,z+d/2+.4,0xffe2a0);
   }
@@ -714,7 +772,7 @@ function munnar(ctx){
     const z=11.5;
     for(const s of [-1,1])stuff.rod([s*2.5,0,z],[s*2.5,2.75,z],.085,0x4a3929,CLOTH,.065,7);
     stuff.box(0,2.32,z,5.1,.76,.14,0x6b4a2f,CLOTH);
-    signBoard(root,'മൂന്നാർ തേയിലത്തോട്ടം','MUNNAR TEA ESTATE',0,2.32,z-.08,4.85,.68,PI,{bg:'#f2e4bb',ink:'#7a2b1c'});
+    signBoard(root,SIGNS.munnar+' '+SIGNS.teaEstate,'MUNNAR TEA ESTATE',0,2.32,z-.08,4.85,.68,PI,{bg:'#f2e4bb',ink:'#7a2b1c'});
   }
   // Cut tea bushes and a boulder for cover on the road edges.
   const bushSpots=[[3.55,-2.6,.62],[-3.6,2.8,.58],[3.5,6.2,.6],[-3.7,8.6,.56],[2.9,2.2,.46],[-3.2,-15.8,.62]];
@@ -743,6 +801,13 @@ function munnar(ctx){
   stuff.rod([2.2,0,9.2],[2.2,.68,9.2],.3,0x2b3f3d,STEEL,.25,12);
   stuff.rod([2.2,.66,9.2],[2.2,.7,9.2],.27,0x4a6b6a,STEEL,.27,12);
   obstacles.push({x:2.2,z:9.2,w:.28,d:.28,yaw:0});
+  for(const [x,z,h] of [[-4.78,-6.2,2.0],[4.78,-11.4,2.1],[-4.72,5.2,1.9],[4.72,3.2,2.0]])banana(stuff,x,z,h,r);
+  {
+    const hx=-12.4,hy=3.6,hz=-9.5;
+    stuff.box(hx,hy+1.2,hz,3.6,2.4,4.6,0xb4a98f,WALL);
+    tiledRoof(stuff,hx,hy+2.4,hz,4.2,5.2,.95,0x9b4428);
+    stuff.box(hx+1.83,hy+1.4,hz,.06,.6,.8,0xffb35f,LIGHT);
+  }
   lampPost(stuff,-3.9,2.9,-14.2,0xffe2a0);
   lampPost(stuff,3.9,2.9,11.2,0xffe2a0);
 

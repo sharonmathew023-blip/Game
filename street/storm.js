@@ -5,7 +5,7 @@ import {random,max} from './geometry.js?v=dz3';
 // fraction of its cycle bouncing off the pavement under the same XZ point.
 export function storm({scene,uniforms},sound){
   const randomRange=random(221),coords=[],phase=[];
-  for(let i=0;i<3200;i++){
+  for(let i=0;i<4800;i++){
     const x=randomRange(-6,6),z=randomRange(-34,14),delay=randomRange(),speed=randomRange(1.18,1.67);
     for(let end=0;end<2;end++){
       coords.push(x,end,z);phase.push(delay,speed);
@@ -48,7 +48,7 @@ export function storm({scene,uniforms},sound){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let wait=6,strike=0;
   return dt=>{
-    geometry.setDrawRange(0,Math.min(6400,Math.round([1750,3800,6400][uniforms.quality.value]*Math.min(1.35,uniforms.rain.value||1))));
+    geometry.setDrawRange(0,Math.min(9600,Math.round([2600,5600,9400][uniforms.quality.value]*Math.min(1.35,uniforms.rain.value||1))));
     wait-=dt;
     if(wait<=0){
       wait=10+Math.random()*11;strike=.42;

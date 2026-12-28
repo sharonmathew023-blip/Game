@@ -19,9 +19,14 @@ export const GUNS={
   }
 };
 
-export function unlockedGun(id,wave){
+// Guns unlock by wave in Endless, or earlier with enough kills on any mode.
+export function unlockedGun(id,wave,kills=0){
   const gun=GUNS[id];
-  return !!gun&&wave>=gun.unlockWave;
+  if(!gun)return false;
+  if(wave>=gun.unlockWave)return true;
+  if(id==='shotgun')return kills>=10;
+  if(id==='sniper')return kills>=28;
+  return false;
 }
 
 // Shotgun pellets lose power past a few metres. Other guns keep full damage.

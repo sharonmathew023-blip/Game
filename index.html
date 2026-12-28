@@ -211,6 +211,52 @@ body.playing #shop:not([hidden]){display:flex}
   #shop-hint{font-size:9px}
   #shop-close{height:38px}
 }
+
+#modePick{display:flex}
+#modePick button{border-radius:0;border-right-width:0;padding:9px 15px;font-size:11px;color:#d6d8ce}
+#modePick button:first-child{border-radius:4px 0 0 4px}
+#modePick button:last-child{border-radius:0 4px 4px 0;border-right-width:1px}
+#modePick button[aria-pressed=true]{background:#ffb45d24;color:var(--gold);box-shadow:inset 0 -2px currentColor}
+.started #modePick,.mode-level #areaPick{display:none}
+#areaPick button{padding:9px 10px;font-size:10px}
+#areaNote{font-size:10px;letter-spacing:.08em;color:#b5c1bb;max-width:48ch;line-height:1.5}
+#levelPickBtn{font-size:11px;padding:10px 16px}
+.started #levelPickBtn,.playing #levelPickBtn,.dead #levelPickBtn{display:none}
+#objective{color:#ffd08f;font-size:10px;letter-spacing:.06em;margin-top:3px;white-space:nowrap;max-width:48vw;overflow:hidden;text-overflow:ellipsis}
+#levels{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:calc(var(--top) + 46px) var(--left) var(--bottom);background:#020606e8;pointer-events:auto;overflow:auto}
+#levels-panel{width:min(480px,100%);max-height:86vh;overflow:auto;background:#0a1414f5;border:1px solid #dedfcd45;border-radius:6px;padding:clamp(12px,2.2vh,20px);display:flex;flex-direction:column;gap:12px;text-align:left;box-shadow:0 10px 40px #000}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.panel-head h2{margin:0;font:900 clamp(18px,4.8vw,26px)/1 Arial,sans-serif;letter-spacing:.04em;color:#fff6e4}
+.panel-hint{margin:0;color:#b5c1bb;font-size:10px;line-height:1.45}
+#levels-close{height:36px;padding:0 12px;font-size:10px}
+#levelList{display:flex;flex-direction:column;gap:12px}
+.level-group h3{margin:0 0 6px;font:700 10px monospace;letter-spacing:.14em;color:var(--gold)}
+.level-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.level-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:9px 10px;text-align:left;border-radius:4px;background:#ffffff08;border:1px solid #ffffff1c}
+.level-card .lv-id{font:900 16px Arial,sans-serif;color:var(--gold)}
+.level-card .lv-name{font-size:9px;letter-spacing:.08em;color:#fff6e4}
+.level-card .lv-stars{font-size:11px;letter-spacing:.08em;color:var(--gold)}
+.level-card .lv-boss{font-size:8px;letter-spacing:.14em;color:#ff785a;min-height:10px}
+.level-card.done{background:#ffb45d14;border-color:#ffb45d55}
+.level-card.locked{opacity:.42;cursor:default}
+.level-card.locked .lv-stars{color:#9eaaa4}
+.gold-btn{height:46px;background:var(--gold);color:#14150f;border:0;font:900 13px Arial,sans-serif;letter-spacing:.1em;text-shadow:none}
+#complete{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,1.8vh,16px);padding:calc(var(--top) + 40px) var(--left) var(--bottom);text-align:center;background:radial-gradient(circle at 50% 34%,#0a1f19f5,#020606fc 74%);pointer-events:auto;overflow:auto}
+#complete h2{margin:0;font:1000 clamp(34px,10vw,74px)/.92 Arial,sans-serif;letter-spacing:-.04em;color:var(--gold);text-shadow:0 4px 24px #000}
+#complete-name{font-size:11px;letter-spacing:.14em;color:#d6d8ce}
+#complete-stars{font:900 clamp(30px,8vw,52px)/1 Arial,sans-serif;color:var(--gold);letter-spacing:.14em;text-shadow:0 0 22px #ffb45d55}
+#complete-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:min(430px,100%)}
+#complete-stats div{display:flex;flex-direction:column;gap:3px;border:1px solid #ffffff1c;background:#ffffff08;padding:8px 6px;border-radius:4px}
+#complete-stats span{font-size:9px;letter-spacing:.12em;color:#9eaaa4}
+#complete-stats strong{font:900 clamp(15px,4vw,22px)/1 Arial,sans-serif;color:#fff6e4}
+#complete-goals{display:flex;flex-direction:column;gap:4px;width:min(430px,100%);font-size:10px;letter-spacing:.06em;text-align:left}
+.goal-row{color:#9eaaa4}
+.goal-row.met{color:var(--mint)}
+.complete-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:min(430px,100%)}
+.complete-actions button{min-height:46px;padding:0 16px;font-size:11px;letter-spacing:.1em}
+#complete-next{background:var(--gold);color:#14150f;border:0;font-weight:900;text-shadow:none;flex:1}
+#death-menu{margin-top:-6px;width:min(320px,84vw);min-height:44px;font-size:11px}
+@media(max-height:560px){#complete{gap:6px;padding-top:8px}#complete-stats{gap:5px}#complete-stats div{padding:5px 4px}#complete-goals{font-size:9px}}
 </style>
 </head>
 <body>
@@ -221,6 +267,7 @@ body.playing #shop:not([hidden]){display:flex}
     <div class="hud" id="tally">
       <strong id="kills">0</strong> KILLS<span id="fps"></span>
       <div id="next"></div>
+      <div id="objective"></div>
       <span class="track"><i id="progress"></i></span>
     </div>
     <button id="audio" aria-label="Mute sound" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="slash" d="M16 9l6 6m0-6-6 6"/></svg></button>
@@ -232,11 +279,14 @@ body.playing #shop:not([hidden]){display:flex}
   <section>
     <div id="status" role="status">BUILDING STREET…</div>
     <div id="best"></div>
+    <div id="modePick" role="group" aria-label="Mode"><button data-mode="level" aria-pressed="true">LEVELS</button><button data-mode="endless" aria-pressed="false">ENDLESS</button></div>
     <div id="areaPick" role="group" aria-label="Area"><button data-area="village" aria-pressed="true">VILLAGE</button><button data-area="paddy" aria-pressed="false">PADDY</button><button data-area="backwaters" aria-pressed="false">BACKWATERS</button><button data-area="munnar" aria-pressed="false">MUNNAR</button></div>
+    <div id="areaNote"></div>
     <h1>DEAD ZONE</h1>
     <p class="desktop">WASD move · Shift sprint · C crouch · F flashlight · P pause<br>Hold left click to fire · Right click to aim · R reload</p>
     <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
     <button id="start" disabled><span id="action">ENTER VILLAGE JUNCTION</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
+    <button id="levelPickBtn">LEVELS · 1/20</button>
     <button id="settingsBtn">SETTINGS</button>
   </section>
   <div id="wave" class="hud" role="status" hidden>WAVE 1</div>
@@ -293,6 +343,31 @@ body.playing #shop:not([hidden]){display:flex}
       <button id="shop-close">CLOSE</button>
     </div>
   </div>
+  <div id="levels" hidden role="dialog" aria-modal="true" aria-labelledby="levels-title">
+    <div id="levels-panel">
+      <div class="panel-head"><h2 id="levels-title">LEVELS</h2><button id="levels-close">CLOSE</button></div>
+      <p class="panel-hint">Clear a level to unlock the next one. Each area has five levels, and every fifth level ends with a boss.</p>
+      <div id="levelList"></div>
+      <button id="levels-done" class="gold-btn">DONE</button>
+    </div>
+  </div>
+  <div id="complete" hidden role="dialog" aria-modal="true" aria-labelledby="complete-title">
+    <h2 id="complete-title">LEVEL CLEAR</h2>
+    <div id="complete-name"></div>
+    <div id="complete-stars" aria-label="Stars earned">★☆☆</div>
+    <div id="complete-stats">
+      <div><span>TIME</span><strong id="complete-time">0s</strong></div>
+      <div><span>HEADSHOTS</span><strong id="complete-head">0</strong></div>
+      <div><span>ACCURACY</span><strong id="complete-acc">0%</strong></div>
+      <div><span>SCORE</span><strong id="complete-score">0</strong></div>
+    </div>
+    <div id="complete-goals"></div>
+    <div class="complete-actions">
+      <button id="complete-next">NEXT LEVEL</button>
+      <button id="complete-retry">RETRY</button>
+      <button id="complete-menu">MENU</button>
+    </div>
+  </div>
   <div id="death" hidden role="dialog" aria-modal="true" aria-labelledby="death-title">
     <h2 id="death-title">YOU DIED</h2>
     <div id="death-stats">
@@ -303,6 +378,7 @@ body.playing #shop:not([hidden]){display:flex}
       <div class="wide"><span>BEST</span><strong id="death-best">WAVE 1 · 0 KILLS</strong></div>
     </div>
     <button id="retry" disabled>RETRY</button>
+    <button id="death-menu">MENU</button>
   </div>
   <footer class="hud">
     <div id="vitals"><div id="armor"></div><strong id="hp">100</strong> HP<span class="track"><i id="health"></i></span><span class="track"><i id="stamina"></i></span></div>
@@ -318,5 +394,5 @@ body.playing #shop:not([hidden]){display:flex}
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz21"></script>
+<script type="module" src="street/main.js?v=dz23"></script>
 </body></html>

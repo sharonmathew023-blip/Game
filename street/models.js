@@ -52,14 +52,14 @@ export async function loadModels(){
   return {walker:normal,runner:normal,tank};
 }
 
-// Four outfit variants share the same rig and paint. 1 is a red runner vest,
-// 2 is a teal jacket, 3 is a mustard work coat and 0 keeps the torn shirt.
+// Kerala outfits share the same rig and paint. 0 is mundu and shirt, 1 is a
+// saree, 2 is khaki and 3 is a shirt with dark trousers.
+export const OUTFITS=['mundu','saree','khaki','shirt'];
 export function outfitFor(kind,index){
   if(kind==='runner')return 1;
-  if(kind==='boss')return 3;
-  if(kind==='tank')return 2;
+  if(kind==='boss'||kind==='tank')return 2;
   const n=Math.abs(index|0)%3;
-  return n===0?2:n===1?3:0;
+  return n===0?0:n===1?3:1;
 }
 
 function variant(model,id){
@@ -70,14 +70,42 @@ function variant(model,id){
   g.setIndex(model.geometry.index);
   for(const [k,a] of Object.entries(model.geometry.attributes))g.setAttribute(k,a);
   const {position,skinIndex}=g.attributes,paint=g.attributes.paint.clone();
+  const set=(i,c)=>paint.setXYZ(i,c[0],c[1],c[2]);
   for(let i=0;i<paint.count;i++){
     const joint=skinIndex.getX(i),y=position.getY(i),x=position.getX(i);
-    const hem=.94+.067*sin(x*31)+.02*sin(x*79);
-    if((joint<2||joint===3||joint===9)&&y>hem&&y<1.46&&Math.abs(x)<.264){
-      const coat=id===1?[.31,.088,.048]:id===2?[.105,.169,.178]:[.34,.214,.07];
-      paint.setXYZW(i,coat[0],coat[1],coat[2],CLOTH);
-    }else if(paint.getW(i)===SKIN){
+    if(paint.getW(i)===SKIN){
       paint.setXYZ(i,paint.getX(i)*.86,paint.getY(i)*.81,paint.getZ(i)*.81);
+      continue;
+    }
+    if(paint.getW(i)!==CLOTH)continue;
+    const foot=y<.17;
+    const arm=(joint===3||joint===4||joint===9||joint===10)&&Math.abs(x)>.19;
+    const leg=y<.95||(joint>=6&&joint<=8)||(joint>=12&&joint<=14);
+    if(id===0){
+      // Cream mundu with a gold kasavu border, teal shirt.
+      if(foot)set(i,[.20,.16,.12]);
+      else if(leg)set(i,(y>.43&&y<.5)?[.74,.56,.20]:[.87,.83,.72]);
+      else if(arm)set(i,y>1.24?[.15,.33,.41]:[.82,.80,.70]);
+      else set(i,[.15,.33,.41]);
+    }else if(id===1){
+      // Saree: cream drape with red border and a green blouse.
+      if(foot)set(i,[.20,.15,.12]);
+      else if(leg)set(i,(y<.18||(y>.36&&y<.46))?[.66,.13,.10]:[.87,.82,.68]);
+      else if(arm)set(i,y>1.22?[.09,.27,.18]:[.86,.80,.66]);
+      else{
+        const border=(x>-.055&&x<.055)||(y>1.37&&y<1.45);
+        set(i,border?[.66,.13,.10]:[.87,.82,.68]);
+      }
+    }else if(id===2){
+      // Khaki uniform.
+      if(foot)set(i,[.10,.09,.08]);
+      else set(i,y<.9?[.34,.29,.19]:[.43,.37,.23]);
+    }else{
+      // Shirt with dark trousers.
+      if(foot)set(i,[.12,.10,.08]);
+      else if(leg)set(i,[.15,.16,.18]);
+      else if(arm)set(i,y>1.22?[.62,.25,.15]:[.80,.76,.64]);
+      else set(i,[.62,.25,.15]);
     }
   }
   g.setAttribute('paint',paint);

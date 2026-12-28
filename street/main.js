@@ -1,22 +1,23 @@
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz3';
 import {rendererFor} from './renderer.js?v=dz4';
-import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz1';
-import {zombie,loadModels} from './models.js?v=dz2';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz2';
+import {zombie,loadModels} from './models.js?v=dz3';
 import {ragdolls} from './ragdolls.js';
-import {infected} from './infected.js?v=dz3';
+import {infected} from './infected.js?v=dz4';
 import {hitZones,trace} from './hits.js';
 import {movement,legs} from './body.js';
-import {storm} from './storm.js';
+import {storm} from './storm.js?v=dz1';
 import {effects} from './effects.js?v=dz4';
 import {armory} from './weapon.js?v=dz5';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js?v=dz2';
-import {streetAudio} from './audio.js?v=dz9';
+import {streetAudio} from './audio.js?v=dz10';
 import {controls} from './controls.js?v=dz4';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
-import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz2';
+import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz3';
+import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,starsFrom,saveStars,totalStars,recordStars,levelUnlocked} from './levels.js?v=dz1';
 import {settingsFrom,saveSettings} from './settings.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
@@ -53,6 +54,7 @@ const savedSettings=settingsFrom(localStorage);
 let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity;
 const sound=streetAudio(camera,horde,$("audio"));
 sound.setVolume(volume);
+sound.setAmbience(KERALA[area].mods.frog??1);
 await loading(88);
 const weather=storm(ctx,sound);
 const floatBox=$('floaters'),floaters=[];
@@ -92,6 +94,8 @@ let wave=1,breakTimer=-1,waveBanner=0,retryLock=0,slowTimer=0,shopOpen=false;
 const SLOW_SCALE=.3;
 let best={wave:0,kills:0};
 try{best=bestFrom(localStorage)}catch{}
+let mode='level',levelId=1,chosen=levelFor(1),stars=starsFrom(localStorage),levelDone=false;
+let score=0,shots=0,hitShots=0,hpLost=0,runTime=0;
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
   sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
@@ -177,7 +181,7 @@ function selectGun(id,force=false){
 }
 function cycleGun(){
   if(!running||!hp)return;
-  const list=GUN_ORDER.filter(id=>unlockedGun(id,wave));
+  const list=GUN_ORDER.filter(id=>unlockedGun(id,wave,kills));
   if(list.length<2)return;
   selectGun(list[(list.indexOf(gunId)+1)%list.length]);
 }
@@ -199,9 +203,15 @@ function spawn(a,x,z,route='street'){
   a.speed=profile.speed*(.88+Math.random()*.27+min(.82,kills*.018));
 }
 function showBest(){
-  $('best').textContent='BEST  WAVE '+(best.wave||'—')+'  ·  '+best.kills+' KILLS';
+  if(mode==='level'&&chosen){
+    const s=stars[chosen.id]||0;
+    $('best').textContent='LEVEL '+chosen.id+' OF '+TOTAL_LEVELS+'  ·  '+'★'.repeat(s)+'☆'.repeat(3-s)+'  ·  '+totalStars(stars)+' STARS';
+  }else{
+    $('best').textContent='BEST  WAVE '+(best.wave||'—')+'  ·  '+best.kills+' KILLS';
+  }
 }
 function recordBest(){
+  if(mode!=='endless'){showBest();return}
   let changed=false;
   if(wave>best.wave){best.wave=wave;changed=true}
   if(kills>best.kills){best.kills=kills;changed=true}
@@ -250,9 +260,10 @@ $('shop-close').onclick=()=>{$('shop-close').blur();closeShop()};
 
 function beginWave(n){
   wave=n;breakTimer=-1;waveBanner=2.2;
+  sound.chenda();
   shopOpen=false;$('shop').hidden=true;$('shopBtn').hidden=true;
   recordBest();
-  const unlocked=GUN_ORDER.filter(id=>GUNS[id].unlockWave===n);
+  const unlocked=GUN_ORDER.filter(id=>GUNS[id].unlockWave===n&&!unlockedGun(id,n-1,kills));
   if(unlocked.length){
     const g=GUNS[unlocked[0]];
     $('reward').textContent=g.name+' unlocked';
@@ -292,8 +303,9 @@ function reset(){
   kit=loadout();hp=100;ammoState={};
   selectGun('rifle',true);
   headshots=notice=headshotPop=shakeAmt=slowTimer=0;pitch=-.035;
+  score=shots=hitShots=hpLost=runTime=0;levelDone=false;
   wave=1;breakTimer=-1;waveBanner=2.2;shopOpen=false;
-  $('shop').hidden=true;$('shopBtn').hidden=true;renderShop();
+  $('shop').hidden=true;$('shopBtn').hidden=true;$('complete').hidden=true;renderShop();
   progress();showBest();
   u.wound.value=u.flash.value=0;
   for(const w of Object.values(weapons))w.reset();
@@ -313,6 +325,7 @@ function setArea(id){
   area=id;street=areas[id];
   for(const key in areas)areas[key].root.visible=key===id;
   applyArea(id);
+  sound.setAmbience(areas[id].mods.frog??1);
   // Contact shadows live inside each area root, so give every actor a new one.
   for(const a of horde){
     const big=a.kind==='boss';
@@ -324,15 +337,137 @@ function setArea(id){
   $('action').textContent='ENTER '+areaLabel();
 }
 for(const btn of areaButtons)if(btn.dataset.area===area)btn.setAttribute('aria-pressed','true');
-$('action').textContent='ENTER '+areaLabel();
+const modeButtons=[...document.querySelectorAll('#modePick button')];
+function renderLevels(){
+  for(const b of document.querySelectorAll('#levelList .level-card')){
+    const id=Number(b.dataset.level),s=stars[id]||0,open=levelUnlocked(stars,id),lv=levelFor(id);
+    b.classList.toggle('locked',!open);
+    b.disabled=!open;
+    b.classList.toggle('done',s>0);
+    b.setAttribute('aria-label','Level '+id+' '+lv.name+', '+(open?s+' of 3 stars':'locked'));
+    b.querySelector('.lv-stars').textContent=open?'★'.repeat(s)+'☆'.repeat(3-s):'LOCKED';
+  }
+}
+function buildLevelList(){
+  const box=$('levelList');box.innerHTML='';
+  for(const areaId of LEVEL_AREA_ORDER){
+    const sec=document.createElement('div');sec.className='level-group';
+    const head=document.createElement('h3');head.textContent=KERALA[areaId].name.toUpperCase()+' · '+KERALA[areaId].ml;
+    sec.appendChild(head);
+    const grid=document.createElement('div');grid.className='level-grid';
+    for(const lv of levelsForArea(areaId)){
+      const b=document.createElement('button');b.className='level-card';b.dataset.level=String(lv.id);
+      const id=document.createElement('span');id.className='lv-id';id.textContent=lv.id;
+      const name=document.createElement('span');name.className='lv-name';name.textContent=lv.name.toUpperCase();
+      const st=document.createElement('span');st.className='lv-stars';st.textContent='★☆☆';
+      const boss=document.createElement('span');boss.className='lv-boss';boss.textContent=lv.boss?'BOSS · WAVE '+lv.waves:'WAVES '+lv.waves;
+      b.append(id,name,st,boss);
+      b.onclick=()=>{b.blur();if(!setLevel(lv.id))return;closeLevels();};
+      grid.appendChild(b);
+    }
+    sec.appendChild(grid);box.appendChild(sec);
+  }
+}
+function openLevels(){renderLevels();$('levels').hidden=false}
+function closeLevels(){$('levels').hidden=true}
+function updateMenu(){
+  document.body.classList.toggle('mode-level',mode==='level');
+  modeButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode)));
+  $('levelPickBtn').hidden=!(mode==='level'&&chosen);
+  $('levelPickBtn').textContent=chosen?'LEVELS · '+chosen.id+'/'+TOTAL_LEVELS:'';
+  if(mode==='level'&&chosen){
+    $('action').textContent='START LEVEL '+chosen.id+' · '+chosen.name.toUpperCase();
+    $('status').textContent=KERALA[area].name.toUpperCase()+'   /   LEVEL '+chosen.id+' OF '+TOTAL_LEVELS;
+    $('areaNote').textContent='WAVE GOAL: '+goalText(chosen.two).toUpperCase()+'  ·  '+goalText(chosen.three).toUpperCase();
+  }else{
+    $('action').textContent='ENTER '+areaLabel();
+    $('status').textContent='NIGHTFALL   /   '+areaLabel();
+    $('areaNote').textContent=KERALA[area].note;
+  }
+  showBest();renderLevels();
+}
+function setLevel(id){
+  const next=levelFor(id);
+  if(!next||!levelUnlocked(stars,id))return false;
+  mode='level';levelId=id;chosen=next;
+  if(area!==next.area)setArea(next.area);
+  updateMenu();
+  return true;
+}
+function setMode(next){
+  if(started&&running)return;
+  if(next==='level'){
+    mode='level';levelId=chosen?chosen.id:1;
+    if(!setLevel(levelId)){levelId=1;setLevel(1)}
+    openLevels();
+  }else{
+    mode='endless';closeLevels();updateMenu();
+  }
+}
+for(const btn of modeButtons)btn.onclick=()=>{btn.blur();setMode(btn.dataset.mode)};
+$('levelPickBtn').onclick=e=>{e.currentTarget.blur();openLevels()};
+$('levels-close').onclick=e=>{e.currentTarget.blur();closeLevels()};
+$('levels-done').onclick=e=>{e.currentTarget.blur();closeLevels()};
 for(const btn of areaButtons)btn.onclick=()=>{
-  btn.blur();if(started)return;setArea(btn.dataset.area);
+  btn.blur();if(started)return;setArea(btn.dataset.area);updateMenu();
 };
+
+function finishLevel(){
+  if(levelDone||mode!=='level'||!chosen)return;
+  levelDone=true;
+  const accuracy=shots?Math.round(hitShots/shots*100):0;
+  const result={cleared:true,time:runTime,headshots,accuracy,hp,kills,score};
+  const earned=starsFor(chosen,result);
+  if(recordStars(stars,chosen.id,earned))saveStars(localStorage,stars);
+  running=false;shopOpen=false;
+  document.body.classList.remove('playing');
+  document.body.classList.add('dead');
+  $('pause').hidden=true;$('shop').hidden=true;$('shopBtn').hidden=true;$('death').hidden=true;
+  document.exitPointerLock?.();input.reset();sound.active(false);
+  $('complete-title').textContent=chosen.id===TOTAL_LEVELS?'KERALA CLEARED':'LEVEL CLEAR';
+  $('complete-name').textContent='LEVEL '+chosen.id+' · '+chosen.name.toUpperCase()+' · '+KERALA[chosen.area].name.toUpperCase();
+  $('complete-stars').textContent='★'.repeat(earned)+'☆'.repeat(3-earned);
+  $('complete-stars').dataset.stars=String(earned);
+  $('complete-time').textContent=Math.round(runTime)+'s';
+  $('complete-head').textContent=headshots;
+  $('complete-acc').textContent=accuracy+'%';
+  $('complete-score').textContent=score;
+  const goals=$('complete-goals');goals.innerHTML='';
+  for(const [label,goal] of [['Clear all waves',null],['★★ '+goalText(chosen.two),chosen.two],['★★★ '+goalText(chosen.three),chosen.three]]){
+    const met=goal===null||goalMet(goal,result);
+    const row=document.createElement('div');row.className='goal-row'+(met?' met':'');
+    row.textContent=(met?'✓ ':'✗ ')+label;goals.appendChild(row);
+  }
+  const next=levelFor(chosen.id+1);
+  $('complete-next').hidden=!next;
+  $('complete-next').textContent=next?(next.area!==chosen.area?'NEXT AREA · '+KERALA[next.area].name.toUpperCase():'NEXT LEVEL '+next.id):'NEXT';
+  $('complete').hidden=false;
+  $('status').textContent='LEVEL '+chosen.id+' CLEAR  /  '+earned+' STARS';
+  showBest();
+}
+function toMenu(){
+  running=false;started=false;levelDone=false;retryLock=0;
+  document.body.classList.remove('playing','dead','started');
+  $('complete').hidden=true;$('death').hidden=true;$('pause').hidden=true;$('shop').hidden=true;$('shopBtn').hidden=true;shopOpen=false;
+  document.exitPointerLock?.();input.reset();sound.active(false);
+  reset();updateMenu();
+}
+$('complete-next').onclick=e=>{
+  e.currentTarget.blur();
+  const next=levelFor(chosen.id+1);
+  if(!next||!setLevel(next.id))return;
+  $('complete').hidden=true;reset();play(true);
+};
+$('complete-retry').onclick=e=>{e.currentTarget.blur();$('complete').hidden=true;reset();play(true)};
+$('complete-menu').onclick=e=>{e.currentTarget.blur();toMenu()};
+$('death-menu').onclick=e=>{e.currentTarget.blur();toMenu()};
+
 function play(on,mouse=false){
-  if(on&&(!started||!hp))reset();
+  if(on&&levelDone)return;
+  if(on&&(!started||!hp)){reset();sound.chenda()}
   running=on;started=true;
   document.body.classList.toggle('started',started);
-  $('settings').hidden=true;
+  $('settings').hidden=true;$('levels').hidden=true;$('complete').hidden=true;
   if(on)recordBest();
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
@@ -340,9 +475,10 @@ function play(on,mouse=false){
   document.body.classList.toggle('dead',!on&&hp<=0);
   $('death').hidden=on||hp>0;
   input.reset();sound.active(on);
-  if(on)$('status').textContent='NIGHTFALL   /   '+areaLabel();
+  if(on)$('status').textContent=(mode==='level'&&chosen?'LEVEL '+chosen.id+'  /  ':'NIGHTFALL   /   ')+areaLabel();
   if(!on){
     document.exitPointerLock?.();
+    $('death-title').textContent=mode==='level'?'LEVEL FAILED':'YOU DIED';
     $('status').textContent=hp?areaLabel()+' PAUSED':'OVERRUN  /  '+kills+' KILLS  /  '+headshots+' HEADSHOTS';
     $('action').textContent=hp?'RESUME':'TRY AGAIN';
     if(hp<=0){
@@ -384,11 +520,19 @@ function waveCleared(){
 function registerKill(a,head){
   const at=a.mesh.position.clone();
   bodies.add(a,ray.ray.direction);
-  addFloat('+'+killScore(a.kind,head),at.setY(a.kind==='boss'?2.75:a.kind==='tank'?1.95:1.68),head?'#ffb45d':'#fff6e4');
+  const points=killScore(a.kind,head);
+  score+=points;
+  addFloat('+'+points,at.setY(a.kind==='boss'?2.75:a.kind==='tank'?1.95:1.68),head?'#ffb45d':'#fff6e4');
   sound.thud();
   kills++;
   kit.points++;
   recordBest();
+  const fresh=GUN_ORDER.find(id=>unlockedGun(id,wave,kills)&&!unlockedGun(id,wave,kills-1));
+  if(fresh){
+    $('reward').textContent=GUNS[fresh].name+' unlocked';
+    $('effect').textContent='Tap the gun button to switch';
+    notice=2.5;
+  }
   if(head){
     headshots++;headshotPop=1.15;sound.ding();
     if(breakTimer<0&&waveCleared())slowTimer=.5;
@@ -420,7 +564,7 @@ function collide(p){
 function shoot(radius){
   const def=GUNS[gunId],shot=stats;
   fireDelay+=shot.interval;
-  ammo--;
+  ammo--;shots++;
   if(gunId==='shotgun')sound.shotgun();
   else if(gunId==='sniper')sound.sniper();
   else sound.shot();
@@ -432,7 +576,7 @@ function shoot(radius){
   drift+=.009*recoil*(Math.random()-.5)*(1-.7*aim);
   gun.eject(fx);
   shakeAmt=min(1,shakeAmt+.18*recoil);
-  let shotHit='';
+  let shotHit='',zombieHit=false;
   for(let p=0;p<shot.pellets;p++){
     const angle=Math.random()*Math.PI*2,r=radius*shot.spread*Math.sqrt(Math.random());
     center.set(r*cos(angle)*camera.projectionMatrix.elements[0],r*sin(angle)*camera.projectionMatrix.elements[5]);
@@ -476,8 +620,9 @@ function shoot(radius){
       const n=surface.face.normal.clone().transformDirection(surface.object.matrixWorld);
       fx.stamp(surface.point,n,!!lastHit,lastHit?1.15:.36);
     }
-    if(struck)sound.smack();
+    if(struck){sound.smack();zombieHit=true}
   }
+  if(zombieHit)hitShots++;
   if(shotHit){hit=.16;hitType=shotHit}
   if(!ammo)refill();
 }
@@ -501,7 +646,7 @@ function destroyBarrel(barrel){
   for(const a of victims)registerKill(a,false);
   const pd=hypot(player.x-origin.x,player.z-origin.z);
   if(pd<3.5&&hp>0){
-    hp=takeDamage(kit,hp,Math.round(22*(1-pd/4)));deadTime=.3;
+    const before=hp;hp=takeDamage(kit,hp,Math.round(22*(1-pd/4)));hpLost+=before-hp;deadTime=.3;
     sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.5);
   }
   for(const other of street.barrels)
@@ -577,7 +722,7 @@ function animateWalker(a,dt){
     collide(p);
   }else if(running&&d<=1.35&&!a.cool&&!deadTime){
     fromX=p.x;fromZ=p.z;damageTimer=1.05;
-    hp=takeDamage(kit,hp,a.crawl?7:profiles[a.kind].damage);a.cool=1.35;deadTime=.58;sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);
+    const before=hp;hp=takeDamage(kit,hp,a.crawl?7:profiles[a.kind].damage);hpLost+=before-hp;a.cool=1.35;deadTime=.58;sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);
   }
   a.pose(time,running&&d>1?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
 }
@@ -602,6 +747,8 @@ function hud(){
   const waveEl=$('wave'),waveVisible=breakTimer>=0||waveBanner>0;
   waveEl.hidden=!waveVisible;
   if(waveVisible)updateLabel('wave','WAVE '+(breakTimer>=0?wave+1:wave));
+  if(mode==='level'&&chosen)updateLabel('objective','L'+chosen.id+' · WAVE '+min(wave,chosen.waves)+'/'+chosen.waves+' · ★ '+goalText(chosen.two));
+  else updateLabel('objective','ENDLESS · BEST WAVE '+(best.wave||'—'));
   updateLabel('hp',hp);
   $('health').style.transform='scaleX('+hp/100+')';
   $('vitals').classList.toggle('critical',hp<=30);
@@ -619,6 +766,7 @@ function frame(now){
   const dt=started&&!running?0:raw*(running&&slow?SLOW_SCALE:1);
   const real=running?raw:0;
   last=now;time+=dt;
+  if(running&&mode==='level'&&!levelDone)runTime+=real;
   if(!running&&started&&hp<=0&&retryLock>0){
     retryLock=max(0,retryLock-raw);
     if(retryLock<=0)$('retry').disabled=false;
@@ -673,10 +821,13 @@ function frame(now){
     if(breakTimer>=0){
       if(!shopOpen)breakTimer-=real;
       if(breakTimer<=0)beginWave(wave+1);
-    }else{
+    }else if(!levelDone){
       let alive=0;
       for(let i=0;i<waveEnemies(wave);i++)if(horde[i].hp>0)alive++;
-      if(!alive){breakTimer=5;waveBanner=0;openShop()}
+      if(!alive){
+        if(mode==='level'&&chosen&&wave>=chosen.waves)finishLevel();
+        else{breakTimer=5;waveBanner=0;openShop()}
+      }
     }
     navigate();
     for(const crate of street.supplies){
@@ -719,7 +870,6 @@ function frame(now){
 await loading(94);
 frame(last);
 await loading(100);
-$('status').textContent='NIGHTFALL   /   '+areaLabel();
-showBest();
+buildLevelList();updateMenu();
 $('start').disabled=false;
 document.body.classList.add('ready');

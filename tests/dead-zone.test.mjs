@@ -108,6 +108,14 @@ test('shotgun unlocks at wave 3 and sniper at wave 6',()=>{
   assert.equal(unlockedGun('missing',6),false);
 });
 
+test('guns also unlock with kills so level mode can use all three',()=>{
+  assert.equal(unlockedGun('shotgun',1,9),false);
+  assert.equal(unlockedGun('shotgun',1,10),true);
+  assert.equal(unlockedGun('sniper',2,27),false);
+  assert.equal(unlockedGun('sniper',2,28),true);
+  assert.equal(unlockedGun('rifle',1,0),true);
+});
+
 test('waves send 4, 6, then 8 zombies and stay at 8',()=>{
   assert.deepEqual([1,2,3,4,5,9].map(waveCount),[4,6,8,8,8,8]);
 });
@@ -279,20 +287,25 @@ test('sensitivity scales touch look by the chosen factor',()=>{
   assert.ok(Math.abs(Math.abs(fastLook.dx)-Math.abs(slowLook.dx)*1.5)<1e-9);
 });
 
-test('four zombie outfits are assigned across the horde',()=>{
+test('Kerala outfits are assigned across the horde',async()=>{
+  const {OUTFITS}=await import('../street/models.js');
+  assert.deepEqual(OUTFITS,['mundu','saree','khaki','shirt']);
   const ids=[0,1,2,3,4,5,6,7,8].map(i=>outfitFor(['walker','walker','runner','walker','tank','walker','runner','walker','boss'][i],i));
   assert.deepEqual([...new Set(ids)].sort((a,b)=>a-b),[0,1,2,3]);
-  assert.equal(outfitFor('runner',0),1);
-  assert.equal(outfitFor('boss',0),3);
+  assert.equal(OUTFITS[outfitFor('runner',0)],'saree');
+  assert.equal(OUTFITS[outfitFor('boss',0)],'khaki');
+  assert.equal(OUTFITS[outfitFor('tank',0)],'khaki');
+  assert.equal(OUTFITS[outfitFor('walker',0)],'mundu');
+  assert.equal(OUTFITS[outfitFor('walker',1)],'shirt');
 });
 
 test('CC0 sound files are present and small',async()=>{
   const dir=new URL('../assets/audio/',import.meta.url);
   const names=(await readdir(dir)).filter(n=>n.endsWith('.ogg')).sort();
-  assert.deepEqual(names,['explosion.ogg','groan-1.ogg','groan-2.ogg','groan-3.ogg','shot-rifle.ogg','shot-shotgun.ogg','shot-sniper.ogg']);
+  assert.deepEqual(names,['explosion.ogg','frog-1.ogg','frog-2.ogg','groan-1.ogg','groan-2.ogg','groan-3.ogg','rain.ogg','shot-rifle.ogg','shot-shotgun.ogg','shot-sniper.ogg']);
   for(const name of names){
     const info=await stat(new URL(name,dir));
-    assert.ok(info.size>1000&&info.size<40000,name+' should stay small');
+    assert.ok(info.size>1000&&info.size<60000,name+' should stay small');
   }
 });
 
@@ -342,6 +355,83 @@ test('each Kerala area builds with supplies, barrels, lights and clear cover',as
         assert.ok(x>=b.xMin&&x<=b.xMax&&z>=b.zMin&&z<=b.zMax,id+' item must be inside the playable bounds');
     }
   }finally{globalThis.document=prev}
+});
+
+test('Malayalam signs use real Malayalam words and the sound hooks are wired',async()=>{
+  const {SIGNS}=await import('../street/kerala.js');
+  const malayalam=/^[\u0D00-\u0D7F ]+$/;
+  assert.deepEqual(Object.keys(SIGNS).sort(),['auto','backwater','bus','busStop','jetty','munnar','paddy','pump','tea','teaEstate','teaShed']);
+  for(const [key,text] of Object.entries(SIGNS)){
+    assert.match(text,malayalam,key+' must be Malayalam script');
+    assert.ok(text.length>=3,key+' must be a full word');
+  }
+  assert.equal(SIGNS.tea,'ചായക്കട');
+  assert.equal(SIGNS.jetty,'ബോട്ട് ജെട്ടി');
+  assert.equal(SIGNS.pump,'ജലപമ്പ്');
+  const kerala=await readFile(new URL('../street/kerala.js',import.meta.url),'utf8');
+  assert.doesNotMatch(kerala,/signBoard\(root,'[^']*[a-zA-Z]{4,}/,'signs must come from SIGNS');
+  assert.match(kerala,/Domestic LPG gas cylinder/);
+  assert.match(kerala,/function banana\(/);
+  assert.match(kerala,/function tiledRoof\(/);
+  const audio=await readFile(new URL('../street/audio.js',import.meta.url),'utf8');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(audio,/read\('rain'\)/);
+  assert.match(audio,/frog-1/);
+  assert.match(audio,/chenda\(\)/);
+  assert.match(main,/sound\.chenda\(\)/);
+  assert.match(main,/sound\.setAmbience\(/);
+  const {KERALA}=await import('../street/kerala.js');
+  assert.ok(KERALA.backwaters.mods.rain>=1.3);
+  assert.ok(KERALA.backwaters.mods.frog>KERALA.village.mods.frog);
+});
+
+test('20 levels, five per area, boss on every fifth level and 1 to 3 stars',async()=>{
+  const L=await import('../street/levels.js');
+  assert.equal(L.TOTAL_LEVELS,20);
+  assert.equal(L.LEVELS.length,20);
+  assert.deepEqual([...new Set(L.LEVELS.map(l=>l.area))],['village','paddy','backwaters','munnar']);
+  for(const area of L.LEVEL_AREA_ORDER)assert.equal(L.levelsForArea(area).length,5);
+  assert.deepEqual(L.LEVELS.map(l=>l.waves),[1,2,3,4,5,1,2,3,4,5,1,2,3,4,5,1,2,3,4,5]);
+  assert.deepEqual(L.LEVELS.filter(l=>l.boss).map(l=>l.id),[5,10,15,20]);
+  assert.equal(L.levelFor(21),null);
+  for(const lv of L.LEVELS){
+    assert.ok(lv.name.length>2);
+    assert.ok(L.goalText(lv.two).length>3&&L.goalText(lv.three).length>3);
+    assert.equal(L.levelUnlocked(L.emptyStars(),lv.id),lv.id===1);
+  }
+  const level=L.levelFor(2); // headshots 2, hp 60
+  assert.equal(L.starsFor(level,{cleared:false,headshots:9,hp:100}),0);
+  assert.equal(L.starsFor(level,{cleared:true,headshots:0,hp:10}),1);
+  assert.equal(L.starsFor(level,{cleared:true,headshots:3,hp:10}),2);
+  assert.equal(L.starsFor(level,{cleared:true,headshots:0,hp:90}),2);
+  assert.equal(L.starsFor(level,{cleared:true,headshots:3,hp:90}),3);
+  const timed=L.levelFor(1); // time 35, accuracy 40
+  assert.equal(L.starsFor(timed,{cleared:true,time:30,accuracy:50}),3);
+  assert.equal(L.starsFor(timed,{cleared:true,time:60,accuracy:50}),2);
+  assert.equal(L.starsFor(timed,{cleared:true,time:60,accuracy:10}),1);
+  const memory={},store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  const stars=L.starsFrom(store);
+  assert.equal(L.recordStars(stars,1,2),true);
+  assert.equal(L.recordStars(stars,1,1),false);
+  L.saveStars(store,stars);
+  assert.equal(L.starsFrom(store)[1],2);
+  assert.equal(L.levelUnlocked(L.starsFrom(store),2),true);
+  assert.equal(L.levelUnlocked(L.starsFrom(store),3),false);
+  assert.equal(L.totalStars(L.starsFrom(store)),2);
+  L.recordStars(stars,3,3);
+  assert.equal(L.levelUnlocked(stars,4),true);
+  assert.equal(L.levelUnlocked(stars,2),true,'level 2 opens once level 1 has a star');
+  assert.equal(L.levelUnlocked(stars,5),false,'level 5 stays locked until level 4 is cleared');
+  assert.deepEqual(L.starsFrom({getItem(){throw new Error('blocked')}}),L.emptyStars());
+  assert.doesNotThrow(()=>L.saveStars({setItem(){throw new Error('blocked')}},stars));
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(main,/finishLevel\(\)/);
+  assert.match(main,/mode==='level'/);
+  assert.match(html,/id="modePick"/);
+  assert.match(html,/data-mode="endless"/);
+  assert.match(html,/id="complete-stars"/);
+  assert.match(html,/id="levelList"/);
 });
 
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{
