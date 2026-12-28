@@ -12,9 +12,10 @@ import {effects} from './effects.js?v=dz3';
 import {carbine} from './weapon.js?v=dz3';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js';
-import {streetAudio} from './audio.js?v=dz4';
+import {streetAudio} from './audio.js?v=dz5';
 import {controls} from './controls.js?v=dz3';
 import {loadout,upgrades,award,takeDamage} from './upgrades.js';
+import {waveCount,bestFrom,saveBest} from './waves.js?v=dz2';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx, street=city(ctx), gun=carbine(ctx), fx=effects(ctx);
@@ -30,7 +31,11 @@ let serial=0,reserve,kick,drift,heat,velocity=v(),stance=0;
 const gait=movement(velocity),lowerBody=legs(ctx);
 let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
-let time=0,last=performance.now(),notice=0,headshots=0,hitType='';
+let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
+let wave=1,breakTimer=-1,waveBanner=0,retryLock=0,slowTimer=0;
+const SLOW_SCALE=.3;
+let best={wave:0,kills:0};
+try{best=bestFrom(localStorage)}catch{}
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
   sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
@@ -53,6 +58,17 @@ presets.forEach((el,i)=>el.onclick=()=>{
 });
 preset(u.quality.value);
 try{preset(parseInt(localStorage.getItem('dz-quality'),10))}catch{}
+const shakeBtn=$('shake');
+function showShake(){
+  shakeBtn.textContent='Shake: '+(shakeOn?'ON':'OFF');
+  shakeBtn.setAttribute('aria-pressed',String(shakeOn));
+}
+try{shakeOn=localStorage.getItem('dz-shake')!=='0'}catch{}
+showShake();
+shakeBtn.onclick=()=>{
+  shakeOn=!shakeOn;showShake();shakeBtn.blur();
+  try{localStorage.setItem('dz-shake',shakeOn?'1':'0')}catch{}
+};
 
 function spawn(a,x,z,route='street'){
   const profile=profiles[a.kind];
@@ -66,6 +82,31 @@ function spawn(a,x,z,route='street'){
   a.hp=profile.hp;a.cool=0;a.flinch=0;a.fall=0;
   a.speed=profile.speed*(.88+Math.random()*.27+min(.82,kills*.018));
 }
+function showBest(){
+  $('best').textContent='BEST  WAVE '+(best.wave||'—')+'  ·  '+best.kills+' KILLS';
+}
+function recordBest(){
+  let changed=false;
+  if(wave>best.wave){best.wave=wave;changed=true}
+  if(kills>best.kills){best.kills=kills;changed=true}
+  if(changed){try{saveBest(localStorage,best)}catch{}}
+  showBest();
+}
+function beginWave(n){
+  wave=n;breakTimer=-1;waveBanner=2.2;
+  recordBest();
+  const count=waveCount(n);
+  for(let i=0;i<count;i++){
+    const a=horde[i];
+    const [x,z,route]=entry(serial++,player,yaw,street.obstacles,horde);
+    spawn(a,x,z,route);
+    collide(a.mesh.position);
+  }
+  for(let i=count;i<horde.length;i++){
+    const a=horde[i];
+    a.hp=0;a.fall=0;a.mesh.visible=a.shade.visible=false;
+  }
+}
 function reset(){
   player.set(0,1.53,0);
   yaw=step=kills=reload=hit=fireDelay=aim=deadTime=0;
@@ -74,31 +115,53 @@ function reset(){
   for(const crate of street.supplies){crate.visible=true;crate.userData.wait=0}
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   kit=loadout();hp=100;ammo=kit.capacity;
-  headshots=notice=0;pitch=-.035;
-  progress();
+  headshots=notice=headshotPop=shakeAmt=slowTimer=0;pitch=-.035;
+  wave=1;breakTimer=-1;waveBanner=2.2;
+  progress();showBest();
   u.wound.value=u.flash.value=0;
   gun.reset();sound.reset();fx.reset();
-  [[-1.05,-4.35],[1.27,-6.9],[0,-9.6],[-1.52,-12],[1.95,-14],[.74,-16],[-.68,-19],[1,-23]].forEach(([x,z],i)=>{
-    spawn(horde[i],x,z);
-  });
+  const starts=[[-1.05,-4.35],[1.27,-6.9],[0,-9.6],[-1.52,-12],[1.95,-14],[.74,-16],[-.68,-19],[1,-23]];
+  for(let i=0;i<horde.length;i++){
+    const a=horde[i];
+    if(i<waveCount(wave))spawn(a,...starts[i]);
+    else{a.hp=0;a.fall=0;a.down=0;a.mesh.visible=a.shade.visible=false}
+  }
 }
 reset();
 function play(on,mouse=false){
   if(on&&!hp)reset();
   running=on;started=true;
+  if(on)recordBest();
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
   $('pause').hidden=!on;
+  document.body.classList.toggle('dead',!on&&hp<=0);
+  $('death').hidden=on||hp>0;
   input.reset();sound.active(on);
   if(!on){
     document.exitPointerLock?.();
     $('status').textContent=hp?'STREET PAUSED':'OVERRUN  /  '+kills+' KILLS  /  '+headshots+' HEADSHOTS';
     $('action').textContent=hp?'RESUME':'TRY AGAIN';
+    if(hp<=0){
+      recordBest();retryLock=1;
+      $('death-kills').textContent=kills;
+      $('death-headshots').textContent=headshots;
+      $('death-pct').textContent=(kills?Math.round(headshots/kills*100):0)+'%';
+      $('death-wave').textContent=wave;
+      $('death-best').textContent='WAVE '+(best.wave||'—')+' · '+best.kills+' KILLS';
+      $('retry').disabled=true;
+    }
   }else if(mouse){
     try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
 }
 $('start').onclick=e=>{e.target.blur();play(true,e.pointerType==='mouse')};
+$('retry').onclick=e=>{
+  if($('retry').disabled)return;
+  e.currentTarget.blur();
+  retryLock=0;
+  play(true);
+};
 function refill(){
   if(running&&reserve>0&&ammo<kit.capacity&&!reload){reload=kit.reloadTime;sound.click(.72)}
 }
@@ -111,11 +174,19 @@ function progress(){
   $('capacity').textContent=reserve;
 }
 
+function waveCleared(){
+  for(let i=0;i<waveCount(wave);i++)if(horde[i].hp>0)return false;
+  return true;
+}
 function registerKill(a,head){
   bodies.add(a,ray.ray.direction);
   sound.thud();
   kills++;
-  if(head)headshots++;
+  recordBest();
+  if(head){
+    headshots++;headshotPop=1.15;sound.ding();
+    if(breakTimer<0&&waveCleared())slowTimer=.5;
+  }
   fx.stamp(a.mesh.position.clone().setY(.025),v(0,1,0),true,1.6);
   const upgrade=award(kit,kills);
   if(upgrade){
@@ -151,6 +222,7 @@ function shoot(radius){
   kick=min(.158,kick+(.027+heat*.008)*(1-.57*aim)*(1-.24*stance));
   drift+=.009*(Math.random()-.5)*(1-.7*aim);
   gun.eject(fx);
+  shakeAmt=min(1,shakeAmt+.18);
   const hits=trace(horde,ray.ray);
   const limit=kit.targets;
   ray.far=(hits[limit-1]?.distance??85)+5;
@@ -209,11 +281,6 @@ function animateWalker(a,dt){
   const p=a.mesh.position;
   if(a.hp<=0){
     a.fall+=dt;
-    if(a.fall>2.1){
-      spawn(a,...entry(serial++,player,yaw,street.obstacles,horde));
-      collide(p);
-      a.pose(time,.5,0,0,0);
-    }
     return;
   }
   a.down=clamp(a.down+dt*(a.crawl?3:0));
@@ -254,7 +321,7 @@ function animateWalker(a,dt){
     collide(p);
   }else if(running&&d<=1.35&&!a.cool&&!deadTime){
     fromX=p.x;fromZ=p.z;damageTimer=1.05;
-    hp=takeDamage(kit,hp,a.crawl?7:profiles[a.kind].damage);a.cool=1.35;deadTime=.58;sound.hurt();u.wound.value=1;
+    hp=takeDamage(kit,hp,a.crawl?7:profiles[a.kind].damage);a.cool=1.35;deadTime=.58;sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);
   }
   a.pose(time,running&&d>1?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
 }
@@ -275,6 +342,10 @@ function hud(){
   if(reticle.dataset.hit!==marker)reticle.dataset.hit=marker;
   reticle.classList.toggle('zoom',aim>.85);
   $('notice').hidden=notice<=0;
+  $('headshot').hidden=headshotPop<=0;
+  const waveEl=$('wave'),waveVisible=breakTimer>=0||waveBanner>0;
+  waveEl.hidden=!waveVisible;
+  if(waveVisible)updateLabel('wave','WAVE '+(breakTimer>=0?wave+1:wave));
   updateLabel('hp',hp);
   $('health').style.transform='scaleX('+hp/100+')';
   $('vitals').classList.toggle('critical',hp<=30);
@@ -286,8 +357,16 @@ function hud(){
 }
 let fpsCount=0,fpsTime=0;
 function frame(now){
-  const elapsed=(now-last)/1000,dt=started&&!running?0:clamp(elapsed,0,.083);
+  const elapsed=(now-last)/1000,raw=clamp(elapsed,0,.083);
+  let slow=false;
+  if(running&&slowTimer>0){slowTimer=max(0,slowTimer-raw);slow=slowTimer>0}
+  const dt=started&&!running?0:raw*(running&&slow?SLOW_SCALE:1);
+  const real=running?raw:0;
   last=now;time+=dt;
+  if(!running&&started&&hp<=0&&retryLock>0){
+    retryLock=max(0,retryLock-raw);
+    if(retryLock<=0)$('retry').disabled=false;
+  }
   const active=running?dt:0;
   const {dx,dy,x,z,fire,aim:zoom,sprint,crouch}=input.sample(active,fireDelay<=active||reload>0);
   // Resolve the current look direction before raycasting even during a burst.
@@ -312,25 +391,18 @@ function frame(now){
   u.flash.value=max(0,u.flash.value-dt*18);
   heat=max(0,heat-active*.92);
   kick*=Math.exp(-active*4.6);drift*=Math.exp(-active*5);
-  camera.rotation.set(pitch+kick+.039*u.wound.value,yaw+drift,.033*u.wound.value);
-  deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);
+  shakeAmt*=Math.exp(-active*9);
+  const tremble=shakeOn?shakeAmt:0;
+  camera.rotation.set(pitch+kick+.039*u.wound.value+sin(time*67)*.014*tremble,
+    yaw+drift+sin(time*83+1.7)*.011*tremble,
+    .033*u.wound.value+sin(time*71+3.1)*.008*tremble);
+  deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);waveBanner=max(0,waveBanner-real);
   // Carry fractional cooldown across frames for a steady fire rate at low FPS.
   fireDelay=fire&&fireDelay>0?fireDelay-active:max(0,fireDelay-active);
   if(reload){
     reload=max(0,reload-active);
     if(reload<kit.reloadTime*.34&&reload+active>=kit.reloadTime*.34)sound.click(1.12);
     if(!reload){[ammo,reserve]=refillMagazine(ammo,reserve,kit.capacity);sound.click(.92)}
-  }
-  if(running){
-    navigate();
-    for(const crate of street.supplies){
-      if(!crate.visible){crate.userData.wait-=active;crate.visible=crate.userData.wait<=0;continue}
-      if(reserve>=144||Math.hypot(player.x-crate.position.x,player.z-crate.position.z)>1.28)continue;
-      const gained=min(36,144-reserve);
-      reserve+=gained;crate.visible=false;crate.userData.wait=24;
-      $('reward').textContent='Ammo cache';$('effect').textContent='+'+gained+' reserve rounds';notice=1.6;
-      sound.click(1.4);if(!ammo)refill();
-    }
   }
   for(const a of horde)animateWalker(a,running?dt:dt*.36);
   if(!hp&&running)play(false);
@@ -345,6 +417,25 @@ function frame(now){
     clamp(dx*.056,-.02,.02),clamp(dy*.056,-.02,.02));
   sound.update(active,speed,hp,stance>.5);
   fx.update(dt,time);weather(dt);
+  if(running){
+    if(breakTimer>=0){
+      breakTimer-=real;
+      if(breakTimer<=0)beginWave(wave+1);
+    }else{
+      let alive=0;
+      for(let i=0;i<waveCount(wave);i++)if(horde[i].hp>0)alive++;
+      if(!alive){breakTimer=5;waveBanner=0}
+    }
+    navigate();
+    for(const crate of street.supplies){
+      if(!crate.visible){crate.userData.wait-=active;crate.visible=crate.userData.wait<=0;continue}
+      if(reserve>=144||Math.hypot(player.x-crate.position.x,player.z-crate.position.z)>1.28)continue;
+      const gained=min(36,144-reserve);
+      reserve+=gained;crate.visible=false;crate.userData.wait=24;
+      $('reward').textContent='Ammo cache';$('effect').textContent='+'+gained+' reserve rounds';notice=1.6;
+      sound.click(1.4);if(!ammo)refill();
+    }
+  }
   if(running){
     if(elapsed>0&&elapsed<1){
       fpsTime+=elapsed;fpsCount++;
@@ -362,5 +453,6 @@ function frame(now){
 }
 frame(last);
 $('status').textContent='NIGHTFALL   /   SURVIVAL';
+showBest();
 $('start').disabled=false;
 document.body.classList.add('ready');

@@ -54,6 +54,7 @@ export function streetAudio(camera,horde,button){
       groans:[groan(72),groan(92),groan(57)],
       hurt:sample(.34,(t,n,l,m)=>(Math.sin(tau*(175*t-130*t*t))+.5*Math.sin(tau*(350*t-260*t*t))+1.4*m)*Math.exp(-9*t)*Math.min(1,t*60)),
       smack:sample(.17,(t,n,l,m)=>(3.2*l+m)*Math.exp(-30*t)+n*.35*Math.exp(-90*t)),
+      ding:sample(.42,(t,n)=>(Math.sin(tau*1318.5*t)+.42*Math.sin(tau*2637*t)+.18*Math.sin(tau*3951*t))*Math.exp(-10*t)*(1-Math.exp(-t*120))),
       thud:sample(.4,(t,n,l)=>(Math.sin(tau*62*t)*.9+2.5*l)*Math.exp(-13*t)),
       snarl:sample(.7,(t,n,l,m)=>{
         const f=tau*(115*t+70*t*t);
@@ -117,6 +118,7 @@ export function streetAudio(camera,horde,button){
     storm(){thunder=.45},
     hurt(){if(ac)one(clips.hurt,.7,.9+Math.random()*.2)},
     smack(){if(ac)one(clips.smack,.6,.85+Math.random()*.3)},
+    ding(){if(ac)one(clips.ding,.62)},
     thud(){if(ac)one(clips.thud,.65,.9+Math.random()*.2,.45)},
     snarl(actor){
       if(!ac||!enabled||muted)return;

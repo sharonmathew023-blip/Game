@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {award,loadout,takeDamage} from '../street/upgrades.js';
 import {controls} from '../street/controls.js';
+import {waveCount,bestFrom,saveBest} from '../street/waves.js';
 
 test('milestones apply exactly once and a new run starts fresh',()=>{
   const kit=loadout(), earned=[];
@@ -20,6 +21,22 @@ test('milestones apply exactly once and a new run starts fresh',()=>{
   assert.deepEqual(kit,{capacity:60,reloadTime:.88,damage:2,armor:0,heal:4,interval:.1,targets:2,level:8});
   assert.equal(loadout().capacity,24);
   assert.equal(loadout().level,0);
+});
+
+test('waves send 4, 6, then 8 zombies and stay at 8',()=>{
+  assert.deepEqual([1,2,3,4,5,9].map(waveCount),[4,6,8,8,8,8]);
+});
+
+test('best wave and kills survive a bad or blocked store',()=>{
+  const memory={'dz-best-wave':'4','dz-best-kills':'57'};
+  const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  assert.deepEqual(bestFrom(store),{wave:4,kills:57});
+  saveBest(store,{wave:6,kills:120});
+  assert.deepEqual(bestFrom(store),{wave:6,kills:120});
+  const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
+  assert.deepEqual(bestFrom(blocked),{wave:0,kills:0});
+  assert.doesNotThrow(()=>saveBest(blocked,{wave:2,kills:8}));
+  assert.deepEqual(bestFrom({getItem:()=> 'oops'}),{wave:0,kills:0});
 });
 
 function element(){
