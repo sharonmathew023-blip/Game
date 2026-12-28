@@ -15,6 +15,7 @@ import {entry,profiles} from './spawns.js';
 import {streetAudio} from './audio.js?v=dz5';
 import {controls} from './controls.js?v=dz3';
 import {loadout,upgrades,award,takeDamage} from './upgrades.js';
+import {waveCount} from './waves.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx, street=city(ctx), gun=carbine(ctx), fx=effects(ctx);
@@ -31,6 +32,7 @@ const gait=movement(velocity),lowerBody=legs(ctx);
 let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
 let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
+let wave=1,breakTimer=-1,waveBanner=0;
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
   sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
@@ -77,6 +79,20 @@ function spawn(a,x,z,route='street'){
   a.hp=profile.hp;a.cool=0;a.flinch=0;a.fall=0;
   a.speed=profile.speed*(.88+Math.random()*.27+min(.82,kills*.018));
 }
+function beginWave(n){
+  wave=n;breakTimer=-1;waveBanner=2.2;
+  const count=waveCount(n);
+  for(let i=0;i<count;i++){
+    const a=horde[i];
+    const [x,z,route]=entry(serial++,player,yaw,street.obstacles,horde);
+    spawn(a,x,z,route);
+    collide(a.mesh.position);
+  }
+  for(let i=count;i<horde.length;i++){
+    const a=horde[i];
+    a.hp=0;a.fall=0;a.mesh.visible=a.shade.visible=false;
+  }
+}
 function reset(){
   player.set(0,1.53,0);
   yaw=step=kills=reload=hit=fireDelay=aim=deadTime=0;
@@ -86,12 +102,16 @@ function reset(){
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   kit=loadout();hp=100;ammo=kit.capacity;
   headshots=notice=headshotPop=shakeAmt=0;pitch=-.035;
+  wave=1;breakTimer=-1;waveBanner=2.2;
   progress();
   u.wound.value=u.flash.value=0;
   gun.reset();sound.reset();fx.reset();
-  [[-1.05,-4.35],[1.27,-6.9],[0,-9.6],[-1.52,-12],[1.95,-14],[.74,-16],[-.68,-19],[1,-23]].forEach(([x,z],i)=>{
-    spawn(horde[i],x,z);
-  });
+  const starts=[[-1.05,-4.35],[1.27,-6.9],[0,-9.6],[-1.52,-12],[1.95,-14],[.74,-16],[-.68,-19],[1,-23]];
+  for(let i=0;i<horde.length;i++){
+    const a=horde[i];
+    if(i<waveCount(wave))spawn(a,...starts[i]);
+    else{a.hp=0;a.fall=0;a.down=0;a.mesh.visible=a.shade.visible=false}
+  }
 }
 reset();
 function play(on,mouse=false){
@@ -221,11 +241,6 @@ function animateWalker(a,dt){
   const p=a.mesh.position;
   if(a.hp<=0){
     a.fall+=dt;
-    if(a.fall>2.1){
-      spawn(a,...entry(serial++,player,yaw,street.obstacles,horde));
-      collide(p);
-      a.pose(time,.5,0,0,0);
-    }
     return;
   }
   a.down=clamp(a.down+dt*(a.crawl?3:0));
@@ -288,6 +303,9 @@ function hud(){
   reticle.classList.toggle('zoom',aim>.85);
   $('notice').hidden=notice<=0;
   $('headshot').hidden=headshotPop<=0;
+  const waveEl=$('wave'),waveVisible=breakTimer>=0||waveBanner>0;
+  waveEl.hidden=!waveVisible;
+  if(waveVisible)updateLabel('wave','WAVE '+(breakTimer>=0?wave+1:wave));
   updateLabel('hp',hp);
   $('health').style.transform='scaleX('+hp/100+')';
   $('vitals').classList.toggle('critical',hp<=30);
@@ -330,7 +348,7 @@ function frame(now){
   camera.rotation.set(pitch+kick+.039*u.wound.value+sin(time*67)*.014*tremble,
     yaw+drift+sin(time*83+1.7)*.011*tremble,
     .033*u.wound.value+sin(time*71+3.1)*.008*tremble);
-  deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);
+  deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);waveBanner=max(0,waveBanner-active);
   // Carry fractional cooldown across frames for a steady fire rate at low FPS.
   fireDelay=fire&&fireDelay>0?fireDelay-active:max(0,fireDelay-active);
   if(reload){
@@ -339,6 +357,14 @@ function frame(now){
     if(!reload){[ammo,reserve]=refillMagazine(ammo,reserve,kit.capacity);sound.click(.92)}
   }
   if(running){
+    if(breakTimer>=0){
+      breakTimer-=active;
+      if(breakTimer<=0)beginWave(wave+1);
+    }else{
+      let alive=0;
+      for(let i=0;i<waveCount(wave);i++)if(horde[i].hp>0)alive++;
+      if(!alive){breakTimer=5;waveBanner=0}
+    }
     navigate();
     for(const crate of street.supplies){
       if(!crate.visible){crate.userData.wait-=active;crate.visible=crate.userData.wait<=0;continue}
