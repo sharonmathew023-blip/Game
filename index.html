@@ -17,7 +17,7 @@ canvas,aside{position:fixed;inset:0;width:100%;height:100%}
 aside{pointer-events:none;background:linear-gradient(0deg,#020707db,transparent 47%),linear-gradient(36deg,#050807bb,transparent 52%),linear-gradient(#02060584,transparent 18%)}
 .playing aside{background:linear-gradient(#020606aa,transparent 20%,transparent 74%,#020607af)}
 header,footer,section{position:absolute;left:var(--left);right:var(--right);display:flex;align-items:center;gap:12px}
-header{top:var(--top);align-items:flex-start}
+header{top:var(--top);align-items:flex-start;z-index:4}
 footer{bottom:var(--bottom);justify-content:space-between;align-items:flex-end}
 button,a{pointer-events:auto;color:inherit;font:inherit;border:1px solid #dedfcd65;padding:11px;background:#0a111186;cursor:pointer;letter-spacing:1px;text-decoration:none;border-radius:3px}
 button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -138,6 +138,19 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 @media(max-width:400px) and (max-height:480px){
   #quality{top:65px;bottom:auto}#touch #fire{width:68px}
 }
+
+#death{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3vh,30px);padding:calc(var(--top) + 46px) var(--left) var(--bottom);text-align:center;background:radial-gradient(circle at 50% 38%,#0a1414f5,#020606fc 72%);pointer-events:auto}
+#death[hidden]{display:none!important}
+#death h2{margin:0;font:1000 clamp(44px,14vw,108px)/.9 Arial,sans-serif;letter-spacing:-.055em;color:#ff5f45;text-shadow:0 4px 24px #000,0 0 32px #ff3c2633}
+#death-stats{display:grid;grid-template-columns:1fr 1fr;gap:clamp(9px,2.2vh,18px) clamp(9px,3vw,16px);width:min(370px,100%)}
+#death-stats div{display:flex;flex-direction:column;gap:4px;border:1px solid #ffffff1c;background:#ffffff08;padding:clamp(8px,1.8vh,15px) 10px;border-radius:4px}
+#death-stats .wide{grid-column:1/-1}
+#death-stats span{font-size:10px;letter-spacing:.18em;color:#9eaaa4}
+#death-stats strong{font:900 clamp(20px,5.6vw,34px)/1.05 Arial,sans-serif;color:#fff6e4}
+#death-stats .wide strong{font-size:clamp(16px,4.6vw,24px);color:var(--gold)}
+#retry{width:min(320px,84vw);min-height:clamp(56px,9vh,68px);display:flex;align-items:center;justify-content:center;background:var(--gold);color:#14150f;border:0;border-radius:4px;font:900 clamp(17px,4.8vw,24px) Arial,sans-serif;letter-spacing:.12em;text-shadow:none}
+#retry:disabled{opacity:.38;cursor:default}
+.dead #classic,.dead #quality,.dead #shake,.dead section,.dead #touch{display:none!important}
 </style>
 </head>
 <body>
@@ -190,6 +203,17 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
       <svg viewBox="0 0 32 32"><g transform="rotate(38 16 16)"><path d="M11 13v12h10V13zM12 13Q12 5 16 2Q20 5 20 13M11 29h10"/></g></svg>FIRE
     </button>
   </div>
+  <div id="death" hidden role="dialog" aria-modal="true" aria-labelledby="death-title">
+    <h2 id="death-title">YOU DIED</h2>
+    <div id="death-stats">
+      <div><span>KILLS</span><strong id="death-kills">0</strong></div>
+      <div><span>HEADSHOTS</span><strong id="death-headshots">0</strong></div>
+      <div><span>HEADSHOT %</span><strong id="death-pct">0%</strong></div>
+      <div><span>WAVE</span><strong id="death-wave">1</strong></div>
+      <div class="wide"><span>BEST</span><strong id="death-best">WAVE 1 · 0 KILLS</strong></div>
+    </div>
+    <button id="retry" disabled>RETRY</button>
+  </div>
   <footer class="hud">
     <div id="vitals"><div id="armor"></div><strong id="hp">100</strong> HP<span class="track"><i id="health"></i></span><span class="track"><i id="stamina"></i></span></div>
     <button id="reload" aria-label="Reload">
@@ -199,5 +223,5 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz9"></script>
+<script type="module" src="street/main.js?v=dz10"></script>
 </body></html>

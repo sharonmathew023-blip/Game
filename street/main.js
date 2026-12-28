@@ -32,7 +32,7 @@ const gait=movement(velocity),lowerBody=legs(ctx);
 let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
 let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
-let wave=1,breakTimer=-1,waveBanner=0;
+let wave=1,breakTimer=-1,waveBanner=0,retryLock=0;
 let best={wave:0,kills:0};
 try{best=bestFrom(localStorage)}catch{}
 const input=controls({
@@ -134,16 +134,33 @@ function play(on,mouse=false){
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
   $('pause').hidden=!on;
+  document.body.classList.toggle('dead',!on&&hp<=0);
+  $('death').hidden=on||hp>0;
   input.reset();sound.active(on);
   if(!on){
     document.exitPointerLock?.();
     $('status').textContent=hp?'STREET PAUSED':'OVERRUN  /  '+kills+' KILLS  /  '+headshots+' HEADSHOTS';
     $('action').textContent=hp?'RESUME':'TRY AGAIN';
+    if(hp<=0){
+      recordBest();retryLock=1;
+      $('death-kills').textContent=kills;
+      $('death-headshots').textContent=headshots;
+      $('death-pct').textContent=(kills?Math.round(headshots/kills*100):0)+'%';
+      $('death-wave').textContent=wave;
+      $('death-best').textContent='WAVE '+(best.wave||'—')+' · '+best.kills+' KILLS';
+      $('retry').disabled=true;
+    }
   }else if(mouse){
     try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
 }
 $('start').onclick=e=>{e.target.blur();play(true,e.pointerType==='mouse')};
+$('retry').onclick=e=>{
+  if($('retry').disabled)return;
+  e.currentTarget.blur();
+  retryLock=0;
+  play(true);
+};
 function refill(){
   if(running&&reserve>0&&ammo<kit.capacity&&!reload){reload=kit.reloadTime;sound.click(.72)}
 }
@@ -332,8 +349,13 @@ function hud(){
 }
 let fpsCount=0,fpsTime=0;
 function frame(now){
-  const elapsed=(now-last)/1000,dt=started&&!running?0:clamp(elapsed,0,.083);
+  const elapsed=(now-last)/1000,raw=clamp(elapsed,0,.083);
+  const dt=started&&!running?0:raw;
   last=now;time+=dt;
+  if(!running&&started&&hp<=0&&retryLock>0){
+    retryLock=max(0,retryLock-raw);
+    if(retryLock<=0)$('retry').disabled=false;
+  }
   const active=running?dt:0;
   const {dx,dy,x,z,fire,aim:zoom,sprint,crouch}=input.sample(active,fireDelay<=active||reload>0);
   // Resolve the current look direction before raycasting even during a burst.
