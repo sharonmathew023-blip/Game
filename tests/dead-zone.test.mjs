@@ -285,10 +285,55 @@ test('settings clamp volume and sensitivity and survive bad storage',()=>{
   const memory={};
   const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
   saveSettings(store,{volume:.35,sensitivity:1.6});
-  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6});
+  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true});
   const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
-  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1});
+  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true});
   assert.doesNotThrow(()=>saveSettings(blocked,{volume:.5,sensitivity:2}));
+});
+
+test('radar preference defaults on, persists off and survives other settings changes',()=>{
+  const memory={};
+  const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  assert.equal(settingsFrom(store).radar,true);
+  saveSettings(store,{volume:0,sensitivity:1,radar:false});
+  assert.equal(settingsFrom(store).radar,false);
+  saveSettings(store,{volume:.3,sensitivity:1.5});
+  assert.equal(settingsFrom(store).radar,false);
+  saveSettings(store,{volume:.3,sensitivity:1.5,radar:true});
+  assert.equal(settingsFrom(store).radar,true);
+  memory['dz-radar']='invalid';
+  assert.equal(settingsFrom(store).radar,true);
+});
+
+test('radar puts enemies in front at the top and never mirrors left or right',async()=>{
+  // Load the pure projection helper without booting the WebGL game.
+  const source=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const fn=source.match(/function radarOffset\(dx,dz,c,s\)\{[^}]+\}/)[0];
+  const offset=new Function(fn+'; return radarOffset;')();
+  const near=(actual,expected)=>actual.forEach((n,i)=>assert.ok(Math.abs(n-expected[i])<1e-8));
+  for(const yaw of [0,Math.PI/2,Math.PI,Math.PI*1.5,.65,-2.1]){
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    near(offset(-10*s,-10*c,c,s),[0,-10]);
+    near(offset(10*c,-10*s,c,s),[10,0]);
+    near(offset(10*s,10*c,c,s),[0,10]);
+    near(offset(-10*c,10*s,c,s),[-10,0]);
+  }
+});
+
+test('radar filters hidden, dead and distant enemies and limits drawing to 10 Hz',async()=>{
+  const source=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const radar=source.slice(source.indexOf('function radarOffset('),source.indexOf('function hud(){'));
+  const arcs=[],dots=[];
+  const g={clearRect(){arcs.length=0},beginPath(){},arc(x,y,r){arcs.push([x,y,r])},moveTo(){},lineTo(){},closePath(){},fill(){if(this.fillStyle==='#ff725e'||this.fillStyle==='#ffb45d')dots.push(arcs.at(-1))},stroke(){}};
+  const enemy=(x,z,hp=1,visible=true,kind='walker')=>({hp,kind,mesh:{visible,position:{x,z}}});
+  const horde=[enemy(0,-15),enemy(0,15,1,true,'boss'),enemy(10,0,0),enemy(-10,0,1,false),enemy(0,-31)];
+  const make=new Function('radarCtx','horde','camera','player','let radarEnabled=true,radarNext=0;'+radar+'; return {drawRadar,off(){radarEnabled=false}};');
+  const {drawRadar,off}=make(g,horde,{rotation:{y:0}},{x:0,z:0});
+  drawRadar(0);
+  assert.deepEqual(dots,[[96,53,5],[96,139,7]]);
+  drawRadar(50);assert.equal(dots.length,2);
+  drawRadar(100);assert.equal(dots.length,4);
+  off();drawRadar(200);assert.equal(dots.length,4);
 });
 
 test('sensitivity scales touch look by the chosen factor',()=>{
@@ -691,7 +736,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v3'/);
+  assert.match(sw,/const VERSION='dz-v4'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -706,7 +751,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz30'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz31'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){

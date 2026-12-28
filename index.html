@@ -85,6 +85,8 @@ h1{font:1000 clamp(42px,min(9.8vh,13.8vw),106px)/.88 Arial,sans-serif;letter-spa
 #settings-close{height:36px;padding:0 12px;font-size:10px}
 .setting{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;font-size:10px;letter-spacing:.13em;color:#d6d8ce}
 .setting input[type=range]{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--gold);pointer-events:auto;touch-action:pan-x;background:transparent}
+#radar-toggle{min-width:64px;min-height:40px;touch-action:manipulation}
+#radar-toggle[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 .setting span{color:var(--gold);font-size:11px;letter-spacing:.04em;min-width:44px;text-align:right}
 .settingColumn{display:flex;flex-direction:column;gap:8px;font-size:10px;letter-spacing:.13em;color:#d6d8ce}
 #qualityPick{display:flex}
@@ -100,6 +102,13 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 [hidden]{display:none!important}
 .playing .hud{display:block}
 .playing footer.hud{display:flex}
+#radar{position:absolute;top:calc(var(--top) + 52px);right:max(var(--right),7vw);width:108px;height:auto;aspect-ratio:1;pointer-events:none}
+@media(any-pointer:coarse),(max-width:700px){
+  #radar{width:clamp(0px,calc(100vh - var(--top) - max(16vh,calc(var(--bottom) + 94px)) - clamp(78px,21vmin,112px) - 60px),96px)}
+}
+@media(max-width:520px){
+  #radar{width:clamp(0px,calc(79vh - var(--top) - clamp(78px,21vmin,112px) - 60px),96px)}
+}
 #tally{min-width:154px;line-height:1.3;font-size:11px;letter-spacing:.07em}
 #kills{font:900 20px Arial,sans-serif}
 #next{color:var(--gold);margin-top:3px;text-transform:uppercase}
@@ -388,6 +397,7 @@ code{font-family:monospace}
     <button id="shake" aria-pressed="true">Shake: ON</button>
     <button id="pause" hidden aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18"><path stroke-width="3" d="M6 3v12M12 3v12"/></svg></button>
   </header>
+  <canvas class="hud" id="radar" width="192" height="192" aria-label="Enemy radar, 30 metre range. Up is forward." hidden></canvas>
   <section>
     <div class="menu-info">
       <div id="pwaStatus" class="pwa-status" hidden><span id="pwaText"></span><button id="pwaUpdate">RELOAD</button></div>
@@ -429,6 +439,7 @@ code{font-family:monospace}
       <div id="settings-head"><h2 id="settings-title">SETTINGS</h2><button id="settings-close">CLOSE</button></div>
       <label class="setting">VOLUME<input id="volume" type="range" min="0" max="100" step="1" value="80"><span id="volume-val">80%</span></label>
       <label class="setting">SENSITIVITY<input id="sens" type="range" min="40" max="220" step="5" value="100"><span id="sens-val">1.0x</span></label>
+      <div class="setting"><label for="radar-toggle">ENEMY RADAR</label><button id="radar-toggle" type="button" aria-label="Enemy radar" aria-pressed="true">ON</button></div>
       <div class="settingColumn"><span>GRAPHICS QUALITY</span><div id="qualityPick" role="group" aria-label="Graphics quality"><button data-quality="0">LOW</button><button data-quality="1">MEDIUM</button><button data-quality="2">HIGH</button></div></div>
       <button id="settingsDone">DONE</button>
     </div>
@@ -596,5 +607,5 @@ code{font-family:monospace}
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz30"></script>
+<script type="module" src="street/main.js?v=dz31"></script>
 </body></html>

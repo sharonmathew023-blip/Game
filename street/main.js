@@ -20,7 +20,7 @@ import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz4';
 import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz2';
 import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles,unlockedAreas,firstLevelOfArea} from './progress.js?v=dz3';
 import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,pullProfile,pushProfile,submitScore,fetchTop,fetchFriends,addFriend,removeFriend,friendBoard} from './cloud.js?v=dz2';
-import {settingsFrom,saveSettings} from './settings.js?v=dz1';
+import {settingsFrom,saveSettings} from './settings.js?v=dz2';
 import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
@@ -59,7 +59,9 @@ const horde=['walker','walker','runner','walker','tank','walker','runner','walke
 
 await loading(80);
 const savedSettings=settingsFrom(localStorage);
-let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity;
+let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity,radarEnabled=savedSettings.radar;
+const radarCanvas=$('radar'),radarCtx=radarCanvas.getContext('2d');
+let radarNext=0;
 const sound=streetAudio(camera,horde,$("audio"));
 sound.setVolume(volume);
 sound.setAmbience(KERALA[area].mods.frog??1);
@@ -132,21 +134,30 @@ presets.forEach((el,i)=>el.onclick=()=>{
 });
 preset(u.quality.value);
 try{preset(parseInt(localStorage.getItem('dz-quality'),10))}catch{}
-const volumeInput=$('volume'),volumeVal=$('volume-val'),sensInput=$('sens'),sensVal=$('sens-val');
+const volumeInput=$('volume'),volumeVal=$('volume-val'),sensInput=$('sens'),sensVal=$('sens-val'),radarToggle=$('radar-toggle');
+function persistSettings(){saveSettings(localStorage,{volume,sensitivity,radar:radarEnabled})}
+function syncRadar(){
+  radarToggle.textContent=radarEnabled?'ON':'OFF';
+  radarToggle.setAttribute('aria-pressed',String(radarEnabled));
+  radarCanvas.hidden=!radarEnabled||!radarCtx;
+  radarNext=0;
+}
+radarToggle.onclick=()=>{radarEnabled=!radarEnabled;syncRadar();persistSettings()};
 function syncSettings(){
   volumeInput.value=String(Math.round(volume*100));volumeVal.textContent=Math.round(volume*100)+'%';
   sensInput.value=String(Math.round(sensitivity*100));sensVal.textContent=sensitivity.toFixed(1)+'x';
+  syncRadar();
 }
 function setVolume(value){
   volume=Math.min(1,Math.max(0,value));
-  sound.setVolume(volume);syncSettings();saveSettings(localStorage,{volume,sensitivity});
+  sound.setVolume(volume);syncSettings();persistSettings();
 }
 function setSensitivity(value){
   sensitivity=Math.min(2.2,Math.max(.4,value));
-  syncSettings();saveSettings(localStorage,{volume,sensitivity});
+  syncSettings();persistSettings();
 }
-volumeInput.oninput=()=>{volume=Math.min(1,Math.max(0,Number(volumeInput.value)/100));volumeVal.textContent=Math.round(volume*100)+'%';sound.setVolume(volume);saveSettings(localStorage,{volume,sensitivity})};
-sensInput.oninput=()=>{sensitivity=Math.min(2.2,Math.max(.4,Number(sensInput.value)/100));sensVal.textContent=sensitivity.toFixed(1)+'x';saveSettings(localStorage,{volume,sensitivity})};
+volumeInput.oninput=()=>{volume=Math.min(1,Math.max(0,Number(volumeInput.value)/100));volumeVal.textContent=Math.round(volume*100)+'%';sound.setVolume(volume);persistSettings()};
+sensInput.oninput=()=>{sensitivity=Math.min(2.2,Math.max(.4,Number(sensInput.value)/100));sensVal.textContent=sensitivity.toFixed(1)+'x';persistSettings()};
 volumeInput.onchange=sensInput.onchange=()=>syncSettings();
 function openSettings(){
   if(running)return;
@@ -818,6 +829,7 @@ function play(on,mouse=false){
   if(on)recordBest();
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
+  if(on)radarNext=0;
   $('pause').hidden=!on;
   document.body.classList.toggle('dead',!on&&hp<=0);
   $('death').hidden=on||hp>0;
@@ -1085,6 +1097,36 @@ function updateLabel(id,value){
   const label=$(id),text=String(value);
   if(label.textContent!==text)label.textContent=text;
 }
+// Three.js looks along -Z at yaw zero. Rotate world deltas into camera space;
+// canvas Y increases downwards, so forward enemies must have a negative Y.
+function radarOffset(dx,dz,c,s){
+  return [dx*c-dz*s,dx*s+dz*c];
+}
+function drawRadar(now){
+  if(!radarEnabled||!radarCtx||now<radarNext)return;
+  radarNext=now+100; // 10 Hz, no WebGL pass or per-enemy DOM elements.
+  const g=radarCtx,C=96,R=86,range=30;
+  g.clearRect(0,0,192,192);
+  g.beginPath();g.arc(C,C,94,0,Math.PI*2);
+  g.fillStyle='rgba(6,19,17,.84)';g.fill();
+  g.lineWidth=2;g.strokeStyle='#8ee0c6';g.stroke();
+  g.beginPath();g.arc(C,C,R,0,Math.PI*2);
+  g.moveTo(C+R/2,C);g.arc(C,C,R/2,0,Math.PI*2);
+  g.moveTo(C-R,C);g.lineTo(C+R,C);
+  g.moveTo(C,C-R);g.lineTo(C,C+R);
+  g.lineWidth=1;g.strokeStyle='rgba(142,224,198,.3)';g.stroke();
+  const c=Math.cos(camera.rotation.y),s=Math.sin(camera.rotation.y);
+  for(const a of horde){
+    if(a.hp<=0||!a.mesh.visible)continue;
+    const dx=a.mesh.position.x-player.x,dz=a.mesh.position.z-player.z;
+    if(dx*dx+dz*dz>range*range)continue;
+    const [x,y]=radarOffset(dx,dz,c,s);
+    g.beginPath();g.arc(C+x*R/range,C+y*R/range,a.kind==='boss'?7:5,0,Math.PI*2);
+    g.fillStyle=a.kind==='boss'?'#ffb45d':'#ff725e';g.fill();
+  }
+  g.beginPath();g.moveTo(C,C-10);g.lineTo(C+7,C+7);g.lineTo(C,C+4);g.lineTo(C-7,C+7);g.closePath();
+  g.fillStyle='#f5fffa';g.fill();
+}
 function hud(){
   if($('rankLine'))updateLabel('rankLine',rankFor(profile.xp).name.toUpperCase()+' · '+profile.xp+' XP');
   const arrow=$('damage');
@@ -1224,7 +1266,7 @@ function frame(now){
     $('stamina').style.transform='scaleX('+stamina+')';
     $('stamina').classList.toggle('tired',tired);
     $('reticle').style.setProperty('--bloom',String(1+min(1.2,radius*13)));
-    hud();
+    hud();drawRadar(now);
   }
   ctx.render(time,elapsed);
   requestAnimationFrame(frame);
