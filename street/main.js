@@ -9,16 +9,18 @@ import {hitZones,trace} from './hits.js';
 import {movement,legs} from './body.js';
 import {storm} from './storm.js';
 import {effects} from './effects.js?v=dz3';
-import {carbine} from './weapon.js?v=dz3';
+import {armory} from './weapon.js?v=dz4';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js';
-import {streetAudio} from './audio.js?v=dz5';
+import {streetAudio} from './audio.js?v=dz6';
 import {controls} from './controls.js?v=dz3';
-import {loadout,upgrades,award,takeDamage} from './upgrades.js';
+import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,bestFrom,saveBest} from './waves.js?v=dz2';
+import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz2';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
-const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx, street=city(ctx), gun=carbine(ctx), fx=effects(ctx);
+const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx, street=city(ctx), weapons=armory(ctx), fx=effects(ctx);
+let gun=weapons.rifle;
 const models=await loadModels(),bodies=ragdolls(ctx.scene);
 const horde=['walker','walker','runner','walker','tank','walker','runner','walker'].map((kind,i)=>
   models[kind]?zombie(ctx,street,i,kind,models[kind]):Object.assign(infected(ctx,street,i),{kind}));
@@ -32,7 +34,8 @@ const gait=movement(velocity),lowerBody=legs(ctx);
 let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
 let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
-let wave=1,breakTimer=-1,waveBanner=0,retryLock=0,slowTimer=0;
+let gunId='rifle',stats,ammoState={};
+let wave=1,breakTimer=-1,waveBanner=0,retryLock=0,slowTimer=0,shopOpen=false;
 const SLOW_SCALE=.3;
 let best={wave:0,kills:0};
 try{best=bestFrom(localStorage)}catch{}
@@ -70,6 +73,39 @@ shakeBtn.onclick=()=>{
   try{localStorage.setItem('dz-shake',shakeOn?'1':'0')}catch{}
 };
 
+function showWeapon(){
+  const btn=$('weapon');
+  btn.textContent=stats?stats.short:'RIFLE';
+  btn.setAttribute('aria-label','Switch gun: '+(stats?stats.name:'Rifle'));
+}
+function saveGunAmmo(){ammoState[gunId]={ammo,reserve}}
+function selectGun(id,force=false){
+  if(!GUNS[id])return;
+  if(!force){
+    if(id===gunId)return;
+    saveGunAmmo();
+  }
+  gunId=id;gun=weapons[id];
+  for(const key of GUN_ORDER)weapons[key].gun.visible=key===id;
+  stats=gunStats(id,kit);
+  const saved=ammoState[id];
+  if(saved){ammo=saved.ammo;reserve=saved.reserve}
+  else{ammo=stats.mag;reserve=stats.reserve;ammoState[id]={ammo,reserve}}
+  reload=0;
+  showWeapon();
+  if(running)hud();
+}
+function cycleGun(){
+  if(!running||!hp)return;
+  const list=GUN_ORDER.filter(id=>unlockedGun(id,wave));
+  if(list.length<2)return;
+  selectGun(list[(list.indexOf(gunId)+1)%list.length]);
+}
+const weaponBtn=$('weapon');
+weaponBtn.onpointerdown=e=>{if(e.pointerType!=='mouse'){e.preventDefault();cycleGun()}};
+weaponBtn.onclick=e=>{weaponBtn.blur();if(!e.pointerType||e.pointerType==='mouse')cycleGun()};
+window.addEventListener('keydown',e=>{if(e.code==='KeyQ'&&!e.repeat&&running&&hp)cycleGun()});
+
 function spawn(a,x,z,route='street'){
   const profile=profiles[a.kind];
   a.route=route;a.crawl=false;a.down=0;
@@ -92,9 +128,57 @@ function recordBest(){
   if(changed){try{saveBest(localStorage,best)}catch{}}
   showBest();
 }
+function renderShop(){
+  $('shop-points').textContent=kit.points+' PTS';
+  $('shopBtn').textContent='SHOP · '+kit.points+' PTS';
+  for(const track of shopTracks){
+    const level=kit.shop[track.key]||0;
+    document.querySelectorAll('#pips-'+track.key+' i').forEach((el,i)=>el.classList.toggle('on',i<level));
+    const btn=$('buy-'+track.key),cost=shopCost(kit,track.key);
+    btn.textContent=cost===null?'MAX':cost+' PTS';
+    btn.disabled=cost===null||kit.points<cost;
+  }
+}
+function openShop(){
+  if(!running)return;
+  shopOpen=true;
+  $('shop').hidden=false;
+  $('shopBtn').hidden=true;
+  renderShop();
+}
+function closeShop(){
+  shopOpen=false;
+  $('shop').hidden=true;
+  $('shopBtn').hidden=!(running&&breakTimer>=0);
+}
+function buyUpgrade(key){
+  if(!shopOpen||!buyShop(kit,key))return;
+  stats=gunStats(gunId,kit);
+  if(key==='magazine'){
+    reload=0;ammo=stats.mag;
+    if(ammoState[gunId])ammoState[gunId].ammo=ammo;
+  }
+  renderShop();
+  if(running)hud();
+  sound.click(1.1);
+}
+for(const track of shopTracks){
+  const btn=$('buy-'+track.key);
+  btn.onclick=()=>{btn.blur();buyUpgrade(track.key)};
+}
+$('shop-close').onclick=()=>{$('shop-close').blur();closeShop()};
+
 function beginWave(n){
   wave=n;breakTimer=-1;waveBanner=2.2;
+  shopOpen=false;$('shop').hidden=true;$('shopBtn').hidden=true;
   recordBest();
+  const unlocked=GUN_ORDER.filter(id=>GUNS[id].unlockWave===n);
+  if(unlocked.length){
+    const g=GUNS[unlocked[0]];
+    $('reward').textContent=g.name+' unlocked';
+    $('effect').textContent='Tap the gun button to switch';
+    notice=2.5;
+  }
   const count=waveCount(n);
   for(let i=0;i<count;i++){
     const a=horde[i];
@@ -114,12 +198,15 @@ function reset(){
   for(const car of street.glass)car.userData.restore();
   for(const crate of street.supplies){crate.visible=true;crate.userData.wait=0}
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
-  kit=loadout();hp=100;ammo=kit.capacity;
+  kit=loadout();hp=100;ammoState={};
+  selectGun('rifle',true);
   headshots=notice=headshotPop=shakeAmt=slowTimer=0;pitch=-.035;
-  wave=1;breakTimer=-1;waveBanner=2.2;
+  wave=1;breakTimer=-1;waveBanner=2.2;shopOpen=false;
+  $('shop').hidden=true;$('shopBtn').hidden=true;renderShop();
   progress();showBest();
   u.wound.value=u.flash.value=0;
-  gun.reset();sound.reset();fx.reset();
+  for(const w of Object.values(weapons))w.reset();
+  sound.reset();fx.reset();
   const starts=[[-1.05,-4.35],[1.27,-6.9],[0,-9.6],[-1.52,-12],[1.95,-14],[.74,-16],[-.68,-19],[1,-23]];
   for(let i=0;i<horde.length;i++){
     const a=horde[i];
@@ -163,7 +250,7 @@ $('retry').onclick=e=>{
   play(true);
 };
 function refill(){
-  if(running&&reserve>0&&ammo<kit.capacity&&!reload){reload=kit.reloadTime;sound.click(.72)}
+  if(running&&reserve>0&&ammo<stats.mag&&!reload){reload=stats.reloadTime;sound.click(.72)}
 }
 
 function progress(){
@@ -182,6 +269,7 @@ function registerKill(a,head){
   bodies.add(a,ray.ray.direction);
   sound.thud();
   kills++;
+  kit.points++;
   recordBest();
   if(head){
     headshots++;headshotPop=1.15;sound.ding();
@@ -190,7 +278,8 @@ function registerKill(a,head){
   fx.stamp(a.mesh.position.clone().setY(.025),v(0,1,0),true,1.6);
   const upgrade=award(kit,kills);
   if(upgrade){
-    if(upgrade.stats.capacity){ammo=kit.capacity;reload=0}
+    stats=gunStats(gunId,kit);
+    if(upgrade.stats.capacity){ammo=stats.mag;reload=0}
     $('reward').textContent=upgrade.name;
     $('effect').textContent=upgrade.effect;
     notice=2.5;
@@ -211,48 +300,58 @@ function collide(p){
   }
 }
 function shoot(radius){
-  fireDelay+=kit.interval;
-  ammo--;sound.shot();
+  const def=GUNS[gunId],shot=stats;
+  fireDelay+=shot.interval;
+  ammo--;
+  if(gunId==='shotgun')sound.shotgun();
+  else if(gunId==='sniper')sound.sniper();
+  else sound.shot();
   u.flash.value=1;
   camera.updateMatrixWorld();
-  const angle=Math.random()*Math.PI*2,r=radius*Math.sqrt(Math.random());
-  center.set(r*cos(angle)*camera.projectionMatrix.elements[0],r*sin(angle)*camera.projectionMatrix.elements[5]);
-  ray.setFromCamera(center,camera);
   heat=min(1,heat+.19);
-  kick=min(.158,kick+(.027+heat*.008)*(1-.57*aim)*(1-.24*stance));
-  drift+=.009*(Math.random()-.5)*(1-.7*aim);
+  const recoil=def.recoil;
+  kick=min(.158*recoil,kick+(.027+heat*.008)*recoil*(1-.57*aim)*(1-.24*stance));
+  drift+=.009*recoil*(Math.random()-.5)*(1-.7*aim);
   gun.eject(fx);
-  shakeAmt=min(1,shakeAmt+.18);
-  const hits=trace(horde,ray.ray);
-  const limit=kit.targets;
-  ray.far=(hits[limit-1]?.distance??85)+5;
-  const surface=ray.intersectObjects(street.hard,false)[0];
-  let lastHit=null,struck=0;
-  for(const h of hits){
-    if(struck===limit||(surface&&h.distance>=surface.distance))break;
-    struck++;lastHit=h;
-    const a=h.actor,head=h.part==='head',leg=h.part==='leg';
-    const cripple=leg&&!a.crawl&&a.hp===profiles[a.kind].hp;
-    if(leg)a.crawl=true;
-    a.hp=max(cripple?1:0,a.hp-(head?3:kit.damage));
-    a.flinch=1;hit=.16;
-    hitType=a.hp<=0?'kill':head?'head':'hit';
-    fx.burst(h.point,true);
-    if(a.hp<=0)registerKill(a,head);
-  }
-  if(surface&&surface.object.userData.glass){
-    if(struck<limit){
-      surface.object.userData.breakPane(surface.faceIndex);
-      fx.burst(surface.point,false,false,true);
-      sound.glass();
+  shakeAmt=min(1,shakeAmt+.18*recoil);
+  let shotHit='';
+  for(let p=0;p<shot.pellets;p++){
+    const angle=Math.random()*Math.PI*2,r=radius*shot.spread*Math.sqrt(Math.random());
+    center.set(r*cos(angle)*camera.projectionMatrix.elements[0],r*sin(angle)*camera.projectionMatrix.elements[5]);
+    ray.setFromCamera(center,camera);
+    const hits=trace(horde,ray.ray);
+    const limit=shot.targets;
+    ray.far=(hits[limit-1]?.distance??85)+5;
+    const surface=ray.intersectObjects(street.hard,false)[0];
+    let lastHit=null,struck=0;
+    for(const h of hits){
+      if(struck===limit||(surface&&h.distance>=surface.distance))break;
+      struck++;lastHit=h;
+      const a=h.actor,head=h.part==='head',leg=h.part==='leg';
+      const cripple=leg&&!a.crawl&&a.hp===profiles[a.kind].hp;
+      if(leg)a.crawl=true;
+      a.hp=max(cripple?1:0,a.hp-hitDamage(shot,h.distance,head));
+      a.flinch=1;
+      const type=a.hp<=0?'kill':head?'head':'hit';
+      if(type==='kill'||(type==='head'&&shotHit!=='kill')||(type==='hit'&&!shotHit))shotHit=type;
+      fx.burst(h.point,true);
+      if(a.hp<=0)registerKill(a,head);
     }
-  }else if(surface&&(!lastHit||surface.distance-lastHit.distance<5)){
-    const type=surface.object.geometry.attributes.paint?.getW(surface.face.a);
-    if(!lastHit)fx.burst(surface.point,false,type===3||type===7);
-    const n=surface.face.normal.clone().transformDirection(surface.object.matrixWorld);
-    fx.stamp(surface.point,n,!!lastHit,lastHit?1.15:.36);
+    if(surface&&surface.object.userData.glass){
+      if(struck<limit){
+        surface.object.userData.breakPane(surface.faceIndex);
+        fx.burst(surface.point,false,false,true);
+        sound.glass();
+      }
+    }else if(surface&&(!lastHit||surface.distance-lastHit.distance<5)){
+      const type=surface.object.geometry.attributes.paint?.getW(surface.face.a);
+      if(!lastHit)fx.burst(surface.point,false,type===3||type===7);
+      const n=surface.face.normal.clone().transformDirection(surface.object.matrixWorld);
+      fx.stamp(surface.point,n,!!lastHit,lastHit?1.15:.36);
+    }
+    if(struck)sound.smack();
   }
-  if(struck)sound.smack();
+  if(shotHit){hit=.16;hitType=shotHit}
   if(!ammo)refill();
 }
 // Rebuild a half-metre distance field only when the player changes cells.
@@ -352,8 +451,8 @@ function hud(){
   updateLabel('armor',kit.armor?'+'+kit.armor+' ARMOR':'');
   updateLabel('ammo',ammo);updateLabel('capacity',reserve);
   $('reload').classList.toggle('empty',ammo<=5&&!reload);
-  updateLabel('load',reload?'Reloading':!ammo?'Find ammo':!reserve?'Last mag':'Carbine');
-  $('rounds').style.transform='scaleX('+(reload?1-reload/kit.reloadTime:ammo/kit.capacity)+')';
+  updateLabel('load',reload?'Reloading':!ammo?'Find ammo':!reserve?'Last mag':stats.short);
+  $('rounds').style.transform='scaleX('+(reload?1-reload/stats.reloadTime:ammo/stats.mag)+')';
 }
 let fpsCount=0,fpsTime=0;
 function frame(now){
@@ -401,30 +500,17 @@ function frame(now){
   fireDelay=fire&&fireDelay>0?fireDelay-active:max(0,fireDelay-active);
   if(reload){
     reload=max(0,reload-active);
-    if(reload<kit.reloadTime*.34&&reload+active>=kit.reloadTime*.34)sound.click(1.12);
-    if(!reload){[ammo,reserve]=refillMagazine(ammo,reserve,kit.capacity);sound.click(.92)}
+    if(reload<stats.reloadTime*.34&&reload+active>=stats.reloadTime*.34)sound.click(1.12);
+    if(!reload){[ammo,reserve]=refillMagazine(ammo,reserve,stats.mag);sound.click(.92)}
   }
-  for(const a of horde)animateWalker(a,running?dt:dt*.36);
-  if(!hp&&running)play(false);
-  const radius=spread(aim,speed,stance,heat);
-  if(running&&fire&&ammo>0&&!reload&&fireDelay<=0){
-    for(const a of horde)a.mesh.updateMatrixWorld();
-    shoot(radius);
-  }
-  bodies.update(active);
-  gun.physics(active,sound);
-  gun.move(time,step,stride,clamp(fireDelay/kit.interval),reload/kit.reloadTime,aim,
-    clamp(dx*.056,-.02,.02),clamp(dy*.056,-.02,.02));
-  sound.update(active,speed,hp,stance>.5);
-  fx.update(dt,time);weather(dt);
   if(running){
     if(breakTimer>=0){
-      breakTimer-=real;
+      if(!shopOpen)breakTimer-=real;
       if(breakTimer<=0)beginWave(wave+1);
     }else{
       let alive=0;
       for(let i=0;i<waveCount(wave);i++)if(horde[i].hp>0)alive++;
-      if(!alive){breakTimer=5;waveBanner=0}
+      if(!alive){breakTimer=5;waveBanner=0;openShop()}
     }
     navigate();
     for(const crate of street.supplies){
@@ -436,6 +522,19 @@ function frame(now){
       sound.click(1.4);if(!ammo)refill();
     }
   }
+  for(const a of horde)animateWalker(a,running?dt:dt*.36);
+  if(!hp&&running)play(false);
+  const radius=spread(aim,speed,stance,heat);
+  if(running&&fire&&ammo>0&&!reload&&fireDelay<=0){
+    for(const a of horde)a.mesh.updateMatrixWorld();
+    shoot(radius);
+  }
+  bodies.update(active);
+  for(const w of Object.values(weapons))w.physics(active,sound);
+  gun.move(time,step,stride,clamp(fireDelay/stats.interval),reload/stats.reloadTime,aim,
+    clamp(dx*.056,-.02,.02),clamp(dy*.056,-.02,.02));
+  sound.update(active,speed,hp,stance>.5);
+  fx.update(dt,time);weather(dt);
   if(running){
     if(elapsed>0&&elapsed<1){
       fpsTime+=elapsed;fpsCount++;
