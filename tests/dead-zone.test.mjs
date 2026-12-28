@@ -476,6 +476,83 @@ test('blocked spawns are corrected once and destroyed barrels do not block a fre
   assert.equal(nav.clear(0,0),false);
 });
 
+test('open world has exact 64 × 180 metre bounds and seamless zone detection',async()=>{
+  const {OPEN_WORLD,OPEN_WORLD_ZONES,zoneAt,surfaceGrip}=await import('../street/open-world.js');
+  const b=OPEN_WORLD.bounds;
+  assert.equal(b.xMax-b.xMin,64);
+  assert.equal(b.zMax-b.zMin,180);
+  assert.deepEqual(OPEN_WORLD_ZONES.map(z=>z.id),['village','town','busstand']);
+  assert.equal(zoneAt(0,0).id,'village');
+  assert.equal(zoneAt(-28,-54.99).id,'village');
+  assert.equal(zoneAt(19,-55).id,'town');
+  assert.equal(zoneAt(0,-114.99).id,'town');
+  assert.equal(zoneAt(0,-115).id,'busstand');
+  assert.equal(zoneAt(32,-170).id,'busstand');
+  assert.equal(zoneAt(-32.01,0),null);
+  assert.equal(zoneAt(0,-170.01),null);
+  assert.equal(surfaceGrip(0,-51),1);
+  assert.ok(surfaceGrip(-21,-51)<1,'unpaved side path must slow movement');
+  const {AREA_ORDER}=await import('../street/kerala.js');
+  const {TOTAL_LEVELS}=await import('../street/levels.js');
+  assert.equal(AREA_ORDER.length,4);
+  assert.equal(TOTAL_LEVELS,20);
+});
+
+test('built open world connects village to terminal, both side paths and compound gates',async()=>{
+  const prev=globalThis.document;
+  const gradient=()=>({addColorStop(){}});
+  globalThis.document={createElement:()=>{const c=new Proxy({},{get:(t,k)=>k==='createRadialGradient'||k==='createLinearGradient'?gradient:()=>{},set:()=>true});return{width:0,height:0,getContext:()=>c}}};
+  try{
+    const {Scene,MeshBasicMaterial,Vector3}=await import('../vendor/three.module.min.js');
+    const {buildArea}=await import('../street/kerala.js');
+    const ctx={scene:new Scene(),world:new MeshBasicMaterial(),uniforms:{barrel:{value:new Vector3()},lamps:{value:[new Vector3(),new Vector3()]}},detail:[]};
+    const map=buildArea(ctx,'openworld');
+    assert.equal(map.sectors.length,9);
+    assert.equal(map.supplies.length,7);assert.equal(map.barrels.length,3);
+    assert.ok(map.instanceTrees>=40);
+    assert.ok(map.vehicles.filter(v=>v.kind==='bus').length>=3);
+    const names=map.features.map(f=>f.id);
+    for(const name of ['house','compound-gate','well','thodu','chayakkada','ration-shop','bakery','lottery-stall','workshop','transformer','terminal','ticket-counter','waiting-area','tea-stall'])
+      assert.ok(names.includes(name),name+' is missing');
+    const nav=createNavigation(map.bounds,map.obstacles);
+    flood(nav,{x:0,z:0});
+    assert.equal(nav.total,185297);
+    assert.ok(nav.clear(0,0,0,-160),'continuous main road');
+    assert.ok(nav.distance(0,-165)>0,'reachable terminal interior');
+    for(const x of [-21,21]){
+      assert.ok(nav.clear(x,-10,x,-149),'connected side path '+x);
+      assert.ok(nav.distance(x,-149)>0,'reachable side path '+x);
+      assert.ok(nav.clear(x,-29,x,-35),'bridge crossing '+x);
+    }
+    for(const side of [-1,1])for(const z of [-17,-43])
+      assert.ok(nav.clear(side*4,z,side*21,z),'gate-to-gate village lane');
+    assert.equal(nav.clear(12,-29,12,-35),false,'thodu must block non-bridge crossings');
+    for(const a of [...map.treeSpots,...map.vehicles])
+      assert.equal(nav.clear(a.x,a.z),false,'solid tree/vehicle');
+    for(const crate of map.supplies)assert.ok(nav.clear(crate.position.x,crate.position.z),'reachable pickup');
+    // Culling should never unload collisions or discard a sector's geometry.
+    const root=map.root,count=map.obstacles.length;
+    map.updateVisibility({x:0,z:0},0,true);
+    assert.ok(map.sectors.filter(s=>s.base.visible).length<map.sectors.length);
+    assert.ok(map.sectors.filter(s=>s.near.visible).length<map.sectors.filter(s=>s.base.visible).length);
+    map.updateVisibility({x:0,z:-165},0,true);
+    assert.equal(map.sectors[0].base.visible,false);
+    assert.equal(map.sectors.at(-1).base.visible,true);
+    assert.equal(map.root,root);assert.equal(map.obstacles.length,count);
+  }finally{globalThis.document=prev}
+});
+
+test('open world is separate and unranked, with existing menu and offline wiring intact',async()=>{
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+  assert.match(html,/data-mode="openworld"[^>]*>OPEN WORLD/);
+  assert.match(html,/id="zonePopup"/);
+  assert.match(main,/if\(id==='openworld'&&!areas\[id\]\)areas\[id\]=buildArea/);
+  assert.match(main,/if\(mode==='openworld'\)\{\s*\/\/ Exploration is not a ranked run/);
+  assert.match(sw,/street\/open-world\.js/);
+});
+
 test('four Kerala areas replace the old maps and differ in layout and mood',async()=>{
   const {KERALA,AREA_ORDER,buildArea}=await import('../street/kerala.js');
   assert.deepEqual(AREA_ORDER,['village','paddy','backwaters','munnar']);
@@ -849,7 +926,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v5'/);
+  assert.match(sw,/const VERSION='dz-v6'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -864,7 +941,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz32'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz33'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){

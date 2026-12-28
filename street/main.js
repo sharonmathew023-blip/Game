@@ -1,14 +1,15 @@
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz5';
 import {rendererFor} from './renderer.js?v=dz6';
-import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz7';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz8';
 import {createNavigation} from './navigation.js?v=dz1';
+import {zoneAt} from './open-world.js?v=dz1';
 import {zombie,loadModels} from './models.js?v=dz6';
 import {ragdolls} from './ragdolls.js?v=dz1';
 import {infected} from './infected.js?v=dz6';
 import {hitZones,trace} from './hits.js?v=dz1';
 import {movement,legs} from './body.js?v=dz1';
-import {storm} from './storm.js?v=dz6';
+import {storm} from './storm.js?v=dz7';
 import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
 import {spread,refillMagazine} from './ballistics.js';
@@ -32,12 +33,12 @@ const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx;
 await loading(20);
 const areas={};
 for(const id of AREA_ORDER){areas[id]=buildArea(ctx,id);await loading(22+AREA_ORDER.indexOf(id)*6)}
-let area='village',street=areas.village;
+let area='village',street=areas.village,classicArea='village';
 let navigation=null,navArea=null,navDirty=true;
 function applyArea(id){
   const a=areas[id];
   // All area roots start hidden, including the village on first load.
-  for(const key of AREA_ORDER)areas[key].root.visible=key===id;
+  for(const key of Object.keys(areas))areas[key].root.visible=key===id;
   ctx.setLamps?.(a.lamps);
   u.fog.value=a.mods.fog;u.rain.value=a.mods.rain;
   u.barrel.value.set(a.fire[0],a.fire[1],a.fire[2]);
@@ -108,6 +109,7 @@ const profile=profileFrom(localStorage);
 saveProfile(localStorage,profile);
 let best={wave:profile.bestWave,kills:profile.bestKills};
 let mode='level',levelId=1,chosen=levelFor(1),stars=profile.stars,levelDone=false;
+let worldZone=null,zoneTimer=0;
 let cloudUser=null,boardMode='endless',friendsOnly=false,friends=[];
 let daily=dailyChallenge(todayKey()),bossKills=0,lastRun=null;
 const cleanX=(v)=>Math.max(0,Math.floor(Number(v)||0));
@@ -263,7 +265,7 @@ function breed(mesh,tint){
   });
 }
 function spawn(a,x,z,route='street'){
-  const type=BREEDS[area];breed(a.mesh,type.tint);
+  const type=BREEDS[area]||BREEDS.village;breed(a.mesh,type.tint);
   const profile=profiles[a.kind];
   a.route=route;a.crawl=false;a.down=0;a.navPlaced=null;
   a.mesh.visible=a.shade.visible=true;
@@ -281,6 +283,8 @@ function showBest(){
     $('best').textContent='LEVEL '+chosen.id+' OF '+TOTAL_LEVELS+'  ·  '+'★'.repeat(s)+'☆'.repeat(3-s)+'  ·  '+totalStars(stars)+' STARS';
   }else if(mode==='daily'){
     $('best').textContent='DAILY '+daily.date+'  ·  BEST '+dailyBest(profile,daily)+' / '+daily.target+' PTS  ·  '+rankFor(profile.xp).name.toUpperCase();
+  }else if(mode==='openworld'){
+    $('best').textContent='UNRANKED EXPLORATION · NO LEVEL PROGRESS CHANGES';
   }else{
     $('best').textContent='BEST  '+profile.bestScore+' PTS  ·  WAVE '+(profile.bestWave||'—')+'  ·  '+profile.bestKills+' KILLS  ·  '+totalStars(stars)+' ★';
   }
@@ -362,6 +366,7 @@ function beginWave(n){
 }
 function reset(){
   player.set(0,1.53,0);
+  worldZone=null;zoneTimer=0;$('zonePopup').hidden=true;
   yaw=step=kills=reload=hit=fireDelay=aim=deadTime=0;
   serial=0;bodies.reset();
   navigation?.resetGoal();
@@ -397,7 +402,10 @@ reset();
 const areaButtons=[...document.querySelectorAll('#areaPick button')];
 function areaLabel(){return KERALA[area].name.toUpperCase()}
 function setArea(id){
+  // The large map is only built if the player selects Open World.
+  if(id==='openworld'&&!areas[id])areas[id]=buildArea(ctx,id);
   if(!areas[id]||id===area)return;
+  if(id!=='openworld')classicArea=id;
   area=id;street=areas[id];
   applyArea(id);
   sound.setAmbience(areas[id].mods.frog??1);
@@ -406,6 +414,10 @@ function setArea(id){
     street.root.add(a.shade);
   }
   navDirty=true;reset();
+  if(id==='openworld'){
+    ensureNavigation();
+    street.updateVisibility(player,u.quality.value,true);
+  }
   areaButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.area===id)));
   $('status').textContent='NIGHTFALL   /   '+areaLabel();
   $('action').textContent='ENTER '+areaLabel();
@@ -447,6 +459,7 @@ function closeLevels(){$('levels').hidden=true}
 function updateMenu(){
   document.body.classList.toggle('mode-level',mode==='level');
   document.body.classList.toggle('mode-daily',mode==='daily');
+  document.body.classList.toggle('mode-openworld',mode==='openworld');
   modeButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode)));
   $('levelPickBtn').hidden=!(mode==='level'&&chosen);
   $('levelPickBtn').textContent=chosen?'LEVELS · '+chosen.id+'/'+TOTAL_LEVELS:'';
@@ -458,6 +471,10 @@ function updateMenu(){
     $('action').textContent='START DAILY · '+KERALA[daily.area].name.toUpperCase();
     $('status').textContent='DAILY CHALLENGE   /   '+daily.date;
     $('areaNote').textContent='SCORE '+daily.target+' PTS IN ONE RUN · +'+(daily.bonus||DAILY_BONUS)+' XP BONUS';
+  }else if(mode==='openworld'){
+    $('action').textContent='ENTER OPEN WORLD';
+    $('status').textContent='KERALA · OPEN WORLD';
+    $('areaNote').textContent='VILLAGE → TOWN → KSRTC BUS STAND · 64 × 180 M · UNRANKED';
   }else{
     $('action').textContent='ENTER '+areaLabel();
     $('status').textContent='NIGHTFALL   /   '+areaLabel();
@@ -499,8 +516,11 @@ function setMode(next){
     mode='level';levelId=chosen?chosen.id:1;
     if(!setLevel(levelId)){levelId=1;setLevel(1)}
     openLevels();
+  }else if(next==='openworld'){
+    mode='openworld';setArea('openworld');closeLevels();updateMenu();
   }else{
-    mode='endless';closeLevels();updateMenu();
+    mode='endless';if(area==='openworld')setArea(classicArea);
+    closeLevels();updateMenu();
   }
 }
 for(const btn of modeButtons)btn.onclick=()=>{btn.blur();setMode(btn.dataset.mode)};
@@ -686,6 +706,7 @@ $('complete-next').onclick=e=>{
 $('complete-retry').onclick=e=>{e.currentTarget.blur();$('complete').hidden=true;reset();play(true)};
 $('complete-menu').onclick=e=>{e.currentTarget.blur();toMenu()};
 $('death-menu').onclick=e=>{e.currentTarget.blur();toMenu()};
+$('leaveWorld').onclick=e=>{e.currentTarget.blur();if(mode==='openworld'&&!running)toMenu()};
 
 // ---- Optional cloud account and leaderboards (guests never need them) ----
 function updateAccountUI(){
@@ -836,6 +857,7 @@ function play(on,mouse=false){
   $('pause').hidden=!on;
   document.body.classList.toggle('dead',!on&&hp<=0);
   $('death').hidden=on||hp>0;
+  $('death-share').hidden=mode==='openworld';
   input.reset();sound.active(on);
   if(on)$('status').textContent=(mode==='level'&&chosen?'LEVEL '+chosen.id+'  /  ':mode==='daily'?'DAILY  /  ':'NIGHTFALL   /   ')+areaLabel();
   if(!on){
@@ -849,6 +871,13 @@ function play(on,mouse=false){
       $('death-headshots').textContent=headshots;
       $('death-pct').textContent=(kills?Math.round(headshots/kills*100):0)+'%';
       $('death-wave').textContent=wave;
+      if(mode==='openworld'){
+        // Exploration is not a ranked run; don't award XP, stars or scores.
+        $('death-best').textContent='SESSION · '+score+' PTS · '+zoneAt(player.x,player.z)?.name.toUpperCase();
+        $('death-rank').textContent='OPEN WORLD · UNRANKED';
+        $('death-note').textContent='Explore again from the village';
+        lastRun=null;
+      }else{
       $('death-best').textContent='BEST · '+profile.bestScore+' PTS · WAVE '+(profile.bestWave||'—')+' · '+profile.bestKills+' KILLS';
       const outcome=settleRun({});
       $('death-rank').textContent=outcome.after.name.toUpperCase()+'  ·  +'+outcome.xp+' XP';
@@ -858,6 +887,7 @@ function play(on,mouse=false){
       $('death-note').textContent=extra.join('   ·   ');
       if(mode==='endless')submitCloud({mode:'endless',score,wave,kills,duration:Math.round(runTime)});
       if(mode==='daily'&&daily)submitCloud({mode:'daily',dailyDate:daily.date,score,wave,kills,duration:Math.round(runTime)});
+      }
       $('retry').disabled=true;
     }
   }else if(mouse){
@@ -1024,13 +1054,16 @@ function destroyBarrel(barrel){
 }
 // One shared distance field for every zombie. Re-bake only when an area or
 // its solid geometry changes; spread large floods across multiple frames.
-function navigate(now){
+function ensureNavigation(){
   if(navDirty||navArea!==street){
     navigation=createNavigation(street.bounds,[...street.obstacles,...(street.navObstacles||[])]);
     navArea=street;navDirty=false;
     for(const a of horde)if(a.navPlaced===false)a.navPlaced=null;
   }
-  navigation.update(player,now);
+  return navigation;
+}
+function navigate(now){
+  ensureNavigation().update(player,now);
   for(const a of horde){
     if(a.hp<=0||a.navPlaced!==null)continue;
     a.navPlaced=navigation.place(a.mesh.position);
@@ -1136,6 +1169,7 @@ function hud(){
   if(waveVisible)updateLabel('wave','WAVE '+wave);
   if(mode==='level'&&chosen)updateLabel('objective','L'+chosen.id+' · WAVE '+min(wave,chosen.waves)+'/'+chosen.waves+' · ★ '+goalText(chosen.two));
   else if(mode==='daily')updateLabel('objective','DAILY · TARGET '+daily.target+' · '+score+'/'+daily.target);
+  else if(mode==='openworld')updateLabel('objective',(worldZone?.name||'VILLAGE').toUpperCase()+' · WAVE '+wave);
   else updateLabel('objective','ENDLESS · BEST WAVE '+(best.wave||'—'));
   updateLabel('hp',hp);
   $('health').style.transform='scaleX('+hp/100+')';
@@ -1145,6 +1179,20 @@ function hud(){
   $('reload').classList.toggle('empty',ammo<=5&&!reload);
   updateLabel('load',reload?'Reloading':!ammo?'Find ammo':!reserve?'Last mag':stats.short);
   $('rounds').style.transform='scaleX('+(reload?1-reload/stats.reloadTime:ammo/stats.mag)+')';
+}
+function updateWorldZone(real){
+  const popup=$('zonePopup');
+  if(area!=='openworld'||!running){popup.hidden=true;return}
+  const zone=zoneAt(player.x,player.z);
+  if(zone&&zone!==worldZone){
+    worldZone=zone;zoneTimer=2.8;
+    popup.textContent=zone.name.toUpperCase();
+  }
+  popup.hidden=zoneTimer<=0;
+  if(zoneTimer>0){
+    popup.style.opacity=String(min(1,zoneTimer/.55,(2.8-zoneTimer+.05)/.25));
+    zoneTimer=max(0,zoneTimer-real);
+  }
 }
 let fpsCount=0,fpsTime=0;
 function frame(now){
@@ -1168,12 +1216,15 @@ function frame(now){
   const blur=sens*(fire ? .115 : .39);
   u.turn.value.set(-dx*blur,dy*blur);
   camera.zoom=1+aim*.45;camera.updateProjectionMatrix();
-  const grip=street.mods?.move??1;
+  const grip=street.surfaceGrip?street.surfaceGrip(player.x,player.z):street.mods?.move??1;
   const {stamina,tired}=gait.step(active*grip,x,z,yaw,sprint,crouch,zoom);
   stance+=((crouch?1:0)-stance)*(1-Math.exp(-active*11));
   const prevX=player.x,prevZ=player.z;
-  player.addScaledVector(velocity,active);
-  collide(player);
+  if(area==='openworld'){
+    if(running)ensureNavigation().move(player,velocity.x*active*grip,velocity.z*active*grip);
+  }else{
+    player.addScaledVector(velocity,active);collide(player);
+  }
   const bounds=street.bounds||{xMin:-4.95,xMax:4.95,zMin:-18,zMax:12};
   player.x=clamp(player.x,bounds.xMin,bounds.xMax);player.z=clamp(player.z,bounds.zMin,bounds.zMax);
   const speed=active?min(6,hypot(player.x-prevX,player.z-prevZ)/active):0;
@@ -1244,7 +1295,9 @@ function frame(now){
   gun.move(time,step,stride,clamp(fireDelay/stats.interval),reload/stats.reloadTime,aim,
     clamp(dx*.056,-.02,.02),clamp(dy*.056,-.02,.02));
   sound.update(active,speed,hp,stance>.5);
-  fx.update(dt,time);weather(dt);
+  fx.update(dt,time);weather(dt,area==='openworld'?player:null);
+  street.updateVisibility?.(player,u.quality.value);
+  updateWorldZone(real);
   if(running){
     if(elapsed>0&&elapsed<1){
       fpsTime+=elapsed;fpsCount++;
