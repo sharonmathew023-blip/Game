@@ -69,6 +69,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 .track{display:block;height:4px;background:#f7f1dc45;margin-top:6px;overflow:hidden}
 .track i{display:block;height:100%;transform-origin:left;background:var(--gold);transition:transform .11s linear}
 #progress{transition:transform .25s}
+#headshot{position:absolute;left:50%;top:calc(50% - clamp(96px,21vh,170px));transform:translateX(-50%);color:var(--gold);font:900 clamp(18px,4.6vw,30px) Arial,sans-serif;letter-spacing:.14em;white-space:nowrap;text-shadow:0 2px 10px #000,0 0 18px #ff8a2a88;pointer-events:none}
 #notice{position:absolute;top:max(15vh,calc(var(--top) + 62px));left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;background:linear-gradient(90deg,transparent,#061010de 17% 83%,transparent);padding:8px 40px;line-height:1.55}
 #reward{color:var(--gold);text-transform:uppercase;letter-spacing:2px;font-size:14px}
 #reticle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #000)}
@@ -160,6 +161,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
     <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
     <button id="start" disabled><span id="action">ENTER STREET</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
   </section>
+  <div id="headshot" class="hud" role="status" hidden>HEADSHOT</div>
   <div id="notice" class="hud" role="status" hidden><div id="reward"></div><div id="effect"></div></div>
   <div id="damage" class="hud" hidden><svg width="38" height="17" viewBox="0 0 38 17"><path d="M1 16 19 1l18 15-18-6z"/></svg></div>
   <div id="reticle" class="hud" data-hit="">
@@ -190,5 +192,5 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz5"></script>
+<script type="module" src="street/main.js?v=dz6"></script>
 </body></html>

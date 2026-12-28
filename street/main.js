@@ -12,7 +12,7 @@ import {effects} from './effects.js?v=dz3';
 import {carbine} from './weapon.js?v=dz3';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js';
-import {streetAudio} from './audio.js?v=dz4';
+import {streetAudio} from './audio.js?v=dz5';
 import {controls} from './controls.js?v=dz3';
 import {loadout,upgrades,award,takeDamage} from './upgrades.js';
 
@@ -30,7 +30,7 @@ let serial=0,reserve,kick,drift,heat,velocity=v(),stance=0;
 const gait=movement(velocity),lowerBody=legs(ctx);
 let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
-let time=0,last=performance.now(),notice=0,headshots=0,hitType='';
+let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0;
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
   sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
@@ -74,7 +74,7 @@ function reset(){
   for(const crate of street.supplies){crate.visible=true;crate.userData.wait=0}
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   kit=loadout();hp=100;ammo=kit.capacity;
-  headshots=notice=0;pitch=-.035;
+  headshots=notice=headshotPop=0;pitch=-.035;
   progress();
   u.wound.value=u.flash.value=0;
   gun.reset();sound.reset();fx.reset();
@@ -115,7 +115,7 @@ function registerKill(a,head){
   bodies.add(a,ray.ray.direction);
   sound.thud();
   kills++;
-  if(head)headshots++;
+  if(head){headshots++;headshotPop=1.15;sound.ding()}
   fx.stamp(a.mesh.position.clone().setY(.025),v(0,1,0),true,1.6);
   const upgrade=award(kit,kills);
   if(upgrade){
@@ -275,6 +275,7 @@ function hud(){
   if(reticle.dataset.hit!==marker)reticle.dataset.hit=marker;
   reticle.classList.toggle('zoom',aim>.85);
   $('notice').hidden=notice<=0;
+  $('headshot').hidden=headshotPop<=0;
   updateLabel('hp',hp);
   $('health').style.transform='scaleX('+hp/100+')';
   $('vitals').classList.toggle('critical',hp<=30);
@@ -313,7 +314,7 @@ function frame(now){
   heat=max(0,heat-active*.92);
   kick*=Math.exp(-active*4.6);drift*=Math.exp(-active*5);
   camera.rotation.set(pitch+kick+.039*u.wound.value,yaw+drift,.033*u.wound.value);
-  deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);
+  deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);
   // Carry fractional cooldown across frames for a steady fire rate at low FPS.
   fireDelay=fire&&fireDelay>0?fireDelay-active:max(0,fireDelay-active);
   if(reload){
