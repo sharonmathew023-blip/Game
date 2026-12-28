@@ -179,6 +179,7 @@ test('movement, held fire, drag aim and zoom have independent lifetimes',()=>{
 
 import {readFile,readdir,stat} from 'node:fs/promises';
 import {outfitFor} from '../street/models.js';
+import {SUBWAY_LAYOUT,subway} from '../street/subway.js';
 import {gunzipSync} from 'node:zlib';
 import {Ray,Vector3} from '../vendor/three.module.min.js';
 import {movement} from '../street/body.js';
@@ -294,6 +295,23 @@ test('CC0 sound files are present and small',async()=>{
     const info=await stat(new URL(name,dir));
     assert.ok(info.size>1000&&info.size<40000,name+' should stay small');
   }
+});
+
+test('subway is a second area with the same playable bounds',async()=>{
+  assert.equal(typeof subway,'function');
+  assert.equal(SUBWAY_LAYOUT.supplies.length,4);
+  assert.equal(SUBWAY_LAYOUT.barrels.length,3);
+  assert.equal(SUBWAY_LAYOUT.openings.length,3);
+  for(const [x,z] of [...SUBWAY_LAYOUT.supplies,...SUBWAY_LAYOUT.barrels]){
+    assert.ok(Math.abs(x)<4.95&&z>-18&&z<12,'point must be inside player bounds');
+  }
+  for(const [x,z] of SUBWAY_LAYOUT.pillars)assert.ok(x>-4.95&&x<4.95);
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(main,/areas\.subway=subway\(ctx\)/);
+  assert.match(main,/street\.barrels/);
+  assert.match(html,/id="areaPick"/);
+  assert.match(html,/data-area="subway"/);
 });
 
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{

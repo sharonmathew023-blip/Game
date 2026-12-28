@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz3';
 import {rendererFor} from './renderer.js?v=dz3';
 import {city} from './city.js?v=dz4';
+import {subway} from './subway.js?v=dz1';
 import {zombie,loadModels} from './models.js?v=dz2';
 import {ragdolls} from './ragdolls.js';
 import {infected} from './infected.js?v=dz3';
@@ -25,7 +26,10 @@ function loading(percent){statusEl.textContent='LOADING '+percent+'%';return new
 await loading(8);
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx;
 await loading(20);
-const street=city(ctx);
+const areas={street:city(ctx)};
+await loading(28);
+areas.subway=subway(ctx);
+let area='street',street=areas.street;
 await loading(38);
 const weapons=armory(ctx), fx=effects(ctx);
 let gun=weapons.rifle;
@@ -297,9 +301,22 @@ function reset(){
   }
 }
 reset();
+const areaButtons=[...document.querySelectorAll('#areaPick button')];
+function setArea(id){
+  if(!areas[id]||id===area)return;
+  area=id;street=areas[id];
+  for(const key in areas)areas[key].root.visible=key===id;
+  reset();buildNav();
+  areaButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.area===id)));
+  $('status').textContent=area==='subway'?'NIGHTFALL   /   SUBWAY':'NIGHTFALL   /   SURVIVAL';
+}
+for(const btn of areaButtons)btn.onclick=()=>{
+  btn.blur();if(started)return;setArea(btn.dataset.area);
+};
 function play(on,mouse=false){
   if(on&&(!started||!hp))reset();
   running=on;started=true;
+  document.body.classList.toggle('started',started);
   $('settings').hidden=true;
   if(on)recordBest();
   fpsCount=fpsTime=0;updateLabel('fps','');
@@ -478,12 +495,16 @@ function destroyBarrel(barrel){
 const cols=23,rows=117,total=cols*rows,dist=new Int16Array(total),queue=new Int16Array(total);
 const cell=p=>clamp(Math.round(p.z*2)+90,0,rows-1)*cols+clamp(Math.round(p.x*2)+11,1,cols-2);
 const cx=i=>(i%cols-11)/2,cz=i=>(Math.floor(i/cols)-90)/2;
-const blocked=Uint8Array.from({length:total},(_,i)=>{
-  const p=v(cx(i),0,cz(i));
-  collide(p);
-  return i%cols===0||i%cols===cols-1||p.x!==cx(i)||p.z!==cz(i);
-});
-let previous=-1;
+let blocked=new Uint8Array(total),previous=-1;
+function buildNav(){
+  for(let i=0;i<total;i++){
+    const p=v(cx(i),0,cz(i));
+    collide(p);
+    blocked[i]=(i%cols===0||i%cols===cols-1||p.x!==cx(i)||p.z!==cz(i))?1:0;
+  }
+  previous=-1;
+}
+buildNav();
 function navigate(){
   const start=cell(player);
   if(start===previous)return;
