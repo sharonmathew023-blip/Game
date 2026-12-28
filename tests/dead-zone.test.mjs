@@ -5,6 +5,7 @@ import {controls} from '../street/controls.js';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from '../street/waves.js';
 import {GUNS,GUN_ORDER,gunStats,hitDamage,unlockedGun} from '../street/guns.js';
 import {settingsFrom,saveSettings,cleanVolume,cleanSensitivity} from '../street/settings.js';
+import {createNavigation} from '../street/navigation.js';
 
 test('milestones apply exactly once and a new run starts fresh',()=>{
   const kit=loadout(), earned=[];
@@ -372,6 +373,109 @@ test('CC0 sound files are present and small',async()=>{
   }
 });
 
+const navBounds={xMin:-6,xMax:6,zMin:-8,zMax:8};
+function flood(nav,p,now=0){nav.update(p,now);while(nav.building)nav.update(p,now)}
+function follow(nav,start,player,limit=2500){
+  flood(nav,player);
+  const p={...start};
+  assert.equal(nav.place(p),true);
+  for(let i=0;i<limit&&Math.hypot(p.x-player.x,p.z-player.z)>1;i++){
+    const goal=nav.target(p,player);
+    if(!goal)break;
+    const dx=goal.x-p.x,dz=goal.z-p.z,d=Math.hypot(dx,dz);
+    if(d<1e-8)break;
+    const pace=Math.min(d,.12);
+    nav.move(p,dx/d*pace,dz/d*pace);
+    assert.ok(nav.clear(p.x,p.z),'zombie entered solid geometry');
+  }
+  return p;
+}
+
+test('navigation dimensions follow shifted map bounds and support a 64 x 180 m grid',()=>{
+  const small=createNavigation(navBounds,[]);
+  const large=createNavigation({xMin:8,xMax:72,zMin:-160,zMax:20},[]);
+  assert.deepEqual([small.cols,small.rows],[49,65]);
+  assert.deepEqual([large.cols,large.rows],[257,721]);
+  assert.equal(large.total,185297);
+  assert.equal(large.cell(8,-160),0);
+  assert.equal(large.cell(72,20),large.total-1);
+  assert.ok(large.cell(72,20)>32767);
+  flood(large,{x:8,z:-160});
+  assert.equal(large.distance(72,20),Math.max(large.cols,large.rows)-1);
+  const p={x:72,z:20};large.move(p,10,20);
+  assert.deepEqual(p,{x:72,z:20});
+});
+
+test('zombie follows a real route around a rotated blocked building',()=>{
+  const nav=createNavigation(navBounds,[{x:0,z:0,w:2,d:2.5,yaw:.23}]);
+  const start={x:0,z:6},player={x:0,z:-6};
+  assert.equal(nav.clear(start.x,start.z,player.x,player.z),false);
+  const p=follow(nav,start,player);
+  assert.ok(Math.hypot(p.x-player.x,p.z-player.z)<=1,'must reach the other side of the building');
+});
+
+test('navigation cannot route through a fully blocked wall or wrap map edges',()=>{
+  // A wall thinner than the grid spacing, deliberately between grid samples.
+  const nav=createNavigation(navBounds,[{x:0,z:.12,w:6,d:.015,yaw:0}],{clearance:0});
+  const player={x:0,z:-6},p={x:0,z:6};
+  flood(nav,player);
+  assert.equal(nav.distance(p.x,p.z),-1);
+  assert.equal(nav.target(p,player),null);
+  nav.move(p,0,-12);
+  assert.deepEqual(p,{x:0,z:6});
+  assert.equal(nav.clear(-6,6,-6,-6),false);
+});
+
+test('a narrow offset doorway remains passable without clipping corners',()=>{
+  const nav=createNavigation(navBounds,[
+    {x:-2.8,z:0,w:3.2,d:.12,yaw:0},
+    {x:3.625,z:0,w:2.375,d:.12,yaw:0}
+  ]);
+  const player={x:2,z:-5};
+  const p=follow(nav,{x:-3,z:5},player);
+  assert.ok(Math.hypot(p.x-player.x,p.z-player.z)<=1,'must find the 85 cm doorway');
+});
+
+test('a diagonal idavazhi stays connected without corner cutting',()=>{
+  const yaw=Math.PI/4,c=Math.cos(yaw),s=Math.sin(yaw);
+  const walls=[-.525,.525].map(a=>({x:a*c,z:-a*s,w:.1,d:8,yaw}));
+  const nav=createNavigation({xMin:-4,xMax:4,zMin:-4,zMax:4},walls);
+  flood(nav,{x:3,z:3});
+  assert.ok(nav.distance(-3,-3)>0,'85 cm diagonal lane must have a connected path');
+  assert.equal(nav.clear(0,0,.6,-.6),false,'cannot sidestep through a wall');
+});
+
+test('navigation flood is budgeted, cached and refreshes only when needed',()=>{
+  const nav=createNavigation(navBounds,[]);
+  nav.update({x:0,z:0},0,10);
+  assert.equal(nav.building,true);
+  assert.equal(nav.builds,1);
+  while(nav.building)nav.update({x:2,z:0},10,100);
+  assert.equal(nav.goal,nav.cell(0,0));
+  nav.update({x:2,z:0},100);
+  assert.equal(nav.builds,1);
+  flood(nav,{x:2,z:0},200);
+  assert.equal(nav.builds,2);
+  assert.equal(nav.goal,nav.cell(2,0));
+  flood(nav,{x:2,z:0},500);
+  assert.equal(nav.builds,2);
+  nav.resetGoal();flood(nav,{x:0,z:0},501);
+  assert.equal(nav.goal,nav.cell(0,0));
+});
+
+test('blocked spawns are corrected once and destroyed barrels do not block a fresh grid',()=>{
+  const b={x:0,z:0,w:.32,d:.32,yaw:0};
+  const nav=createNavigation(navBounds,[b]);
+  const p={x:0,z:0};
+  assert.equal(nav.clear(p.x,p.z),false);
+  assert.equal(nav.place(p),true);
+  assert.ok(nav.clear(p.x,p.z));
+  b.w=b.d=-1;
+  const refreshed=createNavigation(navBounds,[b]);
+  assert.equal(refreshed.clear(0,0),true);
+  assert.equal(nav.clear(0,0),false);
+});
+
 test('four Kerala areas replace the old maps and differ in layout and mood',async()=>{
   const {KERALA,AREA_ORDER,buildArea}=await import('../street/kerala.js');
   assert.deepEqual(AREA_ORDER,['village','paddy','backwaters','munnar']);
@@ -413,6 +517,15 @@ test('each Kerala area builds with supplies, barrels, lights and clear cover',as
       assert.equal(a.barrels.length,3,id+' barrels');
       assert.equal(typeof a.shade,'function');
       assert.ok(a.obstacles.length>=3,id+' needs cover');
+      assert.ok(a.navObstacles.length>=3,id+' needs additional solid footprints');
+      const nav=createNavigation(b,[...a.obstacles,...a.navObstacles]);
+      assert.ok(nav.clear(0,0),id+' clear starting point');
+      flood(nav,{x:0,z:0});
+      assert.ok(nav.distance(0,-5)>=0,id+' path along starting street');
+      for(const o of a.navObstacles){
+        if(o.x>=b.xMin&&o.x<=b.xMax&&o.z>=b.zMin&&o.z<=b.zMax)
+          assert.equal(nav.clear(o.x,o.z),false,id+' solid footprint');
+      }
       for(const o of a.obstacles)assert.ok(Math.hypot(o.x,o.z)>.8,id+' cover must not sit on the player start');
       for(const [x,z] of [...a.supplies.map(c=>[c.position.x,c.position.z]),...a.barrels.map(c=>[c.x,c.z])])
         assert.ok(x>=b.xMin&&x<=b.xMax&&z>=b.zMin&&z<=b.zMax,id+' item must be inside the playable bounds');
@@ -736,7 +849,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v4'/);
+  assert.match(sw,/const VERSION='dz-v5'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -751,7 +864,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz31'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz32'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){

@@ -1,7 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz5';
 import {rendererFor} from './renderer.js?v=dz6';
-import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz6';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz7';
+import {createNavigation} from './navigation.js?v=dz1';
 import {zombie,loadModels} from './models.js?v=dz6';
 import {ragdolls} from './ragdolls.js?v=dz1';
 import {infected} from './infected.js?v=dz6';
@@ -32,6 +33,7 @@ await loading(20);
 const areas={};
 for(const id of AREA_ORDER){areas[id]=buildArea(ctx,id);await loading(22+AREA_ORDER.indexOf(id)*6)}
 let area='village',street=areas.village;
+let navigation=null,navArea=null,navDirty=true;
 function applyArea(id){
   const a=areas[id];
   // All area roots start hidden, including the village on first load.
@@ -263,7 +265,7 @@ function breed(mesh,tint){
 function spawn(a,x,z,route='street'){
   const type=BREEDS[area];breed(a.mesh,type.tint);
   const profile=profiles[a.kind];
-  a.route=route;a.crawl=false;a.down=0;
+  a.route=route;a.crawl=false;a.down=0;a.navPlaced=null;
   a.mesh.visible=a.shade.visible=true;
   a.scale=profile.size*type.size;
 
@@ -353,7 +355,6 @@ function beginWave(n){
     if(i<count||i===boss){
       const [x,z,route]=entry(serial++,player,yaw,street.obstacles,horde,Math.random,street.bounds);
       spawn(a,x,z,route);
-      collide(a.mesh.position);
     }else{
       a.hp=0;a.fall=0;a.down=0;a.mesh.visible=a.shade.visible=false;
     }
@@ -363,9 +364,11 @@ function reset(){
   player.set(0,1.53,0);
   yaw=step=kills=reload=hit=fireDelay=aim=deadTime=0;
   serial=0;bodies.reset();
+  navigation?.resetGoal();
   for(const car of street.glass)car.userData.restore();
   for(const crate of street.supplies){crate.visible=true;crate.userData.wait=0}
   for(const barrel of street.barrels){
+    if(!barrel.alive)navDirty=true;
     barrel.alive=true;barrel.hp=barrel.maxHp;barrel.mesh.visible=true;
     if(barrel.obstacle){barrel.obstacle.w=.32;barrel.obstacle.d=.32}
     if(!street.hard.includes(barrel.mesh))street.hard.push(barrel.mesh);
@@ -402,7 +405,7 @@ function setArea(id){
   for(const a of horde){
     street.root.add(a.shade);
   }
-  reset();buildNav();
+  navDirty=true;reset();
   areaButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.area===id)));
   $('status').textContent='NIGHTFALL   /   '+areaLabel();
   $('action').textContent='ENTER '+areaLabel();
@@ -998,7 +1001,7 @@ function destroyBarrel(barrel){
   barrel.alive=false;barrel.hp=0;barrel.mesh.visible=false;
   const at=street.hard.indexOf(barrel.mesh);
   if(at>=0)street.hard.splice(at,1);
-  if(barrel.obstacle){barrel.obstacle.w=-1;barrel.obstacle.d=-1}
+  if(barrel.obstacle){barrel.obstacle.w=-1;barrel.obstacle.d=-1;navDirty=true}
   const origin=barrel.mesh.position.clone(),center=origin.clone().setY(.55);
   fx.blast(center);sound.boom();u.flash.value=1;
   shakeAmt=min(1,shakeAmt+.9);
@@ -1019,30 +1022,18 @@ function destroyBarrel(barrel){
   for(const other of street.barrels)
     if(other!==barrel&&other.alive&&hypot(other.mesh.position.x-origin.x,other.mesh.position.z-origin.z)<3.4)destroyBarrel(other);
 }
-// Rebuild a half-metre distance field only when the player changes cells.
-const cols=67,rows=125,total=cols*rows,dist=new Int16Array(total),queue=new Int16Array(total);
-const cell=p=>clamp(Math.round(p.z*2)+90,0,rows-1)*cols+clamp(Math.round(p.x*2)+33,1,cols-2);
-const cx=i=>(i%cols-33)/2,cz=i=>(Math.floor(i/cols)-90)/2;
-let blocked=new Uint8Array(total),previous=-1;
-function buildNav(){
-  for(let i=0;i<total;i++){
-    const p=v(cx(i),0,cz(i));
-    collide(p);
-    blocked[i]=(i%cols===0||i%cols===cols-1||p.x!==cx(i)||p.z!==cz(i))?1:0;
+// One shared distance field for every zombie. Re-bake only when an area or
+// its solid geometry changes; spread large floods across multiple frames.
+function navigate(now){
+  if(navDirty||navArea!==street){
+    navigation=createNavigation(street.bounds,[...street.obstacles,...(street.navObstacles||[])]);
+    navArea=street;navDirty=false;
+    for(const a of horde)if(a.navPlaced===false)a.navPlaced=null;
   }
-  previous=-1;
-}
-buildNav();
-function navigate(){
-  const start=cell(player);
-  if(start===previous)return;
-  previous=start;dist.fill(-1);dist[start]=0;queue[0]=start;
-  let end=1;
-  for(let j=0;j<end;j++){
-    const i=queue[j];
-    for(const k of [i-1,i+1,i-cols,i+cols]){
-      if(dist[k]===-1&&!blocked[k]){dist[k]=dist[i]+1;queue[end++]=k}
-    }
+  navigation.update(player,now);
+  for(const a of horde){
+    if(a.hp<=0||a.navPlaced!==null)continue;
+    a.navPlaced=navigation.place(a.mesh.position);
   }
 }
 function animateWalker(a,dt){
@@ -1052,13 +1043,6 @@ function animateWalker(a,dt){
     return;
   }
   a.down=clamp(a.down+dt*(a.crawl?3:0));
-  if(a.route==='alley'&&Math.abs(p.x)>5){
-    a.mesh.rotation.y=-Math.sign(p.x)*Math.PI/2;
-    if(running)p.x-=Math.sign(p.x)*(a.crawl?.45:a.speed)*dt;
-    a.phase+=dt*5;
-    a.pose(time,1,0,0,0);
-    return;
-  }
   a.route='street';
   const x=player.x-p.x,z=player.z-p.z,d=max(.001,hypot(x,z));
   a.phase+=dt*(a.crawl?2.3:3.2+a.speed*1.6);
@@ -1067,31 +1051,36 @@ function animateWalker(a,dt){
   // Warn once as an infected closes in, and re-arm after it backs off.
   if(running&&d<2.6&&!a.snarled){a.snarled=true;sound.snarl(a)}
   else if(d>3.8)a.snarled=false;
-  if(running&&d>1.05){
-    const pace=(a.crawl?.45:a.speed)*dt*(1+.32*sin(a.phase))*(1-a.flinch);
-    let vx=x/d,vz=z/d;
-    if(d>1.6){
-      const i=cell(p);
-      let best=Infinity;
-      for(const k of [i-1,i+1,i-cols,i+cols,i-cols-1,i-cols+1,i+cols-1,i+cols+1]){
-        if(dist[k]===undefined||dist[k]<0||blocked[k])continue;
-        const ax=cx(k)-p.x,az=cz(k)-p.z,l=max(.01,hypot(ax,az));
-        const score=dist[k]-.95*(ax*x+az*z)/(d*l);
-        if(score<best){best=score;vx=ax/l;vz=az/l}
+  let moving=false;
+  const direct=running&&navigation&&navigation.clear(p.x,p.z,player.x,player.z);
+  if(running&&a.navPlaced&&(d>1.05||!direct)){
+    const target=navigation.target(p,player,direct);
+    if(target){
+      const dx=target.x-p.x,dz=target.z-p.z,l=hypot(dx,dz);
+      if(l>.001){
+        const pace=min(l,(a.crawl?.45:a.speed)*dt*(1+.32*sin(a.phase))*(1-a.flinch));
+        const vx=dx/l,vz=dz/l;
+        a.mesh.rotation.y=Math.atan2(dx,dz);
+        const beforeX=p.x,beforeZ=p.z;
+        navigation.move(p,vx*pace,vz*pace);
+        moving=hypot(p.x-beforeX,p.z-beforeZ)>.0001;
+        // Keep the familiar crowd spacing, but sweep each displacement too.
+        // Never push an infected backwards through a narrow doorway.
+        for(const other of horde){
+          if(other===a||other.hp<=0)continue;
+          const q=other.mesh.position,sep=max(.001,hypot(p.x-q.x,p.z-q.z));
+          if(sep>=.74)continue;
+          let sx=(p.x-q.x)*(.74-sep)*dt*6/sep,sz=(p.z-q.z)*(.74-sep)*dt*6/sep;
+          const back=min(0,sx*vx+sz*vz);sx-=back*vx;sz-=back*vz;
+          navigation.move(p,sx,sz,false);
+        }
       }
     }
-    p.x+=pace*(vx+.105*sin(a.phase));p.z+=pace*vz;
-    for(const other of horde){
-      if(other===a||other.hp<=0)continue;
-      const q=other.mesh.position,l=max(.001,hypot(p.x-q.x,p.z-q.z));
-      if(l<.74){p.x+=(p.x-q.x)*(.74-l)*dt*6/l;p.z+=(p.z-q.z)*(.74-l)*dt*6/l}
-    }
-    collide(p);
-  }else if(running&&d<=1.35&&!a.cool&&!deadTime){
+  }else if(running&&direct&&d<=1.35&&!a.cool&&!deadTime){
     fromX=p.x;fromZ=p.z;damageTimer=1.05;
     const before=hp;hp=takeDamage(kit,hp,Math.round((a.crawl?7:profiles[a.kind].damage)*a.bite));hpLost+=before-hp;a.cool=1.35;deadTime=.58;sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);
   }
-  a.pose(time,running&&d>1?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
+  a.pose(time,moving?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
 }
 function updateLabel(id,value){
   const label=$(id),text=String(value);
@@ -1232,7 +1221,7 @@ function frame(now){
         else{breakTimer=3;waveBanner=0;renderShop();$('shopBtn').hidden=false}
       }
     }
-    navigate();
+    navigate(now);
     for(const crate of street.supplies){
       if(!crate.visible){crate.userData.wait-=active;crate.visible=crate.userData.wait<=0;continue}
       if((reserve>=144&&battery>70&&hp>85)||Math.hypot(player.x-crate.position.x,player.z-crate.position.z)>1.28)continue;
