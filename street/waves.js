@@ -13,6 +13,12 @@ export function waveEnemies(wave){
   return waveCount(wave)+(bossWave(wave)?1:0);
 }
 
+// Points shown by the floating score popup. Headshots add a small bonus.
+export function killScore(kind,head){
+  const base=kind==='boss'?1000:kind==='tank'?400:kind==='runner'?150:100;
+  return base+(head?50:0);
+}
+
 
 const WAVE_KEY='dz-best-wave',KILLS_KEY='dz-best-kills';
 export function bestFrom(storage){

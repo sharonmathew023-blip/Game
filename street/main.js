@@ -1,21 +1,21 @@
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz3';
 import {rendererFor} from './renderer.js?v=dz3';
-import {city} from './city.js?v=dz3';
+import {city} from './city.js?v=dz4';
 import {zombie,loadModels} from './models.js';
 import {ragdolls} from './ragdolls.js';
 import {infected} from './infected.js?v=dz3';
 import {hitZones,trace} from './hits.js';
 import {movement,legs} from './body.js';
 import {storm} from './storm.js';
-import {effects} from './effects.js?v=dz3';
+import {effects} from './effects.js?v=dz4';
 import {armory} from './weapon.js?v=dz4';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js?v=dz2';
-import {streetAudio} from './audio.js?v=dz6';
+import {streetAudio} from './audio.js?v=dz7';
 import {controls} from './controls.js?v=dz3';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
-import {waveCount,waveEnemies,bossWave,bestFrom,saveBest} from './waves.js?v=dz3';
+import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
 import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz2';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
@@ -30,6 +30,31 @@ const horde=['walker','walker','runner','walker','tank','walker','runner','walke
 
 const sound=streetAudio(camera,horde,$("audio"));
 const weather=storm(ctx,sound);
+const floatBox=$('floaters'),floaters=[];
+for(let i=0;i<12;i++){
+  const el=document.createElement('span');el.className='floater';floatBox.appendChild(el);
+  floaters.push({el,life:0,max:1});
+}
+let floatNext=0;
+function addFloat(text,pos,color){
+  camera.updateMatrixWorld();
+  const p=pos.clone().project(camera);
+  if(p.z>1||p.z<-1)return;
+  const f=floaters[floatNext];floatNext=(floatNext+1)%floaters.length;
+  f.el.textContent=text;f.el.style.color=color||'#ffb45d';
+  f.el.style.left=((p.x*.5+.5)*innerWidth)+'px';f.el.style.top=((-p.y*.5+.5)*innerHeight)+'px';
+  f.el.style.opacity='1';f.el.style.transform='translate(-50%,-50%)';f.life=f.max=.85;
+}
+function updateFloats(dt){
+  for(const f of floaters){
+    if(f.life<=0)continue;
+    f.life-=dt;
+    if(f.life<=0){f.el.style.opacity='0';continue}
+    const t=1-f.life/f.max;
+    f.el.style.transform='translate(-50%,calc(-50% - '+(t*44)+'px)) scale('+(1+.12*Math.sin(t*Math.PI))+')';
+    f.el.style.opacity=String(Math.min(1,f.life*2.4));
+  }
+}
 const player=camera.position,ray=new T.Raycaster(),center=new T.Vector2();
 for(const a of horde)a.zones=hitZones(a);
 let serial=0,reserve,kick,drift,heat,velocity=v(),stance=0;
@@ -205,6 +230,12 @@ function reset(){
   serial=0;bodies.reset();
   for(const car of street.glass)car.userData.restore();
   for(const crate of street.supplies){crate.visible=true;crate.userData.wait=0}
+  for(const barrel of street.barrels){
+    barrel.alive=true;barrel.hp=barrel.maxHp;barrel.mesh.visible=true;
+    if(barrel.obstacle){barrel.obstacle.w=.32;barrel.obstacle.d=.32}
+    if(!street.hard.includes(barrel.mesh))street.hard.push(barrel.mesh);
+  }
+  for(const f of floaters){f.life=0;f.el.style.opacity='0'}
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   kit=loadout();hp=100;ammoState={};
   selectGun('rifle',true);
@@ -274,7 +305,9 @@ function waveCleared(){
   return true;
 }
 function registerKill(a,head){
+  const at=a.mesh.position.clone();
   bodies.add(a,ray.ray.direction);
+  addFloat('+'+killScore(a.kind,head),at.setY(a.kind==='boss'?2.75:a.kind==='tank'?1.95:1.68),head?'#ffb45d':'#fff6e4');
   sound.thud();
   kills++;
   kit.points++;
@@ -331,6 +364,15 @@ function shoot(radius){
     const limit=shot.targets;
     ray.far=(hits[limit-1]?.distance??85)+5;
     const surface=ray.intersectObjects(street.hard,false)[0];
+    if(surface&&surface.object.userData.barrel){
+      const barrel=surface.object.userData.barrel;
+      fx.burst(surface.point,false,true);
+      barrel.hp-=hitDamage(shot,surface.distance,false);
+      if(barrel.hp<=0)destroyBarrel(barrel);
+      sound.smack();
+      if(!shotHit){shotHit='hit'}
+      continue;
+    }
     let lastHit=null,struck=0;
     for(const h of hits){
       if(struck===limit||(surface&&h.distance>=surface.distance))break;
@@ -361,6 +403,32 @@ function shoot(radius){
   }
   if(shotHit){hit=.16;hitType=shotHit}
   if(!ammo)refill();
+}
+function destroyBarrel(barrel){
+  if(!barrel.alive)return;
+  barrel.alive=false;barrel.hp=0;barrel.mesh.visible=false;
+  const at=street.hard.indexOf(barrel.mesh);
+  if(at>=0)street.hard.splice(at,1);
+  if(barrel.obstacle){barrel.obstacle.w=-1;barrel.obstacle.d=-1}
+  const origin=barrel.mesh.position.clone(),center=origin.clone().setY(.55);
+  fx.blast(center);sound.boom();u.flash.value=1;
+  shakeAmt=min(1,shakeAmt+.9);
+  const victims=[];
+  for(const a of horde){
+    if(a.hp<=0)continue;
+    const d=hypot(a.mesh.position.x-origin.x,a.mesh.position.z-origin.z);
+    if(d>=4.6)continue;
+    a.hp=max(0,a.hp-12*(1-d/5.2));a.flinch=1;
+    if(a.hp<=0)victims.push(a);
+  }
+  for(const a of victims)registerKill(a,false);
+  const pd=hypot(player.x-origin.x,player.z-origin.z);
+  if(pd<3.5&&hp>0){
+    hp=takeDamage(kit,hp,Math.round(22*(1-pd/4)));deadTime=.3;
+    sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.5);
+  }
+  for(const other of street.barrels)
+    if(other!==barrel&&other.alive&&hypot(other.mesh.position.x-origin.x,other.mesh.position.z-origin.z)<3.4)destroyBarrel(other);
 }
 // Rebuild a half-metre distance field only when the player changes cells.
 const cols=23,rows=117,total=cols*rows,dist=new Int16Array(total),queue=new Int16Array(total);
@@ -504,6 +572,7 @@ function frame(now){
     yaw+drift+sin(time*83+1.7)*.011*tremble,
     .033*u.wound.value+sin(time*71+3.1)*.008*tremble);
   deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);waveBanner=max(0,waveBanner-real);
+  updateFloats(active);
   // Carry fractional cooldown across frames for a steady fire rate at low FPS.
   fireDelay=fire&&fireDelay>0?fireDelay-active:max(0,fireDelay-active);
   if(reload){

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {award,loadout,takeDamage,shopTracks,shopCost,buyShop} from '../street/upgrades.js';
 import {controls} from '../street/controls.js';
-import {waveCount,waveEnemies,bossWave,bestFrom,saveBest} from '../street/waves.js';
+import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from '../street/waves.js';
 import {GUNS,GUN_ORDER,gunStats,hitDamage,unlockedGun} from '../street/guns.js';
 
 test('milestones apply exactly once and a new run starts fresh',()=>{
@@ -114,6 +114,14 @@ test('waves send 4, 6, then 8 zombies and stay at 8',()=>{
 test('every fifth wave adds one boss to the normal group',()=>{
   assert.deepEqual([1,2,3,4,5,6,9,10,15].map(bossWave),[false,false,false,false,true,false,false,true,true]);
   assert.deepEqual([1,5,6,10].map(waveEnemies),[4,9,8,9]);
+});
+
+test('kills give floating score with a headshot bonus',()=>{
+  assert.equal(killScore('walker',false),100);
+  assert.equal(killScore('walker',true),150);
+  assert.equal(killScore('runner',false),150);
+  assert.ok(killScore('tank',false)>killScore('runner',false));
+  assert.equal(killScore('boss',true),1050);
 });
 
 test('best wave and kills survive a bad or blocked store',()=>{

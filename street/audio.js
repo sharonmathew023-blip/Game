@@ -61,6 +61,7 @@ export function streetAudio(camera,horde,button){
         n*.85*Math.exp(-170*t)+m*1.45*Math.exp(-30*t)+Math.sin(tau*1730*t)*.52*Math.exp(-48*t)
         +(2.8*l+.8*m)*Math.exp(-8*t)*Math.min(1,t*40)),
       thud:sample(.4,(t,n,l)=>(Math.sin(tau*62*t)*.9+2.5*l)*Math.exp(-13*t)),
+      boom:sample(1.1,(t,n,l,m)=>n*2.2*Math.exp(-24*t)+(m*3+l*5)*Math.exp(-5*t)+Math.sin(tau*(44*t+2*(1-Math.exp(-24*t))))*.9*Math.exp(-4*t)),
       snarl:sample(.7,(t,n,l,m)=>{
         const f=tau*(115*t+70*t*t);
         return (Math.sin(f)+.6*Math.sin(2*f)+.4*Math.sin(3*f)+1.8*m)*(.6+.4*Math.sin(t*190))*Math.sin(t*Math.PI/.7);
@@ -127,6 +128,7 @@ export function streetAudio(camera,horde,button){
     smack(){if(ac)one(clips.smack,.6,.85+Math.random()*.3)},
     ding(){if(ac)one(clips.ding,.62)},
     thud(){if(ac)one(clips.thud,.65,.9+Math.random()*.2,.45)},
+    boom(){if(ac)one(clips.boom,.95,.95+Math.random()*.08)},
     snarl(actor){
       if(!ac||!enabled||muted)return;
       const voice=voices.find(x=>x.a===actor);

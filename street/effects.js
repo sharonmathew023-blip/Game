@@ -172,7 +172,10 @@ export function effects(ctx) {
     }
     posAtt.needsUpdate=infoAtt.needsUpdate=true;
   }
-  return {update,stamp,burst,smoke,reset(){
+  function blast(origin){
+    smoke(origin);smoke(origin);smoke(origin);burst(origin,false,true);
+  }
+  return {update,stamp,burst,smoke,blast,reset(){
     ring.forEach(m=>m.visible=false);info.fill(0,0,free*4);
   }};
 }
