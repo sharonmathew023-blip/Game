@@ -79,6 +79,25 @@ test('kill points buy three shop tracks up to level 3 and reset on a new run',()
   assert.ok(better.reloadTime<base.reloadTime);
 });
 
+test('a retry resets run upgrades and shop levels but keeps saved best scores',()=>{
+  const memory={};
+  const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  saveBest(store,{wave:4,kills:57});
+  const run=loadout();
+  run.points=18;
+  award(run,50);
+  assert.equal(buyShop(run,'damage'),true);
+  assert.equal(buyShop(run,'magazine'),true);
+  assert.equal(buyShop(run,'reload'),true);
+  assert.ok(run.shop.damage>0&&run.level>0&&run.capacity>24);
+  const retry=loadout();
+  assert.equal(retry.level,0);
+  assert.equal(retry.points,0);
+  assert.equal(retry.capacity,24);
+  assert.deepEqual(retry.shop,{damage:0,magazine:0,reload:0});
+  assert.deepEqual(bestFrom(store),{wave:4,kills:57});
+});
+
 test('shotgun unlocks at wave 3 and sniper at wave 6',()=>{
   assert.equal(unlockedGun('rifle',1),true);
   assert.equal(unlockedGun('shotgun',2),false);
