@@ -56,6 +56,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:
 section{bottom:max(7vh,var(--bottom));align-items:flex-start;flex-direction:column;gap:clamp(8px,1.75vh,18px)}
 #status{font-size:clamp(10px,1.7vh,13px)}
 #status::before{content:"";width:24px;height:2px;background:var(--gold)}
+#best{color:#b5c1bb;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
 h1{font:1000 clamp(42px,min(9.8vh,13.8vw),106px)/.88 Arial,sans-serif;letter-spacing:-.065em;margin:0}
 #start{background:var(--gold);display:flex;align-items:center;justify-content:space-between;gap:22px;padding:14px 21px;color:#14150f;border:0;font-size:13px}
 #start:not(:disabled):hover{background:#ffd297}
@@ -160,6 +161,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
   </div>
   <section>
     <div id="status" role="status">BUILDING STREET…</div>
+    <div id="best"></div>
     <h1>DEAD ZONE</h1>
     <p class="desktop">WASD move · Shift sprint · C crouch · F flashlight · P pause<br>Hold left click to fire · Right click to aim · R reload</p>
     <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
@@ -197,5 +199,5 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
   </footer>
 </aside>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz8"></script>
+<script type="module" src="street/main.js?v=dz9"></script>
 </body></html>

@@ -15,7 +15,7 @@ import {entry,profiles} from './spawns.js';
 import {streetAudio} from './audio.js?v=dz5';
 import {controls} from './controls.js?v=dz3';
 import {loadout,upgrades,award,takeDamage} from './upgrades.js';
-import {waveCount} from './waves.js?v=dz1';
+import {waveCount,bestFrom,saveBest} from './waves.js?v=dz2';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx, street=city(ctx), gun=carbine(ctx), fx=effects(ctx);
@@ -33,6 +33,8 @@ let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
 let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
 let wave=1,breakTimer=-1,waveBanner=0;
+let best={wave:0,kills:0};
+try{best=bestFrom(localStorage)}catch{}
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
   sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
@@ -79,8 +81,19 @@ function spawn(a,x,z,route='street'){
   a.hp=profile.hp;a.cool=0;a.flinch=0;a.fall=0;
   a.speed=profile.speed*(.88+Math.random()*.27+min(.82,kills*.018));
 }
+function showBest(){
+  $('best').textContent='BEST  WAVE '+(best.wave||'—')+'  ·  '+best.kills+' KILLS';
+}
+function recordBest(){
+  let changed=false;
+  if(wave>best.wave){best.wave=wave;changed=true}
+  if(kills>best.kills){best.kills=kills;changed=true}
+  if(changed){try{saveBest(localStorage,best)}catch{}}
+  showBest();
+}
 function beginWave(n){
   wave=n;breakTimer=-1;waveBanner=2.2;
+  recordBest();
   const count=waveCount(n);
   for(let i=0;i<count;i++){
     const a=horde[i];
@@ -103,7 +116,7 @@ function reset(){
   kit=loadout();hp=100;ammo=kit.capacity;
   headshots=notice=headshotPop=shakeAmt=0;pitch=-.035;
   wave=1;breakTimer=-1;waveBanner=2.2;
-  progress();
+  progress();showBest();
   u.wound.value=u.flash.value=0;
   gun.reset();sound.reset();fx.reset();
   const starts=[[-1.05,-4.35],[1.27,-6.9],[0,-9.6],[-1.52,-12],[1.95,-14],[.74,-16],[-.68,-19],[1,-23]];
@@ -117,6 +130,7 @@ reset();
 function play(on,mouse=false){
   if(on&&!hp)reset();
   running=on;started=true;
+  if(on)recordBest();
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
   $('pause').hidden=!on;
@@ -146,6 +160,7 @@ function registerKill(a,head){
   bodies.add(a,ray.ray.direction);
   sound.thud();
   kills++;
+  recordBest();
   if(head){headshots++;headshotPop=1.15;sound.ding()}
   fx.stamp(a.mesh.position.clone().setY(.025),v(0,1,0),true,1.6);
   const upgrade=award(kit,kills);
@@ -405,5 +420,6 @@ function frame(now){
 }
 frame(last);
 $('status').textContent='NIGHTFALL   /   SURVIVAL';
+showBest();
 $('start').disabled=false;
 document.body.classList.add('ready');
