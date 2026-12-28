@@ -1,11 +1,35 @@
 import * as T from '../vendor/three.module.min.js';
-import { Batch, random, v, sin, cos, clamp, STEEL, LAMP, EYE, LIGHT, CLOTH, GLASS } from './geometry.js?v=dz3';
+import { Batch, random, v, sin, cos, clamp, STEEL, EYE, LIGHT, CLOTH, GLASS } from './geometry.js?v=dz3';
 
-export function carbine(ctx){
-  // Everything is built along -Z. Offsets are in view space, independent of world FOV.
-  const b=new Batch(),r=random(934);
-  const rubber=0x15181b, iron=0x32373a, parker=0x434946, wear=0x858276,
-    grip=0x262929, bronze=0x6b5f47, copper=0xec6322;
+const rubber=0x15181b, iron=0x32373a, parker=0x434946, wear=0x858276,
+  grip=0x262929, bronze=0x6b5f47, copper=0xec6322, wood=0x6e4b2c, woodDark=0x4a311d;
+
+function addArm(b){
+  // Left arm in a rolled sleeve, cuff, wrist band and fingerless glove.
+  b.rod([-.287,-.311,-.178],[-.122,-.094,-.483],.088,0x4b5046,CLOTH,.061,12);
+  for(let j=0;j<6;j++){
+    const z=-.295-.028*j;
+    b.oval(-.223+j*.015,-.224+j*.019,z,.081-.003*j,.078-.003*j,.044,0x41473d,CLOTH,.61,-.35,.22);
+  }
+  b.rod([-.15,-.126,-.435],[-.087,-.061,-.568],.056,bronze,CLOTH,.051,12);
+  b.rod([-.132,-.102,-.476],[-.116,-.086,-.515],.065,rubber,STEEL,.065,12);
+  b.box(-.133,-.048,-.487,.073,.027,.057,grip,STEEL,.43,-.29,.22);
+  b.box(-.137,-.035,-.48,.053,.016,.044,0x181c19,GLASS,.43,-.29,.22);
+  b.box(-.141,-.025,-.479,.031,.003,.004,0xe97521,EYE,.43,-.29,.22);
+  b.oval(-.076,-.056,-.571,.061,.063,.087,grip,CLOTH,.24,-.36);
+  b.oval(-.083,-.006,-.575,.031,.052,.07,rubber,CLOTH,.38,-.26,-.12);
+  for(let j=0;j<4;j++){
+    const z=-.532-j*.027;
+    b.bead(-.042,-.059,z,.044,.029,.016,grip,CLOTH,.23,-.26);
+    b.bead(-.095,-.034,z,.017,.029,.016,iron,CLOTH,-.14,-.21);
+  }
+  b.rod([-.093,.012,-.536],[-.063,.038,-.638],.023,grip,CLOTH,.018,10);
+  b.bead(-.062,.038,-.632,.022,.018,.027,0x695544,CLOTH,-.13);
+  b.rod([.125,-.239,-.095],[.036,-.094,-.319],.062,grip,CLOTH,.057);
+  b.oval(.027,-.078,-.325,.072,.07,.056,rubber,CLOTH);
+}
+
+function buildCarbine(b,mag,r){
   const tube=(x,y,from,to,radius,c=iron,k=STEEL,sides=14)=>b.rod([x,y,from],[x,y,to],radius,c,k,radius,sides);
   const screw=(x,y,z,side=-1)=>{
     b.rod([x,y,z],[x+.004*side,y,z],.0058,wear,STEEL,.0054,8);
@@ -21,7 +45,6 @@ export function carbine(ctx){
   b.box(0,.037,-.234,.108,.008,.011,parker,STEEL);
   b.box(-.047,.019,-.323,.019,.026,.139,rubber,STEEL);
   b.box(-.057,.021,-.336,.004,.012,.094,wear,STEEL);
-  const mag=new Batch();
   mag.box(0,-.128,-.425,.069,.201,.088,iron,STEEL,.18);
   for(let j=0;j<5;j++)mag.box(-.036,-.129,-.456+j*.014,.006,.172,.006,rubber,STEEL,.18);
   for(const z of [-.439,-.385,-.312,-.268])screw(-.041,-.008,z);
@@ -75,51 +98,120 @@ export function carbine(ctx){
     b.box(-.0412,r(.002,.031),r(-.446,-.249),.001,r(.0004,.0016),r(.003,.022),wear,STEEL,r(-.33,.33));
   }
   for(let j=0;j<4;j++)tube(0,.008,-.656-j*.018,-.672-j*.018,.0555,j===1?copper:bronze,CLOTH,10);
-  // Left arm in a rolled sleeve, cuff, wrist band and fingerless glove.
-  b.rod([-.287,-.311,-.178],[-.122,-.094,-.483],.088,0x4b5046,CLOTH,.061,12);
-  for(let j=0;j<6;j++){
-    const z=-.295-.028*j;
-    b.oval(-.223+j*.015,-.224+j*.019,z,.081-.003*j,.078-.003*j,.044,0x41473d,CLOTH,.61,-.35,.22);
+  addArm(b);
+}
+
+function buildShotgun(b,mag,r){
+  const tube=(x,y,from,to,radius,c=iron,k=STEEL,sides=12)=>b.rod([x,y,from],[x,y,to],radius,c,k,radius,sides);
+  // Wooden stock and receiver.
+  b.box(0,-.048,-.032,.086,.126,.17,wood,CLOTH,.08);
+  b.box(0,-.076,-.145,.075,.082,.13,grip,STEEL);
+  b.box(0,-.012,-.268,.092,.108,.225,parker,STEEL);
+  b.box(0,-.038,-.282,.082,.058,.20,iron,STEEL);
+  tube(0,.022,-.058,-.19,.048,woodDark,CLOTH,10);
+  // Thick barrel, under-barrel tube magazine, pump forend and bead sight.
+  tube(0,.026,-.36,-.93,.029,iron,STEEL,12);
+  tube(0,.026,-.90,-.948,.033,parker,STEEL,12);
+  tube(0,-.03,-.40,-.86,.024,rubber,STEEL,10);
+  b.box(0,-.018,-.565,.082,.07,.19,wood,CLOTH);
+  for(let j=0;j<7;j++)b.box(0,-.018,-.49-j*.024,.086,.062,.008,woodDark,CLOTH);
+  b.box(0,.069,-.42,.062,.014,.34,iron,STEEL);
+  for(let j=0;j<20;j++)b.box(0,.079,-.27-j*.016,.052,.008,.009,j%3?parker:iron,STEEL);
+  b.bead(0,.061,-.885,.012,.012,.012,copper,EYE);
+  b.box(.052,.002,-.30,.008,.042,.075,rubber,STEEL);
+  b.box(.048,.026,-.30,.012,.012,.06,0xd8b25a,STEEL);
+  // Side shell carrier with five spare shells.
+  for(let j=0;j<5;j++){
+    const z=-.225-j*.031;
+    b.box(-.06,-.018,z,.022,.062,.024,0xa6402a,CLOTH);
+    b.box(-.06,.019,z,.023,.013,.025,0xd8b25a,STEEL);
   }
-  b.rod([-.15,-.126,-.435],[-.087,-.061,-.568],.056,bronze,CLOTH,.051,12);
-  b.rod([-.132,-.102,-.476],[-.116,-.086,-.515],.065,rubber,STEEL,.065,12);
-  b.box(-.133,-.048,-.487,.073,.027,.057,grip,STEEL,.43,-.29,.22);
-  b.box(-.137,-.035,-.48,.053,.016,.044,0x181c19,GLASS,.43,-.29,.22);
-  b.box(-.141,-.025,-.479,.031,.003,.004,0xe97521,EYE,.43,-.29,.22);
-  b.oval(-.076,-.056,-.571,.061,.063,.087,grip,CLOTH,.24,-.36);
-  b.oval(-.083,-.006,-.575,.031,.052,.07,rubber,CLOTH,.38,-.26,-.12);
-  for(let j=0;j<4;j++){
-    const z=-.532-j*.027;
-    b.bead(-.042,-.059,z,.044,.029,.016,grip,CLOTH,.23,-.26);
-    b.bead(-.095,-.034,z,.017,.029,.016,iron,CLOTH,-.14,-.21);
+  // Trigger guard and pump grip teeth.
+  b.box(0,-.088,-.24,.032,.008,.085,iron,STEEL);
+  for(let j=0;j<5;j++)b.box(0,-.095,-.54-j*.045,.084,.006,.011,woodDark,CLOTH);
+  mag.box(0,-.048,-.325,.055,.085,.11,iron,STEEL);
+  b.rod([-.04,.035,-.33],[-.04,.035,-.36],.016,wear,STEEL,.016,10);
+  addArm(b);
+}
+
+function buildSniper(b,mag,r){
+  const tube=(x,y,from,to,radius,c=iron,k=STEEL,sides=12)=>b.rod([x,y,from],[x,y,to],radius,c,k,radius,sides);
+  // Long, slim body with a cheek rest and adjustable stock.
+  b.box(0,-.038,-.04,.078,.12,.2,woodDark,CLOTH,.06);
+  b.box(0,.01,-.04,.07,.036,.19,wood,CLOTH,.06);
+  b.box(0,-.072,-.16,.066,.07,.14,grip,STEEL);
+  b.box(0,-.012,-.31,.076,.096,.34,parker,STEEL);
+  b.box(0,-.036,-.32,.07,.045,.26,iron,STEEL);
+  // Long barrel, muzzle brake and folded bipod legs.
+  tube(0,.014,-.47,-1.075,.017,iron,STEEL,12);
+  tube(0,.014,-1.045,-1.115,.031,parker,STEEL,12);
+  for(let j=0;j<3;j++)tube(0,.014,-1.06-j*.018,-1.068-j*.018,.034,rubber,STEEL,12);
+  tube(0,-.018,-.50,-.82,.018,rubber,STEEL,8);
+  for(const s of [-1,1]){
+    b.rod([s*.035,-.045,-.82],[s*.05,-.095,-.47],.012,iron,STEEL,.008,8);
+    b.bead(s*.05,-.098,-.47,.014,.014,.014,rubber,STEEL);
   }
-  b.rod([-.093,.012,-.536],[-.063,.038,-.638],.023,grip,CLOTH,.018,10);
-  b.bead(-.062,.038,-.632,.022,.018,.027,0x695544,CLOTH,-.13);
-  b.rod([.125,-.239,-.095],[.036,-.094,-.319],.062,grip,CLOTH,.057);
-  b.oval(.027,-.078,-.325,.072,.07,.056,rubber,CLOTH);
+  // Large scope with lens glass, turrets and two mounts.
+  tube(0,.122,-.32,-.64,.042,rubber,STEEL,14);
+  tube(0,.122,-.30,-.345,.049,parker,STEEL,14);
+  tube(0,.122,-.615,-.66,.049,parker,STEEL,14);
+  b.bead(0,.122,-.305,.04,.04,.008,0x4c99a8,EYE);
+  b.bead(0,.122,-.657,.04,.04,.008,0x4c99a8,EYE);
+  for(const z of [-.40,-.56]){
+    b.box(0,.082,z,.034,.052,.036,iron,STEEL);
+    b.box(0,.054,z,.05,.022,.05,parker,STEEL);
+  }
+  b.bead(0,.176,-.48,.02,.02,.02,iron,STEEL);
+  b.bead(0,.176,-.47,.017,.017,.017,rubber,STEEL);
+  b.box(.047,.122,-.47,.03,.02,.04,iron,STEEL);
+  // Bolt handle on the right side.
+  b.rod([.045,.032,-.30],[.108,.008,-.275],.012,wear,STEEL,.009,8);
+  b.bead(.112,.006,-.271,.023,.023,.023,rubber,STEEL);
+  b.box(.04,.02,-.22,.014,.03,.06,iron,STEEL);
+  b.box(-.048,.01,-.33,.008,.04,.08,rubber,STEEL);
+  // Sling loop and trigger guard.
+  b.box(0,-.086,-.25,.03,.008,.085,iron,STEEL);
+  b.rod([0,-.07,-.03],[0,-.07,-.15],.008,wear,STEEL,.008,8);
+  mag.box(0,-.06,-.35,.052,.10,.13,iron,STEEL);
+  addArm(b);
+}
+
+function mount(ctx,id,seed,build,config){
+  const b=new Batch(),mag=new Batch(),r=random(seed);
+  build(b,mag,r);
   const gun=b.mesh(ctx.gunScene,ctx.weapon,false);
   const magazine=mag.mesh(gun,ctx.weapon,false);
   const dropped=new T.Mesh(magazine.geometry,ctx.world);
   ctx.scene.add(dropped);
+  // Per-gun case size and colour.
+  const shell=config.shell||{};
   const brass=new Batch();
-  brass.rod([0,-.019,0],[0,.019,0],.0065,0xf3b24d,STEEL,.0065,8);
-  brass.rod([0,-.019,0],[0,-.016,0],.0076,0xf5d78a,STEEL);
+  const len=shell.length||.019,rad=shell.radius||.0065,color=shell.color||0xf3b24d;
+  brass.rod([0,-len,0],[0,len,0],rad,color,STEEL,rad,8);
+  brass.rod([0,-len,0],[0,-len+.003,0],rad*1.17,shell.cap||0xf5d78a,STEEL);
   const casings=new T.InstancedMesh(brass.geometry(),ctx.world,20);
   ctx.scene.add(casings);casings.frustumCulled=false;
   const pool=Array.from({length:20},()=>({body:new T.Object3D(),vel:v(),life:0}));
   const dropVelocity=v();
   let cursor=0,prior=0,age=0;
+  const f=new Batch(),muzzle=config.muzzle;
+  for(let i=0;i<9;i++)f.rod(muzzle,[muzzle[0]+r(-.123,.122),muzzle[1]+r(-.09,.125),muzzle[2]-r(.026,.29)],r(.015,.054),
+    i%2?0xff6310:0xffce73,LIGHT,.001,5);
+  const flare=f.mesh(gun,ctx.weapon,false);
+  const position=v();
+  const view=config.view||{};
+  const viewX=view.x||0,viewY=view.y||0,viewZ=view.z||0,viewKick=view.kick||1;
   function reset(){
-    prior=age=cursor=0;dropped.visible=false;casings.count=0;
-    for(const shell of pool)shell.life=0;
+    prior=age=cursor=0;dropped.visible=false;casings.count=0;flare.visible=false;
+    for(const s of pool)s.life=0;
   }
   reset();
   function eject(fx){
     const shell=pool[cursor];cursor=(cursor+1)%pool.length;
-    shell.body.position.copy(gun.localToWorld(v(.048,.017,-.34)));
+    shell.body.position.copy(gun.localToWorld(v(...config.eject)));
     shell.vel.set(r(1.08,1.69),r(1.1,1.75),r(-.42,.04)).applyQuaternion(gun.quaternion);
     shell.life=2.2;shell.bounces=0;
-    fx.smoke(gun.localToWorld(v(0,.007,-.944)));
+    fx.smoke(gun.localToWorld(v(...muzzle)));
   }
   function physics(dt,sound){
     let count=0;
@@ -144,11 +236,6 @@ export function carbine(ctx){
       if(dropped.position.y<.11||age>1)dropped.visible=false;
     }
   }
-  const f=new Batch();
-  for(let i=0;i<9;i++)f.rod([0,.007,-.937],[r(-.123,.122),r(-.09,.125),r(-1.23,-.961)],r(.015,.054),
-    i%2?0xff6310:0xffce73,LIGHT,.001,5);
-  const flare=f.mesh(gun,ctx.weapon,false);
-  const position=v();
   function move(t,steps,stride,recoil,reload,aim,lagX,lagY){
     const a=clamp(ctx.camera.aspect/.99,.446,1);
     const down=sin(reload*Math.PI);
@@ -162,19 +249,36 @@ export function carbine(ctx){
     magazine.position.y=reload>.84?0:-clamp((reload-.32)/.24)*.24;
     magazine.position.x=magazine.position.y*.26;
     aim*=1-down;
-
     const weight=1-aim,lower=clamp((-ctx.camera.rotation.x-.72)*1.55)*weight;
-
-    position.set((.203*a+.205*lower+sin(t*1.46)*.004+stride*.014*sin(steps)+lagX)*weight,
-      (-.275+.092*lower+sin(t*2.27)*.003+stride*.012*cos(steps*2)+lagY)*(1-aim)-.148*aim+.034*down,
-      -.034+.068*recoil-.051*down);
+    position.set((.203*a+.205*lower+sin(t*1.46)*.004+stride*.014*sin(steps)+lagX)*weight+viewX,
+      ((-.275+.092*lower+sin(t*2.27)*.003+stride*.012*cos(steps*2)+lagY)*(1-aim)-.148*aim+.034*down)+viewY,
+      -.034+.068*recoil*viewKick-.051*down+viewZ);
     gun.position.copy(position).applyQuaternion(ctx.camera.quaternion).add(ctx.camera.position);
-    gun.rotation.set(.083*weight+.066*recoil*weight-.14*down,.143*a*weight+.38*down,
+    gun.rotation.set(.083*weight+.066*recoil*viewKick*weight-.14*down,
+      .143*a*weight+.38*down,
       (-.064-.25*lower+stride*.03*sin(steps))*weight-1.14*down,'YXZ');
     gun.quaternion.premultiply(ctx.camera.quaternion);
     flare.scale.setScalar(1-.38*aim);
-    flare.position.z=-.937*(1-flare.scale.z);
+    flare.position.set(muzzle[0]*(1-flare.scale.x),muzzle[1]*(1-flare.scale.y),muzzle[2]*(1-flare.scale.z));
     flare.visible=ctx.uniforms.flash.value>.13;
   }
-  return {gun,move,eject,physics,reset};
+  return {id,gun,move,eject,physics,reset};
+}
+
+export function armory(ctx){
+  return {
+    rifle:mount(ctx,'rifle',934,buildCarbine,{
+      muzzle:[0,.007,-.944],eject:[.048,.017,-.34],view:{}
+    }),
+    shotgun:mount(ctx,'shotgun',2151,buildShotgun,{
+      muzzle:[0,.026,-.948],eject:[.055,.02,-.30],
+      view:{y:-.008,z:-.012,kick:1.35},
+      shell:{length:.03,radius:.009,color:0xb8452e,cap:0xd8b25a}
+    }),
+    sniper:mount(ctx,'sniper',3779,buildSniper,{
+      muzzle:[0,.014,-1.115],eject:[.05,.03,-.31],
+      view:{x:-.018,y:.014,z:-.018,kick:1.5},
+      shell:{length:.026,radius:.007,color:0xe0b458,cap:0xf5d78a}
+    })
+  };
 }
