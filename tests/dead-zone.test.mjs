@@ -1031,7 +1031,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js'/);
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz43',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
@@ -1468,7 +1468,8 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   assert.match(sw,/await self\.skipWaiting\(\)/);
   assert.match(sw,/keys\.filter\(k=>k!==SHELL\)\.map\(key=>caches\.delete\(key\)\)/,'must clear all old caches');
   assert.match(sw,/clients\.claim\(\)/);
-  assert.match(sw,/await page\.navigate\(page\.url\)/,'old controlled pages reload once');
+  assert.match(sw,/page\.navigate\(page\.url\)\.catch\(\(\)=>\{\}\)/,'old controlled pages reload without deadlocking activate');
+  assert.ok(!sw.includes('await page.navigate'),'activate must not await navigation');
   assert.match(sw,/fetch\(request,\{cache:'no-cache'\}\)/,'network first');
   assert.match(sw,/DZ_SW_ACTIVATED/);
   assert.ok(html.includes('DZ_SW_ACTIVATED'));
