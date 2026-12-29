@@ -454,6 +454,9 @@ code{font-family:monospace}
 #identity label{letter-spacing:.18em;font-size:10px;color:var(--mint)}
 #heroName{width:100%;user-select:text;-webkit-user-select:text;pointer-events:auto;touch-action:manipulation;background:#091313bb;color:white;border:1px solid #c6dac166;border-radius:4px;padding:9px;font:16px sans-serif}
 #heroChoice{display:flex;gap:6px}#heroChoice button{flex:1;padding:10px}
+#nameErr{font-size:11px;color:#ff9c7a;background:#2a0f0ac9;border:1px solid #ff8b6366;border-radius:4px;padding:6px 8px}
+#buildVer{position:fixed;right:8px;bottom:5px;z-index:30;font:600 10px/1 ui-monospace,monospace;letter-spacing:.04em;color:#d6ded6;opacity:.85;pointer-events:none;text-shadow:0 1px 2px #000}
+.started #buildVer,.cinema #buildVer{display:none}
 #heroChoice [aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#ffb45d19}
 #film{position:absolute;inset:0;background:linear-gradient(#000b,transparent 23%,transparent 63%,#000e);z-index:3;pointer-events:auto}
 #blackout{position:absolute;inset:0;background:black;pointer-events:none}
@@ -497,6 +500,7 @@ code{font-family:monospace}
 </style>
 </head>
 <body class="story">
+<div id="buildVer" aria-label="Build version">v dz43</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -539,6 +543,7 @@ code{font-family:monospace}
       <div id="identity">
         <label for="heroName">YOUR NAME</label>
         <input id="heroName" maxlength="24" autocomplete="given-name" placeholder="Enter your name" required>
+        <div id="nameErr" role="alert" hidden></div>
         <div id="heroChoice"><button data-sex="male" aria-pressed="true">MALE</button><button data-sex="female" aria-pressed="false">FEMALE</button></div>
       </div>
     </div>
@@ -800,15 +805,34 @@ if(!CSS.supports('height','100dvh')){
   addEventListener('online',sync);
   sync();
   if('serviceWorker' in navigator){
-    if(navigator.serviceWorker.controller){
-      navigator.serviceWorker.addEventListener('controllerchange',()=>{hasUpdate=true;sync()});
+    const hadController=!!navigator.serviceWorker.controller;
+    let reloading=false;
+    function reloadOnce(){
+      if(reloading)return;
+      try{
+        const last=Number(sessionStorage.getItem('dz-sw-reload-at'))||0;
+        if(Date.now()-last<30000)return;
+        sessionStorage.setItem('dz-sw-reload-at',String(Date.now()));
+      }catch{}
+      reloading=true;location.reload();
     }
-    addEventListener('load',()=>{
-      navigator.serviceWorker.register('sw.js').catch(error=>console.warn('Service worker not registered',error));
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{hasUpdate=true;sync();if(hadController)reloadOnce()});
+    navigator.serviceWorker.addEventListener('message',e=>{
+      if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
+    });
+    function register(){
+      navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+        reg.update().catch(()=>{});
+      }).catch(error=>console.warn('Service worker not registered',error));
+    }
+    addEventListener('load',register);
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden||!navigator.serviceWorker)return;
+      navigator.serviceWorker.getRegistration().then(reg=>reg&&reg.update().catch(()=>{})).catch(()=>{});
     });
   }
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz42"></script>
+<script type="module" src="street/main.js?v=dz43"></script>
 </body></html>

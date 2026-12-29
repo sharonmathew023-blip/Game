@@ -30,6 +30,7 @@ import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selec
 import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz1';
 import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './hints.js?v=dz1';
 import {countScene,entityHealth} from './scene-check.js?v=dz1';
+import {validateHeroName} from './name-entry.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const statusEl=$('status');
@@ -656,8 +657,15 @@ $('restartStory').onclick=()=>{checkpoint=null;updateMenu();$('heroName').focus(
 function begin(){
   if(film)return;
   if(started||checkpoint){play(true);return}
-  const field=$('heroName');hero.name=field.value.trim();
-  if(!hero.name){field.focus();$('status').textContent='ENTER YOUR NAME';return}
+  const field=$('heroName'),err=$('nameErr'),check=validateHeroName(field.value);
+  hero.name=check.name;
+  if(!check.ok){
+    field.focus();$('status').textContent=check.message;
+    if(err){err.textContent='Please enter your name to start.';err.hidden=false}
+    field.setAttribute('aria-invalid','true');return;
+  }
+  if(err){err.hidden=true;err.textContent=''}
+  field.setAttribute('aria-invalid','false');
   field.blur();reset();sound.active(true);light(false);
   for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
   filmTime=0;last=performance.now();
@@ -1031,6 +1039,10 @@ function play(on,mouse=false){
   }
 }
 $('start').onclick=e=>{e.currentTarget.blur();begin()};
+$('heroName').addEventListener('input',()=>{const err=$('nameErr');if(err){err.hidden=true;err.textContent=''}$('heroName').setAttribute('aria-invalid','false')});
+$('heroName').addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.code==='Enter'||e.keyCode===13){e.preventDefault();if(!$('start').disabled)begin()}
+});
 $('retry').onclick=e=>{
   if($('retry').disabled)return;
   e.currentTarget.blur();

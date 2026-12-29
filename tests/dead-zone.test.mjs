@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v17'/);
+  assert.match(sw,/const VERSION='dz-v18'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1031,11 +1031,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js'\)/);
+  assert.match(html,/serviceWorker\.register\('sw\.js'/);
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz42'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz43'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1439,4 +1439,43 @@ test('set dressing is split into bus, town and village pieces with safe collisio
   assert.ok(sw.includes("'./street/dressing.js'"));
   const shader=await readFile(new URL('../street/shaders.js',import.meta.url),'utf8');
   assert.ok(shader.includes('c*=mix(vec3(1.),.52+shut*.72,grey*.85);'));
+});
+
+test('hero name accepts spaces and Malayalam, rejects empty with a visible message, Enter submits',async()=>{
+  const N=await import('../street/name-entry.js');
+  assert.deepEqual(N.validateHeroName('Arun Das'),{ok:true,name:'Arun Das',message:''});
+  assert.equal(N.validateHeroName('   Arun   Das  ').name,'Arun Das');
+  assert.equal(N.validateHeroName('അരുൺ ദാസ്').ok,true,'Malayalam name must be accepted');
+  assert.equal(N.validateHeroName('Malayali  Kuttan').name,'Malayali Kuttan');
+  for(const bad of ['', '   ', '\t\n', null, undefined]){
+    const r=N.validateHeroName(bad);
+    assert.equal(r.ok,false,'empty name must fail: '+JSON.stringify(bad));
+    assert.equal(r.message,'ENTER YOUR NAME');
+  }
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(html,/id="heroName"/);
+  assert.match(html,/id="nameErr"/);
+  assert.match(html,/id="buildVer"[^>]*>v dz43</,'menu must show build version v dz43');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(main,/validateHeroName\(field\.value\)/);
+  assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
+  assert.match(main,/heroName'\)\.addEventListener\('keydown'/);
+  assert.match(main,/e\.key==='Enter'\|\|e\.code==='Enter'\|\|e\.keyCode===13/);
+  assert.match(main,/heroName'\)\.addEventListener\('input'/);
+  assert.match(main,/\$\('start'\)\.onclick=e=>\{e\.currentTarget\.blur\(\);begin\(\)\}/);
+  assert.ok(!html.includes('<form'),'name screen is not a form; Enter handler lives on the input');
+  const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+  assert.match(sw,/await self\.skipWaiting\(\)/);
+  assert.match(sw,/keys\.filter\(k=>k!==SHELL\)\.map\(key=>caches\.delete\(key\)\)/,'must clear all old caches');
+  assert.match(sw,/clients\.claim\(\)/);
+  assert.match(sw,/await page\.navigate\(page\.url\)/,'old controlled pages reload once');
+  assert.match(sw,/fetch\(request,\{cache:'no-cache'\}\)/,'network first');
+  assert.match(sw,/DZ_SW_ACTIVATED/);
+  assert.ok(html.includes('DZ_SW_ACTIVATED'));
+  assert.match(html,/controllerchange/);
+  assert.match(html,/location\.reload\(\)/);
+  assert.match(html,/updateViaCache:'none'/);
+  assert.match(html,/reg\.update\(\)/);
+  const scene=await import('../street/scene-check.js');
+  assert.equal(scene.entityHealth({visible:0,sectorMeshes:0,hordeVisible:0,hard:0}),false);
 });
