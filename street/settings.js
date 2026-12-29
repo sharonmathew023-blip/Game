@@ -1,5 +1,6 @@
+import {cleanTimeMode} from './climate.js?v=dz1';
 // Stored settings are always clamped. Bad or blocked storage keeps defaults.
-export const DEFAULT_SETTINGS={volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false};
+export const DEFAULT_SETTINGS={volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,timeMode:'story',weatherEffects:true};
 
 export function cleanVolume(value){
   const n=parseFloat(value);
@@ -26,6 +27,9 @@ export function settingsFrom(storage){
     if(mapMarkers==='0'||mapMarkers==='1')out.mapMarkers=mapMarkers==='1';
     const lightningFlash=storage.getItem('dz-lightning-flash');
     if(lightningFlash==='0'||lightningFlash==='1')out.lightningFlash=lightningFlash==='1';
+    out.timeMode=cleanTimeMode(storage.getItem('dz-time-mode'));
+    const weather=storage.getItem('dz-weather-effects');
+    if(weather==='0'||weather==='1')out.weatherEffects=weather==='1';
     const reduceMotion=storage.getItem('dz-reduce-motion');
     if(reduceMotion==='0'||reduceMotion==='1')out.reduceMotion=reduceMotion==='1';
   }catch{}
@@ -40,6 +44,8 @@ export function saveSettings(storage,settings){
     if(typeof settings.weaponHints==='boolean')storage.setItem('dz-weapon-hints',settings.weaponHints?'1':'0');
     if(typeof settings.mapMarkers==='boolean')storage.setItem('dz-map-markers',settings.mapMarkers?'1':'0');
     if(typeof settings.lightningFlash==='boolean')storage.setItem('dz-lightning-flash',settings.lightningFlash?'1':'0');
+    if(typeof settings.timeMode==='string')storage.setItem('dz-time-mode',cleanTimeMode(settings.timeMode));
+    if(typeof settings.weatherEffects==='boolean')storage.setItem('dz-weather-effects',settings.weatherEffects?'1':'0');
     if(typeof settings.reduceMotion==='boolean')storage.setItem('dz-reduce-motion',settings.reduceMotion?'1':'0');
   }catch{}
 }

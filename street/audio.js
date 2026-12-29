@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 // Build short mono samples once. The browser handles panning, attenuation and
 // playback on the audio clock even when the rendering frame rate changes.
 export function streetAudio(camera,horde,button){
-  let ac,listener,bus,voices,clips,muted=false,enabled=false,volume=.8,ambience=1,frogTimer=2.5,rainNode=null,rainGain=null;
+  let ac,listener,bus,voices,clips,muted=false,enabled=false,volume=.8,ambience=1,frogTimer=2.5,rainNode=null,rainGain=null,rainAmount=0;
   let foot=0,pulse=0,clink=0,thunder=0;
   const tau=2*Math.PI;
   function sample(seconds,fn){
@@ -92,7 +92,7 @@ export function streetAudio(camera,horde,button){
       drops[i]=soft*.5+(Math.random()<.0015?n*.6:0);
     }
     rainNode=ac.createBufferSource();rainGain=ac.createGain();
-    rainNode.buffer=rain;rainNode.loop=true;rainGain.gain.value=.16;
+    rainNode.buffer=rain;rainNode.loop=true;rainGain.gain.value=.20*rainAmount;
     rainNode.connect(rainGain).connect(bus);rainNode.start();
     voices=horde.map(a=>{
       const source=new T.PositionalAudio(listener);
@@ -126,7 +126,7 @@ export function streetAudio(camera,horde,button){
       try{rainNode.stop()}catch{}
       rainNode.disconnect();rainGain.disconnect();
       rainNode=ac.createBufferSource();rainNode.buffer=buffer;rainNode.loop=true;
-      rainGain=ac.createGain();rainGain.gain.value=.24;
+      rainGain=ac.createGain();rainGain.gain.value=.24*rainAmount;
       rainNode.connect(rainGain).connect(bus);rainNode.start();
     }).catch(error=>console.warn('Rain fallback',error));
     Promise.all(['frog-1','frog-2'].map(read))
@@ -169,7 +169,13 @@ export function streetAudio(camera,horde,button){
     },
     setAmbience(value){
       ambience=Math.min(2,Math.max(0,Number.isFinite(value)?value:1));
-      if(rainGain)rainGain.gain.value=.17+.09*Math.min(1,ambience/.9);
+      // Rain amount is controlled by the climate, not regional ambience.
+    },
+    setWeather(amount){
+      rainAmount=Math.max(0,Math.min(1.3,Number(amount)||0));
+      if(rainGain&&ac){
+        rainGain.gain.setTargetAtTime(.21*rainAmount,ac.currentTime,.34);
+      }
     },
     // Chenda style pattern on every wave start: tha-ka dhum tha-ka dhum.
     chenda(){
@@ -207,7 +213,7 @@ export function streetAudio(camera,horde,button){
       if(!ac||!enabled||muted)return;
       clink-=dt;
       if(thunder>0&&(thunder-=dt)<=0)one(clips.thunder,.66);
-      frogTimer-=dt*Math.max(.2,ambience);
+      frogTimer-=dt*Math.max(.2,ambience)*(.7+.45*rainAmount);
       if(frogTimer<=0){
         frogTimer=3.6+Math.random()*5.5;
         if(clips.frogs.length)one(clips.frogs[Math.floor(Math.random()*clips.frogs.length)],.2*Math.min(1.25,.55+ambience*.4),.88+Math.random()*.28);
@@ -224,6 +230,7 @@ export function streetAudio(camera,horde,button){
         if((voice.wait-=dt)>0||source.isPlaying)continue;
         if(a.mesh.position.distanceToSquared(camera.position)>26*26)continue;
         const id=a.kind==='tank'?2:a.kind==='runner'?1:0;
+        source.setVolume(.68*(1-.23*Math.min(1,rainAmount)));
         source.setBuffer(clips.groans[id]);source.setPlaybackRate((a.kind==='runner'?1.15:a.kind==='tank'?.74:.92)+Math.random()*.14);
         source.play();
         voice.wait=(a.kind==='runner'?2.5:4)+Math.random()*3;

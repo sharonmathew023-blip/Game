@@ -1,7 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import { field, weathering, v, min, max, clamp, sin, cos, setMaxAnisotropy } from './geometry.js?v=dz6';
-import * as shader from './shaders.js?v=dz9';
+import * as shader from './shaders.js?v=dz10';
 import {createProceduralArray} from './textures.js?v=dz3';
+import {openingClimate} from './climate.js?v=dz1';
 import {qualityProfile} from './quality.js?v=dz1';
 
 const u=value=>({value});
@@ -46,9 +47,10 @@ export function rendererFor(canvas) {
   const makeTarget=(depthBuffer=false,w=1,h=1)=>new T.WebGLRenderTarget(w,h,{
     type:hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer
   });
-  const env=makeTarget(false,1536,768);
+  const env=makeTarget(false,768,384);
   const seed=u(field()), bake=pass(shader.skyBake,{field:seed});
-  if(!compatibility)drawPass(env,bake);
+  drawPass(env,bake);
+  const skyReady=!shaderFailed;
   bake.dispose();
   env.texture.wrapS=T.RepeatWrapping;
   const target=makeTarget(true), mist=makeTarget(), bright=makeTarget(), blur=makeTarget();
@@ -71,7 +73,11 @@ export function rendererFor(canvas) {
     orient:u(new T.Matrix3()),frustum:u(new T.Vector2()),
     pixel:u(new T.Vector2()),clipZ:u(new T.Vector2(camera.near,camera.far)),
     haze:u(mist.texture),bloom:u(blur.texture),
-    turn:u(new T.Vector2()),wound:u(0),fog:u(1),rain:u(1)
+    turn:u(new T.Vector2()),wound:u(0),fog:u(.5),rain:u(0),
+    day:u(0),twilight:u(0),cloudCover:u(.5),wetness:u(.2),lightScale:u(1),stormLevel:u(0),
+    sceneFill:u(0),weatherEffects:u(true),volumeEnabled:u(false),
+    skyZenith:u(v()),skyHorizon:u(v()),sunDir:u(v()),moonDir:u(v()),
+    ambientLight:u(v()),sunLight:u(v()),airColor:u(v())
   };
   function surface(viewModel){
     const material=new T.ShaderMaterial({
@@ -94,13 +100,25 @@ export function rendererFor(canvas) {
     depthWrite:false,side:T.BackSide
   }));
   sky.frustumCulled=false; sky.renderOrder=-10; scene.add(sky);
+  sky.visible=skyReady;
+  function setClimate(state,effects=true,areaFog=1,areaRain=1){
+    for(const key of ['skyZenith','skyHorizon','sunDir','moonDir','airColor','sunLight'])uniforms[key].value.fromArray(state[key]);
+    uniforms.ambientLight.value.fromArray(state.ambient);
+    for(const key of ['day','twilight'])uniforms[key].value=state[key];
+    uniforms.cloudCover.value=state.cloud;uniforms.wetness.value=state.wet;
+    uniforms.lightScale.value=state.lights;uniforms.stormLevel.value=state.storm;
+    uniforms.fog.value=state.fog*areaFog;uniforms.rain.value=state.rain*areaRain;
+    uniforms.weatherEffects.value=effects;
+    if(scene.background)scene.background.setRGB(...state.skyHorizon);
+  }
+  setClimate(openingClimate());
   function activateCompatibility(reason){
     compatibility=true;diagnostics.compatibility=true;diagnostics.reason=reason;
     renderer.shadowMap.enabled=false;
     for(const mat of [world,weapon]){
       mat.lights=false;mat.fragmentShader=shader.safeSurfaceFragment;mat.needsUpdate=true;
     }
-    sky.visible=false;scene.background=new T.Color(0x17292c);
+    sky.visible=skyReady;scene.background=new T.Color().setRGB(...uniforms.skyHorizon.value.toArray());
     for(const light of lights)light.castShadow=false;
     console.info('Dead Zone compatibility renderer',reason);
   }
@@ -201,7 +219,7 @@ export function rendererFor(canvas) {
     uniforms.time.value=time;
     const lamp=(t)=>1+.042*sin(t*39.)+.026*cos(t*61.)-(sin(t*2.14)+cos(t*3.044)>1.63?.34+.264*sin(50*t):0);
     uniforms.power.value.set(lamp(time),lamp(time+7.44));
-    for(let i=0;i<2;i++)lights[i].intensity=uniforms.power.value.getComponent(i);
+    for(let i=0;i<2;i++)lights[i].intensity=uniforms.power.value.getComponent(i)*uniforms.lightScale.value;
     camera.updateMatrixWorld();
     uniforms.orient.value.setFromMatrix4(camRot.extractRotation(camera.matrixWorld));
     const tan=1/camera.projectionMatrix.elements[5];
@@ -223,12 +241,15 @@ export function rendererFor(canvas) {
     gl.depthRange(0,.53);
     renderer.render(gunScene,gunCamera);
     gl.depthRange(0,1);
-    // Integrate the mist from the player's position, including when zoomed in.
-    ortho.position.copy(camera.position);
-    drawPass(mist,fogPass);
-    ortho.position.setScalar(0);
-    drawPass(bright,blurX);
-    drawPass(blur,blurY);
+    // Low/off/clear conditions use the same analytic distance visibility
+    // in the surface shader. Eliminate entire expensive fullscreen passes.
+    uniforms.volumeEnabled.value=uniforms.quality.value>0&&uniforms.weatherEffects.value&&uniforms.fog.value>.31;
+    if(uniforms.volumeEnabled.value){
+      ortho.position.copy(camera.position);
+      drawPass(mist,fogPass);
+      ortho.position.setScalar(0);
+    }
+    if(uniforms.bloomStrength.value>0){drawPass(bright,blurX);drawPass(blur,blurY)}
     drawPass(null,finalPass);
     // Three reports link errors without throwing. Recover in the same frame.
     if(shaderFailed){activateCompatibility('Full shader failed to link');direct();return}
@@ -242,5 +263,5 @@ export function rendererFor(canvas) {
     }
 
   }
-  return {renderer,render,quality,detail,scene,gunScene,camera,gunCamera,world,weapon,uniforms,lights,setLamps,diagnostics};
+  return {renderer,render,quality,detail,scene,gunScene,camera,gunCamera,world,weapon,uniforms,lights,setLamps,setClimate,diagnostics};
 }

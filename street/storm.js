@@ -17,9 +17,9 @@ export function storm({scene,uniforms},sound,options={}){
   geometry.setAttribute('phase',new T.Float32BufferAttribute(phase,2));
   const rain=new T.LineSegments(geometry,new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    uniforms:{time:uniforms.time,lightning:uniforms.lightning},
+    uniforms:{time:uniforms.time,lightning:uniforms.lightning,rainAmount:uniforms.rain,day:uniforms.day},
     vertexShader:`
-      uniform float time,lightning;
+      uniform float time,lightning,rainAmount,day;
       attribute vec2 phase;
       varying float intensity;
       void main(){
@@ -37,7 +37,7 @@ export function storm({scene,uniforms},sound,options={}){
           intensity=.31*(1.-f);
         }
         vec4 eye=modelViewMatrix*vec4(p,1.);
-        intensity*=smoothstep(.55,2.,-eye.z)*(1.-smoothstep(8.,20.,-eye.z));
+        intensity*=smoothstep(.55,2.,-eye.z)*(1.-smoothstep(8.,20.,-eye.z))*min(1.,rainAmount)*mix(1.,.65,day);
         gl_Position=projectionMatrix*eye;
       }`,
     fragmentShader:`
@@ -50,7 +50,12 @@ export function storm({scene,uniforms},sound,options={}){
   let wait=6,strike=0;
   return (dt,follow=null)=>{
     rain.position.set(follow?Math.round(follow.x/4)*4:0,0,follow?Math.round(follow.z/6)*6+10:0);
-    geometry.setDrawRange(0,Math.min(9600,rainSegments(uniforms.quality.value,uniforms.rain.value||1)));
+    const amount=uniforms.rain.value,effects=uniforms.weatherEffects.value;
+    rain.visible=effects&&amount>.035;
+    geometry.setDrawRange(0,rain.visible?Math.min(9600,2*Math.floor(rainSegments(uniforms.quality.value,amount)/2)):0);
+    if(uniforms.stormLevel.value<.7){
+      wait=5;strike=0;uniforms.lightning.value=0;return;
+    }
     wait-=dt;
     if(wait<=0){
       wait=10+Math.random()*11;strike=.42;
@@ -58,7 +63,7 @@ export function storm({scene,uniforms},sound,options={}){
     }
     strike=max(0,strike-dt);
     const flash=strike>.25?(strike-.25)*5.8:Math.sin(strike*12.56)*.42;
-    const allowed=options.flash?options.flash():true;
+    const allowed=effects&&(options.flash?options.flash():true);
     uniforms.lightning.value=flash*(allowed?1:0)*(reduced?.18:1);
   };
 }

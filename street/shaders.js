@@ -22,36 +22,50 @@ float fbm(vec2 p){
   return t+.032*noise(m*p);
 }`;
 
+// A small baked cloud/star mask, shared by the sky and existing reflection
+// sampler. The runtime changes a few uniforms; no sky bake per frame.
 const skyLookup=`
 uniform sampler2D sky;
-uniform float lightning;
+uniform float lightning,day,cloudCover,twilight;
+uniform vec3 skyZenith,skyHorizon,sunDir,moonDir;
 vec3 skyColor(vec3 d) {
-  return vec3(.52,.66,.86)*lightning+texture2D(sky,vec2(atan(d.x,-d.z)*.15915494+.5,asin(clamp(d.y,-1.,1.))*.31831+.5)).rgb;
+  float h=max(0.,d.y);
+  vec2 uv=vec2(atan(d.x,-d.z)*.15915494+.5,asin(clamp(d.y,-1.,1.))*.31831+.5);
+  vec3 mask=texture2D(sky,vec2(fract(uv.x+time*.00024),uv.y)).rgb;
+  float clouds=smoothstep(.67-cloudCover*.40,.84-cloudCover*.38,mask.r)*smoothstep(.02,.16,h);
+  float sun=length(d-sunDir),moon=length(d-moonDir);
+  vec3 color=mix(skyHorizon,skyZenith,smoothstep(.015,.78,h));
+  vec3 gold=mix(vec3(1.,.39,.12),vec3(1.,.86,.59),1.-twilight);
+  float sunlight=smoothstep(-.06,.06,sunDir.y);
+  float moonlight=smoothstep(-.03,.08,moonDir.y)*(1.-day);
+  color+=gold*exp(-sun*3.8)*(.24+.32*twilight)*sunlight;
+  color+=gold*(1.-smoothstep(.024,.030,sun))*sunlight*1.35;
+  color+=vec3(.47,.62,.84)*exp(-moon*8.)*moonlight*.35;
+  color+=vec3(.76,.85,.98)*(1.-smoothstep(.019,.024,moon))*moonlight;
+  color+=vec3(.69,.80,1.)*mask.g*(1.-day)*(1.-clouds)*smoothstep(.08,.27,h)*.82;
+  vec3 cloudTint=mix(vec3(.055,.073,.115),vec3(.76,.79,.82),day);
+  cloudTint=mix(cloudTint,skyHorizon,twilight*.56);
+  cloudTint*=mix(.60,1.06,mask.b);
+  color=mix(color,cloudTint,clouds*(.48+.50*cloudCover));
+  color=mix(skyHorizon*.56,color,smoothstep(-.17,.014,d.y));
+  return color+vec3(.48,.62,.82)*lightning;
 }`;
 
-// Bake a floating-point, full-sphere sunset. Also sampled by wet surfaces.
+// Static, repeatable spherical cloud mask; stars are tiny baked points rather
+// than another texture or per-fragment procedural loop in the live render.
 export const skyBake=fields+`
 varying vec2 tex;
+float stars(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){
   vec2 angles=(tex-.5)*vec2(6.2831853,3.14159265);
   vec3 d=vec3(sin(angles.x)*cos(angles.y),sin(angles.y),-cos(angles.x)*cos(angles.y));
-  float h=max(d.y,0.);
-  vec2 p=d.xz/(h+.065)*1.4;
-  float t=fbm(p*1.1+23.);
-  float density=fbm(p*vec2(1.5,2.2)+t*2.1)+h*.49;
-  float haze=smoothstep(.0,.11,h);
-  float sun=length(d-normalize(vec3(.057,.205,-1.)));
-  float glow=exp(-sun*4.6);
-  vec3 orange=vec3(.030,.045,.085);
-  vec3 red=vec3(.012,.020,.046);
-  vec3 color=mix(orange,red,smoothstep(.03,.37,h));
-  color=mix(color,vec3(.003,.005,.016),smoothstep(.3,.86,h));
-  color+=vec3(.08,.11,.18)*glow+vec3(.8,.9,1.1)*(1.-smoothstep(.028,.033,sun));
-  vec3 cloud=mix(vec3(.022,.028,.044),vec3(.006,.008,.015),smoothstep(.41,.78,density));
-  color=mix(color,cloud,haze*smoothstep(.41,.67,density));
-  color+=vec3(.015,.022,.040)*haze*smoothstep(.24,.5,density)*(1.-smoothstep(.49,.58,density))*(1.-h);
-  color=mix(vec3(.09,.095,.105),color,smoothstep(-.15,.009,d.y));
-  gl_FragColor=vec4(color,1.);
+  vec2 p=d.xz/(max(.05,d.y)+.34)*4.8;
+  float t=fbm(p*.74+23.);
+  float clouds=fbm(p*vec2(1.04,1.32)+t*2.7);
+  float thin=fbm(p*1.76+15.);
+  vec2 cell=floor(tex*vec2(768.,384.));
+  float star=step(.997,stars(cell))*smoothstep(.0,.12,d.y);
+  gl_FragColor=vec4(clouds,star,thin,1.);
 }`;
 export const skyVertex=`
 varying vec3 look;
@@ -59,7 +73,7 @@ void main(){
   look=position;
   gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;
 }`;
-export const skyFragment=skyLookup+`
+export const skyFragment='uniform float time;\n'+skyLookup+`
 varying vec3 look;
 void main() {
   vec3 d=normalize(look);
@@ -98,6 +112,9 @@ void main(){
 
 const shared=`
 uniform float time,fog;
+uniform float wetness,rain,lightScale,sceneFill;
+uniform bool weatherEffects;
+uniform vec3 airColor,ambientLight,sunLight;
 uniform vec3 lamps[2],head[2],beamDir;
 uniform vec2 power;
 uniform vec3 barrel;
@@ -195,17 +212,19 @@ void main(){
     if(wp.z<-112.)groundT=mix(groundT,tile(10.0,wp.xz*.34).rgb,.62);
     c*=.5+groundT*1.42;
     float puddle=noise(wp.xz*vec2(.6,.76))+b.a*.76+.28*noise(wp.xz*3.2);
-    wet=1.-smoothstep(.82,1.26,puddle);
+    wet=(1.-smoothstep(.82,1.26,puddle))*wetness;
     rough=mix(.39+.51*a.a,.07+.12*a.a,wet);
     float strength=mix(.91,.085,wet);
     norm=normalize(N+vec3((a.x-.5)*strength,0.,(a.y-.5)*strength));
     // Travelling highlights on wet patches. Offset each cell's impact time.
+    if(weatherEffects&&rain>.035){
     vec2 uv=wp.xz*2.45;
     float phase=fract(time*1.98+noise(floor(uv)*1.71)*7.);
     vec2 d=fract(uv)-.5;
-    float ring=(1.-smoothstep(.006,.046,abs(length(d)-phase*.46)))*(1.-phase)*wet;
+    float ring=(1.-smoothstep(.006,.046,abs(length(d)-phase*.46)))*(1.-phase)*wet*min(1.,rain);
     norm=normalize(norm+vec3(d.x,0.,d.y)*ring*.69);
     c+=vec3(.08,.14,.15)*ring;
+    }
     float tire=abs(abs(fract((wp.x+.28)/3.6)-.5)-.22);
     c*=max(.07,a.b*1.34+b.b*.84-.55)*(.8+.27*smoothstep(0.,.07,tire));
     if(k==14) c=mix(vec3(.161,.158,.148),c,smoothstep(.21,.45,a.b+b.b*.42-.51));
@@ -249,12 +268,12 @@ void main(){
     }
   #endif
   float fres=pow(1.-max(0.,dot(norm,V)),3.);
-  vec3 sunset=vec3(.10,.15,.27);
-  vec3 key=normalize(vec3(.23,.42,-.93));
-  vec3 light=vec3(.045,.062,.095)*(.94+.36*norm.y);
-  light+=sunset*(.13+.45*max(dot(norm,key),0.));
+  vec3 sunset=sunLight;
+  vec3 key=normalize(mix(moonDir,sunDir,step(0.,sunDir.y)));
+  vec3 light=ambientLight*(1.12+.36*norm.y);
+  light+=sunset*(.11+.86*max(dot(norm,key),0.));
   vec3 p0=pool(lamps[0],norm,V,s0,power.x,gloss), p1=pool(lamps[1],norm,V,s1,power.y,gloss);
-  light+=p0+p1;
+  light+=(p0+p1)*lightScale;
   light+=vec3(.29,.54,.48)*atten(wp-vec3(-2.,4.,-24.),.034);
   light+=vec3(1.,.225,.093)*atten(wp-vec3(-6.66,5.7,-13.),.175)*1.48;
   light+=vec3(1.,.34,.058)*atten(wp-barrel,.483)*(1.26+.32*sin(time*12.1));
@@ -275,11 +294,11 @@ void main(){
       for(int i=0;i<2;i++){
         st+=vec3(1.48,1.16,.63)*streak(head[i],norm,V,rough);
         st+=vec3(1.17,.076,.012)*streak(tails[i],norm,V,rough);
-        st+=vec3(.52,1.,.88)*streak(lamps[i],norm,V,rough)*power[i];
+        st+=vec3(.52,1.,.88)*streak(lamps[i],norm,V,rough)*power[i]*lightScale;
       }
       st+=vec3(1.,.12,.06)*streak(vec3(-6.7,4.,-13.),norm,V,rough);
       st+=vec3(1.4,.5,.071)*streak(barrel,norm,V,rough);
-      extra+=st*(.28+.69*wet)*(1.-.54*rough);
+      extra+=st*(.035+.76*wet)*(1.-.54*rough);
     } else if(!ground) {
       extra+=mix(vec3(.084,.159,.18),skyC,.38*smoothstep(-.04,.3,R.y))*
              (.16+.66*fres)*gloss*(k==4?1.:.62);
@@ -299,7 +318,7 @@ void main(){
       extra+=vec3(.185,.077,.043)*(back*.41+rim)*scatter;
     }
   }
-  light+=lightning*vec3(.46,.61,.92)*(.54+max(0.,norm.y));
+  light+=(lightning+sceneFill)*vec3(.46,.61,.92)*(.54+max(0.,norm.y));
   if(torch&&!viewModel){
     vec3 forward=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
     float beam=cone(wp,cameraPosition,forward,.40,30.);
@@ -310,7 +329,7 @@ void main(){
   // Roll off the near beam on skin so facial detail survives at arm's length.
   if(k==5)light/=1.+.32*max(0.,max(light.r,max(light.g,light.b))-1.);
   vec3 col=c*light+extra;
-  if(k==8)col=c*(wp.z> -10.?power.x:power.y)*2.45;
+  if(k==8)col=c*(wp.z> -10.?power.x:power.y)*mix(.88,2.45,lightScale);
   if(k==9)col=c*1.9;
   if(k==10)col=c*3.5;
   if(k==11)col=c*2.35;
@@ -318,8 +337,8 @@ void main(){
   if(k==13)col=c*2.46*(1.+.19*sin(time*16.));
   // Distant smoke takes on the light of the horizon, leaving windows legible.
   float dist=length(cameraPosition-wp);
-  vec3 air=mix(vec3(.26,.223,.195),vec3(.658,.218,.134),smoothstep(3.,22.,wp.y));
-  col=mix(col,air,1.-exp(-max(dist-5.,0.)*.0096));
+  float distanceFog=(.003+.027*fog)*(1.+.32*(1.-smoothstep(.1,3.,wp.y)));
+  col=mix(col,airColor,viewModel?0.:1.-exp(-max(dist-3.,0.)*distanceFog));
   gl_FragColor=vec4(col,1.);
 }`;
 
@@ -356,13 +375,12 @@ void main(){
     float b=texture2D(field,uv*.0046+vec2(p.y,.08*time)*.008).b;
     float veil=smoothstep(.18,.8,.71*a+.29*b);
     float low=1.-smoothstep(.12,1.16+1.6*a,p.y+.32*b);
-    float density=(.002+.018*veil+low*(.021+.23*veil*veil))*fog;
+    float density=(.001+.006*veil+low*(.006+.035*veil*veil))*fog;
     float street=cone(p,lamps[0],vec3(0,-1,0),.68,7.3)*power.x
       +cone(p,lamps[1],vec3(0,-1,0),.68,7.3)*power.y;
     float beam=cone(p,head[0],beamDir,.234,10.)+cone(p,head[1],beamDir,.234,10.);
-    vec3 source=mix(vec3(.18,.365,.32),vec3(.335,.505,.351),low);
-    source=mix(source,vec3(.56,.235,.128),smoothstep(2.,10.,p.y));
-    source+=vec3(.49,.88,.832)*street+vec3(1.52,1.29,.89)*beam;
+    vec3 source=mix(airColor,airColor*vec3(.88,1.03,.95),low);
+    source+=vec3(.49,.88,.832)*street*lightScale+vec3(1.52,1.29,.89)*beam;
     source+=vec3(1.22,.386,.065)*atten(p-barrel,.64);
     float extinction=exp(-stepSize*density);
     scatter+=clear*(1.-extinction)*source;
@@ -391,7 +409,8 @@ void main(){
 
 export const finish=depth+`
 uniform sampler2D haze,bloom;
-uniform float time,wound,bloomStrength,simpleGrade;
+uniform float time,wound,bloomStrength,simpleGrade,day;
+uniform bool volumeEnabled;
 uniform vec2 turn;
 float occlusion(float z){
   vec2 stepR=vec2(.032)*clamp(4./z,.13,2.)/frustum;
@@ -425,18 +444,18 @@ void main(){
     }
   }
   if(quality>0&&z>.26&&z<34.)c*=occlusion(z);
-  if(z>.26){
+  if(volumeEnabled&&z>.26&&z<clipZ.y*.98){
     vec4 fog=texture2D(haze,tex);
     c=c*fog.a+fog.rgb;
   }
-  c+=texture2D(bloom,tex).rgb*bloomStrength;
+  if(bloomStrength>0.)c+=texture2D(bloom,tex).rgb*bloomStrength;
   if(simpleGrade>.5){
     // Low quality: cheap colour correction only, no grain, vignette or grading.
-    c=min(c,vec3(.74));
+    c=min(c,vec3(mix(.82,.99,day)));
     float sl=dot(c,vec3(.2126,.7152,.0722));
     c=mix(vec3(sl),c,.88);
-    c=(c-.22)*1.16+.2;
-    c+=vec3(.012,.021,.009);
+    c=(c-.22)*mix(1.16,1.035,day)+.2;
+    c+=vec3(.012,.021,.009)*(1.-day*.7);
   }else{
     // Soft shoulder. Grade in display space with split-toning and fine grain.
     c=min(c,vec3(.68))+vec3(.32)*(1.-exp(-max(c-.68,0.)*3.125));
@@ -459,7 +478,8 @@ export const safeSurfaceFragment=`
 varying vec3 wp,wn,local;
 varying vec4 tint;
 uniform bool torch,viewModel;
-uniform float lightning,time,fog;
+uniform float lightning,time,fog,wetness,lightScale,sceneFill;
+uniform vec3 ambientLight,sunLight,sunDir,moonDir,airColor;
 uniform vec3 lamps[2];
 uniform vec2 power;
 void main(){
@@ -467,21 +487,22 @@ void main(){
   vec3 d=cameraPosition-wp;
   float dist=length(d);
   vec3 eye=d/max(.005,dist);
-  vec3 light=vec3(.28,.32,.38)+vec3(.14,.18,.23)*max(0.,dot(n,normalize(vec3(.3,.8,-.4))));
+  vec3 light=ambientLight*1.38+sunLight*(.13+.88*max(0.,dot(n,normalize(mix(moonDir,sunDir,step(0.,sunDir.y))))));
   for(int i=0;i<2;i++){
     vec3 l=lamps[i]-wp;
-    light+=vec3(.42,.62,.55)*power[i]*(.36+.64*max(0.,dot(n,normalize(l+vec3(.0001)))))/(1.+.08*dot(l,l));
+    light+=vec3(.42,.62,.55)*power[i]*lightScale*(.36+.64*max(0.,dot(n,normalize(l+vec3(.0001)))))/(1.+.08*dot(l,l));
   }
   if(torch&&!viewModel){
     vec3 forward=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
     float beam=smoothstep(.82,.98,dot(-eye,forward));
     light+=vec3(.85,.78,.61)*beam*(.30+.70*max(0.,dot(n,eye)))/(1.+.013*dist*dist);
   }
-  light+=vec3(.43,.55,.78)*lightning;
+  light+=vec3(.43,.55,.78)*(lightning+sceneFill);
   vec3 col=tint.rgb*light;
+  if(abs(tint.a-2.)<.4||abs(tint.a-14.)<.4)col=col*(1.-wetness*.23)+airColor*wetness*.17*pow(1.-abs(dot(n,eye)),2.);
   if(tint.a>=7.5&&tint.a<13.5)col=tint.rgb*.9;
-  float mist=(1.-exp(-dist*.023*max(.2,fog)))*.84;
-  col=mix(col,vec3(.075,.128,.117),viewModel?0.:mist);
+  float mist=1.-exp(-max(dist-3.,0.)*(.003+.027*fog));
+  col=mix(col,airColor,viewModel?0.:mist);
   gl_FragColor=vec4(clamp(col,0.,1.),1.);
 }`;
 

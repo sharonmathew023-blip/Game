@@ -47,6 +47,31 @@ HOOK = r"""({legacy,fail})=>{
 # Instrument the local test copy only. Read actual framebuffer pixels immediately
 # after drawing, while the default drawing buffer is still valid.
 PROBE = r"""
+import {lightAt,WEATHER} from './climate.js?v=dz1';
+window.__weatherFrame=(hour,id,on=true,level=0)=>{
+  // Fixed player viewpoint on the paddy road for repeatable weather comparisons.
+  // This hook exists only in the intercepted test module, never in production.
+  climateNext=performance.now()+120000;
+  climate=lightAt(hour,{...WEATHER[id],id});weatherEffects=on;
+  preset(level);
+  player.set(0,1.53,-30);yaw=Math.PI;pitch=.20;
+  camera.rotation.set(pitch,yaw,0);
+  street.updateVisibility(player,u.quality.value,true);
+  ctx.setClimate(climate,on,street.mods?.fog??1,street.mods?.rain??1);
+  sound.setWeather(climate.rain);light(hour<5||hour>=19);
+  for(const [sprite,base] of nightGlows)sprite.material.opacity=base*climate.lights;
+  updateLabel('climateStatus',String(hour)+' · '+climate.name);
+  weather(0,player);hud();
+  const gl=ctx.renderer.getContext();
+  ctx.render(time,0);
+  const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+  const pixels=new Uint8Array(16*16*4);
+  gl.readPixels(Math.floor(w*.48),Math.floor(h*.89),16,16,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+  let brightness=0;
+  for(let i=0;i<pixels.length;i+=4)brightness+=(pixels[i]+pixels[i+1]+pixels[i+2])/3;
+  const drops=ctx.scene.children.find(x=>x.isLineSegments&&x.material.uniforms?.rainAmount);
+  return {brightness:brightness/256,drops:drops.geometry.drawRange.count,volume:u.volumeEnabled.value,error:gl.getError()};
+};
 window.__pixelProbe=kind=>{
   const gl=ctx.renderer.getContext();
   const pixels=()=>{ctx.render(time,0);const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
@@ -141,6 +166,19 @@ def run():
             zombie=page.evaluate("__pixelProbe('zombie')")
             assert world["different"]>50 and not world["error"],(tag,world)
             assert zombie["different"]>10 and not zombie["error"],(tag,zombie)
+            night=page.evaluate("__weatherFrame(23,'clear')")
+            day=page.evaluate("__weatherFrame(12,'clear')")
+            rain=page.evaluate("__weatherFrame(12,'heavy')")
+            off=page.evaluate("__weatherFrame(12,'heavy',false)")
+            assert day["brightness"]>night["brightness"]+15,(tag,day,night)
+            assert day["drops"]==night["drops"]==off["drops"]==0 and rain["drops"]>0,(tag,day,night,rain,off)
+            assert not any(v["volume"] or v["error"] for v in [night,day,rain,off]),(tag,day,night,rain,off)
+            print("PASS",tag,"weather pixels and Low rain toggle",day,night,rain,off,flush=True)
+            if not legacy and not fail and os.environ.get("DZ_WEATHER_SHOTS"):
+                dest=Path(os.environ["DZ_WEATHER_SHOTS"]);dest.mkdir(parents=True,exist_ok=True)
+                for label,hour,condition in [('morning',6.5,'clear'),('noon',12,'clear'),('evening',18,'clear'),('night',23,'clear'),('rain',12,'heavy')]:
+                    page.evaluate(f"__weatherFrame({hour},'{condition}')")
+                    page.screenshot(path=str(dest/f"phase2-{label}.jpg"),type="jpeg",quality=91,timeout=30000)
             audit=page.evaluate("window.gpuAudit")
             surfaces=[s for s in audit["programs"] if s["surface"]]
             graphics=page.evaluate("__dzGraphics()")
