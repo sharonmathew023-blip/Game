@@ -1807,3 +1807,18 @@ test('torch runs on active elapsed time, restores charge and supports battery pi
   assert.match(source,/clock:storyClock.snapshot\(\),battery,torchOn/);
   assert.match(source,/if\(!document.hidden\)battery=stepBattery/);
 });
+
+
+test('torch responds immediately and ignores a delayed compatibility click on slow touch devices',()=>{
+  globalThis.window=new EventTarget();globalThis.document=new EventTarget();
+  const torch=element();torch.blur=()=>{};let toggles=0;
+  controls({canvas:element(),stick:element(),aim:element(),fire:element(),torch,
+    playing:()=>true,light:()=>toggles++});
+  const touch={pointerType:'touch',preventDefault(){}};
+  torch.onpointerdown(touch);assert.equal(toggles,1);
+  torch.onclick({detail:0});assert.equal(toggles,1,'a late synthetic click must not toggle twice');
+  torch.onpointerdown(touch);torch.onclick({pointerType:'touch',detail:1});assert.equal(toggles,2);
+  torch.onpointerdown(touch);assert.equal(toggles,3,'second thumb does not need click');
+  torch.onpointerdown({pointerType:'mouse'});torch.onclick({pointerType:'mouse',detail:1});assert.equal(toggles,4);
+  torch.onkeydown({key:'Enter'});torch.onclick({detail:0});assert.equal(toggles,5);
+});
