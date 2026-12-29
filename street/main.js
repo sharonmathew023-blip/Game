@@ -24,7 +24,7 @@ import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz4';
 import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz2';
 import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles,unlockedAreas,firstLevelOfArea} from './progress.js?v=dz3';
 import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,pullProfile,pushProfile,submitScore,fetchTop,fetchFriends,addFriend,removeFriend,friendBoard} from './cloud.js?v=dz2';
-import {settingsFrom,saveSettings} from './settings.js?v=dz4';
+import {settingsFrom,saveSettings} from './settings.js?v=dz5';
 import {qualityProfile,nextAdaptiveLevel,isLowFps} from './quality.js?v=dz1';
 import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
 import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz1';
@@ -35,6 +35,7 @@ const statusEl=$('status');
 function loading(percent){statusEl.textContent='LOADING '+percent+'%';return new Promise(r=>requestAnimationFrame(()=>r()))}
 await loading(8);
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx;
+let torchCone=null;
 await loading(20);
 const areas={};
 areas.openworld=buildArea(ctx,'openworld');await loading(35);
@@ -73,6 +74,12 @@ applyArea(area);
   glow(1.4,2.2,-104.5,1.9,1.35,0xffa85a,.4);
   // Red car alarm glow is handled by traffic halo; add one faint alarm bounce here.
   glow(2.2,1.0,-69.4,1.5,1.1,0xff3b1e,.22);
+  // Cheap fake volumetric torch cone, one open cone mesh, no extra lights.
+  const cg=new T.ConeGeometry(1.5,5.0,16,1,true);
+  cg.translate(0,-2.5,0);cg.rotateX(Math.PI/2);
+  torchCone=new T.Mesh(cg,new T.MeshBasicMaterial({color:0xffe3ae,transparent:true,opacity:.045,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}));
+  torchCone.visible=false;torchCone.frustumCulled=false;torchCone.renderOrder=2;
+  root.add(torchCone);
 }
 await loading(38);
 const weapons=armory(ctx), fx=effects(ctx);
@@ -94,8 +101,8 @@ await loading(80);
 const savedSettings=settingsFrom(localStorage);
 let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity,radarEnabled=savedSettings.radar;
 let weaponHints=savedSettings.weaponHints,mapMarkers=savedSettings.mapMarkers;
-let lightningFlash=savedSettings.lightningFlash,reduceMotion=savedSettings.reduceMotion;
-let torchOn=false,lowFpsStreak=0;
+let lightningFlash=savedSettings.lightningFlash,reduceMotion=savedSettings.reduceMotion,colorGrade=savedSettings.colorGrade;
+let torchOn=false,lowFpsStreak=0,torchVisible=false;
 let hintDismissed=loadDismissed(localStorage),hintCard=null;
 const mapState=createMapState(),fog=loadFog(localStorage);
 let mapHint=null,mapSelected=null,fogTimer=0,fogSaved=0;
@@ -188,8 +195,8 @@ preset(u.quality.value);
 try{preset(parseInt(localStorage.getItem('dz-quality'),10))}catch{}
 const volumeInput=$('volume'),volumeVal=$('volume-val'),sensInput=$('sens'),sensVal=$('sens-val'),radarToggle=$('radar-toggle');
 const hintsToggle=$('hints-toggle'),markersToggle=$('markers-toggle');
-const lightningToggle=$('lightning-toggle'),motionToggle=$('motion-toggle');
-function persistSettings(){saveSettings(localStorage,{volume,sensitivity,radar:radarEnabled,weaponHints,mapMarkers,lightningFlash,reduceMotion})}
+const lightningToggle=$('lightning-toggle'),motionToggle=$('motion-toggle'),gradeToggle=$('grade-toggle');
+function persistSettings(){saveSettings(localStorage,{volume,sensitivity,radar:radarEnabled,weaponHints,mapMarkers,lightningFlash,reduceMotion,colorGrade})}
 function syncRadar(){
   radarToggle.textContent=radarEnabled?'ON':'OFF';
   radarToggle.setAttribute('aria-pressed',String(radarEnabled));
@@ -201,6 +208,7 @@ function syncToggles(){
   markersToggle.textContent=mapMarkers?'ON':'OFF';markersToggle.setAttribute('aria-pressed',String(mapMarkers));
   if(lightningToggle){lightningToggle.textContent=lightningFlash?'ON':'OFF';lightningToggle.setAttribute('aria-pressed',String(lightningFlash))}
   if(motionToggle){motionToggle.textContent=reduceMotion?'ON':'OFF';motionToggle.setAttribute('aria-pressed',String(reduceMotion))}
+  if(gradeToggle){gradeToggle.textContent=colorGrade?'ON':'OFF';gradeToggle.setAttribute('aria-pressed',String(colorGrade))}
   if(!mapMarkers){mapHint=null;$('mapInfo').textContent=''}
   if(!weaponHints){hintCard=null;$('hintCard').hidden=true}
   if(mapState.open)renderMap();
@@ -210,6 +218,7 @@ hintsToggle.onclick=()=>{weaponHints=!weaponHints;syncToggles();persistSettings(
 markersToggle.onclick=()=>{mapMarkers=!mapMarkers;syncToggles();persistSettings()};
 lightningToggle.onclick=()=>{lightningFlash=!lightningFlash;if(!lightningFlash)u.lightning.value=0;syncToggles();persistSettings()};
 motionToggle.onclick=()=>{reduceMotion=!reduceMotion;syncToggles();persistSettings()};
+gradeToggle.onclick=()=>{colorGrade=!colorGrade;syncToggles();persistSettings()};
 function syncSettings(){
   volumeInput.value=String(Math.round(volume*100));volumeVal.textContent=Math.round(volume*100)+'%';
   sensInput.value=String(Math.round(sensitivity*100));sensVal.textContent=sensitivity.toFixed(1)+'x';
@@ -1428,7 +1437,7 @@ function frame(now){
     battery=clamp(battery+active*(torchOn?-1.1:.4),0,100);
     if(torchOn&&!battery)light(false);
     // Torch flickers and dims when an infected is very close.
-    let torchVisible=torchOn,close=99;
+    torchVisible=torchOn;let close=99;
     if(torchOn){
       for(const a of horde)if(a.hp>0){const d=hypot(a.mesh.position.x-player.x,a.mesh.position.z-player.z);if(d<close)close=d}
       if(close<3.2)torchVisible=Math.sin(time*47+Math.sin(time*19)*3.1)>.12;
@@ -1495,6 +1504,11 @@ function frame(now){
     $('reticle').style.setProperty('--bloom',String(1+min(1.2,radius*13)));
     hud();drawRadar(now);
   }
+  if(torchCone){
+    torchCone.visible=!!(running&&torchVisible&&area==='openworld');
+    if(torchCone.visible){torchCone.position.copy(camera.position);torchCone.quaternion.copy(camera.quaternion);torchCone.material.opacity=[.028,.042,.052][u.quality.value]??.042}
+  }
+  u.gradeOn.value=colorGrade?1:0;u.cinematic.value=film?1:0;
   ctx.render(time,elapsed);
   requestAnimationFrame(frame);
 }

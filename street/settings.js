@@ -1,5 +1,5 @@
 // Stored settings are always clamped. Bad or blocked storage keeps defaults.
-export const DEFAULT_SETTINGS={volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false};
+export const DEFAULT_SETTINGS={volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,colorGrade:true};
 
 export function cleanVolume(value){
   const n=parseFloat(value);
@@ -28,6 +28,8 @@ export function settingsFrom(storage){
     if(lightningFlash==='0'||lightningFlash==='1')out.lightningFlash=lightningFlash==='1';
     const reduceMotion=storage.getItem('dz-reduce-motion');
     if(reduceMotion==='0'||reduceMotion==='1')out.reduceMotion=reduceMotion==='1';
+    const colorGrade=storage.getItem('dz-color-grade');
+    if(colorGrade==='0'||colorGrade==='1')out.colorGrade=colorGrade==='1';
   }catch{}
   return out;
 }
@@ -41,5 +43,6 @@ export function saveSettings(storage,settings){
     if(typeof settings.mapMarkers==='boolean')storage.setItem('dz-map-markers',settings.mapMarkers?'1':'0');
     if(typeof settings.lightningFlash==='boolean')storage.setItem('dz-lightning-flash',settings.lightningFlash?'1':'0');
     if(typeof settings.reduceMotion==='boolean')storage.setItem('dz-reduce-motion',settings.reduceMotion?'1':'0');
+    if(typeof settings.colorGrade==='boolean')storage.setItem('dz-color-grade',settings.colorGrade?'1':'0');
   }catch{}
 }
