@@ -5,17 +5,21 @@ on:
     paths:
       - 'index.html'
       - '.github/workflows/ci.yml'
+      - 'tests/**'
+      - 'sw.js'
   pull_request:
     branches: [main]
     paths:
       - 'index.html'
       - '.github/workflows/ci.yml'
+      - 'tests/**'
+      - 'sw.js'
 permissions:
   contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - name: Validate HTML structure and essential metadata
@@ -74,3 +78,18 @@ jobs:
               sys.exit("duplicate id attributes: " + ", ".join(sorted(set(check.duplicates))))
           print("HTML smoke validation passed")
           PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run game regression tests
+        run: node --test tests/dead-zone.test.mjs
+      - name: Install browser test dependency
+        run: python -m pip install "playwright>=1.52,<2"
+      - name: Check mobile HUD bounding boxes and fullscreen
+        run: |
+          if command -v google-chrome >/dev/null; then
+            HUD_CHROME="$(command -v google-chrome)" python tests/hud-layout.test.py
+          else
+            python -m playwright install --with-deps chromium
+            python tests/hud-layout.test.py
+          fi

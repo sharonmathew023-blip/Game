@@ -14,13 +14,17 @@
 <style>
 :root{
   --gold:#ffb45d;--mint:#8ee0c6;
-  --left:max(4vw,env(safe-area-inset-left));--right:max(4vw,env(safe-area-inset-right));
-  --top:max(4vh,12px,env(safe-area-inset-top));--bottom:max(4vh,12px,env(safe-area-inset-bottom));
+  --safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);
+  --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+  --hud-h:100vh;
+  --left:max(4vw,calc(var(--safe-left) + 8px));--right:max(4vw,calc(var(--safe-right) + 8px));
+  --top:max(4vh,12px,calc(var(--safe-top) + 6px));--bottom:max(4vh,12px,calc(var(--safe-bottom) + 6px));
 }
+@supports(height:100dvh){:root{--hud-h:100dvh}}
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 body{margin:0;overflow:hidden;overscroll-behavior:none;background:#090f10;color:#fff9eb;font:700 12px monospace;text-shadow:0 2px 5px #000}
 body>canvas,#touch,.hud,#weapon{touch-action:none}
-body>canvas,aside{position:fixed;inset:0;width:100%;height:100%}
+body>canvas,aside{position:fixed;inset:0;width:100%;height:var(--hud-h)}
 aside{pointer-events:none;background:linear-gradient(0deg,#020707dc,#02070775 52%,transparent 82%),linear-gradient(36deg,#05080799,transparent 52%),linear-gradient(#02060584,transparent 18%)}
 .playing aside{background:linear-gradient(#020606aa,transparent 20%,transparent 74%,#020607af)}
 header,footer,section{position:absolute;left:var(--left);right:var(--right);display:flex;align-items:center;gap:12px}
@@ -103,12 +107,6 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 .playing .hud{display:block}
 .playing footer.hud{display:flex}
 #radar{position:absolute;top:calc(var(--top) + 52px);right:max(var(--right),7vw);width:108px;height:auto;aspect-ratio:1;pointer-events:none}
-@media(any-pointer:coarse),(max-width:700px){
-  #radar{width:clamp(0px,calc(100vh - var(--top) - max(16vh,calc(var(--bottom) + 94px)) - clamp(78px,21vmin,112px) - 60px),96px)}
-}
-@media(max-width:520px){
-  #radar{width:clamp(0px,calc(79vh - var(--top) - clamp(78px,21vmin,112px) - 60px),96px)}
-}
 #tally{min-width:154px;line-height:1.3;font-size:11px;letter-spacing:.07em}
 #kills{font:900 20px Arial,sans-serif}
 #next{color:var(--gold);margin-top:3px;text-transform:uppercase}
@@ -165,7 +163,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 }
 @media(max-width:520px){
   p{max-width:33ch}#status{letter-spacing:.1em}
-  #touch{bottom:21%}#notice{font-size:11px}
+  #notice{font-size:11px}
 }
 @media(max-height:480px){
   #quality{bottom:max(5vh,var(--bottom))}#quality button{padding:10px 11px}
@@ -180,17 +178,10 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 }
 @media(max-width:430px){
   header{gap:6px}#tally{min-width:0;font-size:10px}
-  #fps{display:none}#touch{gap:8px}#shake{padding:0 7px;font-size:9px}
-}
-@media(max-height:340px){
-  #gait{bottom:calc(100% + 4px)}
-  #stick{width:78px}
-}
-@media(max-height:308px) and (min-width:520px){
-  #gait{bottom:0;left:92px}
+  #fps{display:none}#shake{padding:0 7px;font-size:9px}
 }
 @media(max-width:400px) and (max-height:480px){
-  #quality{top:65px;bottom:auto}#touch #fire{width:68px}
+  #quality{top:65px;bottom:auto}
 }
 
 #death{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3vh,30px);padding:calc(var(--top) + 46px) var(--left) var(--bottom);text-align:center;background:radial-gradient(circle at 50% 38%,#0a1414f5,#020606fc 72%);pointer-events:auto}
@@ -206,7 +197,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #retry:disabled{opacity:.38;cursor:default}
 .dead #classic,.dead #quality,.dead #shake,.dead section,.dead #touch{display:none!important}
 
-#weapon{display:none;position:absolute;left:50%;bottom:max(12vh,calc(var(--bottom) + 52px));transform:translateX(-50%);height:44px;padding:0 13px;align-items:center;justify-content:center;font-size:10px;letter-spacing:.08em;white-space:nowrap;z-index:1}
+#weapon{display:none;position:absolute;right:calc(var(--right) + clamp(106px,14vw,170px) + 12px);bottom:calc(var(--bottom) + 68px);height:44px;padding:0 13px;align-items:center;justify-content:center;font-size:10px;letter-spacing:.08em;white-space:nowrap;z-index:1}
 .playing #weapon{display:flex}
 #shopBtn{display:none;position:absolute;left:50%;bottom:calc(var(--bottom) + 104px);transform:translateX(-50%);height:40px;padding:0 14px;align-items:center;justify-content:center;font-size:10px;letter-spacing:.08em;white-space:nowrap;z-index:1}
 body.playing #shopBtn:not([hidden]){display:flex}
@@ -382,6 +373,64 @@ code{font-family:monospace}
   #complete-stars{font-size:28px}
   #settings,#levels{padding-top:8px}
 }
+/* The mobile HUD uses one safe-area coordinate system. Reserve a footer,
+   a control row, and a top row; radar fits only in the space between them. */
+#fullscreenBtn{display:none;min-height:40px;align-items:center;gap:6px}
+#fullscreenHint{flex-basis:100%;max-width:42ch;color:var(--mint);font-size:11px}
+@media(any-pointer:coarse),(max-width:700px){
+  #fullscreenBtn{display:inline-flex}
+  body.playing{
+    --left:max(10px,calc(var(--safe-left) + 8px));--right:max(10px,calc(var(--safe-right) + 8px));
+    --top:max(8px,calc(var(--safe-top) + 6px));--bottom:max(8px,calc(var(--safe-bottom) + 6px));
+    --hud-room:calc(var(--hud-h) - var(--top) - var(--bottom));
+    --hud-gap:clamp(5px,calc(var(--hud-room)*.022),10px);
+    --hud-icon:clamp(34px,calc(var(--hud-room)*.12),40px);
+    --hud-footer:clamp(48px,calc(var(--hud-room)*.17),68px);
+    --hud-ammo-width:clamp(90px,22vw,132px);
+    --hud-weapon-height:40px;
+    --hud-left-room:max(0px,calc(var(--hud-room) - var(--hud-footer) - 58px - 3*var(--hud-gap)));
+    --hud-stick:min(clamp(52px,22vmin,104px),calc(var(--hud-left-room)*.6));
+    --hud-gait:min(clamp(38px,13vmin,48px),calc(var(--hud-left-room)*.4));
+    --hud-fire:clamp(60px,21vmin,96px);
+    --hud-aim:clamp(44px,15vmin,68px);
+    --hud-control-bottom:calc(var(--bottom) + var(--hud-footer) + var(--hud-gap));
+    --hud-shoot-lift:calc(var(--hud-weapon-height) + var(--hud-gap));
+    --hud-radar-room:calc(var(--hud-h) - var(--hud-control-bottom) - var(--hud-shoot-lift) - var(--hud-fire) - var(--top) - var(--hud-icon) - 2*var(--hud-gap));
+  }
+  .playing header{gap:var(--hud-gap)}
+  .playing #tally{min-width:0;flex:0 1 210px;max-width:min(46vw,210px);font-size:10px;line-height:12px;letter-spacing:.03em}
+  .playing #tally #kills{font-size:18px;line-height:20px}
+  .playing #tally #next,.playing #objective{font-size:10px;line-height:12px;margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .playing #tally .track{height:3px;margin-top:3px}
+  .playing header :is(#audio,#torch,#pause){display:grid;place-items:center;flex:none;width:var(--hud-icon);height:var(--hud-icon);padding:0;background:#09111166;border-color:#dedfcd55}
+  .playing header :is(#audio,#torch,#pause) svg{width:17px;height:17px}
+  .playing header #torch[aria-pressed=true]{border-color:var(--gold)}
+  .playing #radar{right:var(--right);top:calc(var(--top) + var(--hud-icon) + var(--hud-gap));width:min(72px,17vmin,max(0px,var(--hud-radar-room)));height:auto;aspect-ratio:1}
+  .playing #touch{left:var(--left);right:var(--right);bottom:var(--hud-control-bottom);height:0;display:block;pointer-events:none}
+  .playing #stick{position:absolute;bottom:0;left:0;width:var(--hud-stick);height:var(--hud-stick);margin:0}
+  .playing #gait{bottom:calc(var(--hud-stick) + var(--hud-gap));left:0;gap:var(--hud-gap)}
+  .playing #touch #gait button{width:var(--hud-gait);height:var(--hud-gait);gap:1px;font-size:8px}
+  .playing #touch #gait svg{width:min(18px,45%);height:auto}
+  .playing #touch #fire,.playing #touch #aim{position:absolute;bottom:var(--hud-shoot-lift);gap:2px}
+  .playing #touch #fire{right:0;width:var(--hud-fire);height:var(--hud-fire)}
+  .playing #touch #aim{right:calc(var(--hud-fire) + var(--hud-gap));width:var(--hud-aim);height:var(--hud-aim)}
+  .playing #weapon{left:auto;right:var(--right);bottom:var(--hud-control-bottom);transform:none;height:var(--hud-weapon-height);min-width:72px;padding:0 10px;background:#09111188;font-size:10px}
+  .playing footer.hud{height:var(--hud-footer);gap:var(--hud-gap)}
+  .playing #vitals,.playing #reload{width:var(--hud-ammo-width);font-size:10px;line-height:1}
+  .playing #reload{height:var(--hud-footer);padding:0}
+  .playing #vitals strong,.playing #ammo{font-size:clamp(20px,calc(var(--hud-footer)*.4),28px)}
+  .playing #gunIcon{width:clamp(58px,16vw,88px);height:clamp(12px,calc(var(--hud-footer)*.25),17px);margin-bottom:0}
+  .playing #load{font-size:9px;line-height:10px;margin-bottom:0}
+  .playing footer .track{height:3px;margin-top:3px}
+  /* Keep the wave-break shop away from the low-mounted touch controls. */
+  .playing #shopBtn{top:calc(var(--top) + 62px);bottom:auto;height:36px;padding:0 9px;font-size:9px}
+}
+@media(any-pointer:coarse) and (min-aspect-ratio:4/3) and (min-width:320px),(max-width:700px) and (min-aspect-ratio:4/3) and (min-width:320px){
+  body.playing{--hud-shoot-lift:0px}
+  /* On short landscape screens, switch guns to the left of the shooting
+     cluster, still above the ammo, instead of consuming another full row. */
+  .playing #weapon{right:calc(var(--right) + var(--hud-fire) + var(--hud-aim) + 2*var(--hud-gap))}
+}
 </style>
 </head>
 <body>
@@ -424,7 +473,8 @@ code{font-family:monospace}
       <button id="extrasBtn">RANKS &amp; SKINS</button>
       <button id="accountBtn">ACCOUNT · GUEST</button>
       <button id="boardBtn">LEADERBOARD</button>
-      <button id="settingsBtn">SETTINGS</button><button id="leaveWorld">EXIT OPEN WORLD</button>
+      <button id="settingsBtn">SETTINGS</button><button id="fullscreenBtn" type="button" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/></svg><span id="fullscreenLabel">FULLSCREEN</span></button><button id="leaveWorld">EXIT OPEN WORLD</button>
+      <p id="fullscreenHint" role="status" hidden>Add to Home Screen from your browser’s Share or menu, then launch Dead Zone for a larger play area.</p>
     </div>
   </section>
   <div id="zonePopup" class="hud" role="status" aria-live="polite" hidden></div>
@@ -587,6 +637,51 @@ code{font-family:monospace}
   </footer>
 </aside>
 <script>
+// Older mobile browsers without dynamic viewport units need the visible
+// height when their toolbars resize. This only runs on viewport changes.
+if(!CSS.supports('height','100dvh')){
+  const visibleHeight=()=>document.documentElement.style.setProperty('--hud-h',
+    Math.round(window.visualViewport?.height||innerHeight)+'px');
+  addEventListener('resize',visibleHeight);
+  window.visualViewport?.addEventListener('resize',visibleHeight);
+  visibleHeight();
+}
+// Fullscreen is a menu action only. Safari may require an installed web app.
+(function(){
+  const button=document.getElementById('fullscreenBtn'),label=document.getElementById('fullscreenLabel');
+  const hint=document.getElementById('fullscreenHint'),root=document.documentElement;
+  const installed=matchMedia('(display-mode: standalone)');
+  const active=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+  function sync(){
+    button.hidden=installed.matches||navigator.standalone===true;
+    button.setAttribute('aria-pressed',String(active()));
+    label.textContent=active()?'EXIT FULLSCREEN':'FULLSCREEN';
+    if(active()||button.hidden)hint.hidden=true;
+  }
+  function unavailable(){hint.hidden=false;hint.scrollIntoView({block:'nearest'})}
+  button.addEventListener('click',async()=>{
+    button.blur();hint.hidden=true;
+    try{
+      if(active()){
+        const exit=document.exitFullscreen||document.webkitExitFullscreen;
+        if(exit)await exit.call(document);else unavailable();
+      }else{
+        const enter=root.requestFullscreen||root.webkitRequestFullscreen;
+        if(enter){
+          await enter.call(root);
+          // Older prefixed APIs can return before switching or fail silently.
+          if(!active())setTimeout(()=>{if(!active()&&!button.hidden)unavailable()},700);
+        }else unavailable();
+      }
+    }catch{unavailable()}
+    sync();
+  });
+  for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,sync);
+  for(const event of ['fullscreenerror','webkitfullscreenerror'])document.addEventListener(event,unavailable);
+  if(installed.addEventListener)installed.addEventListener('change',sync);
+  else installed.addListener?.(sync);
+  sync();
+})();
 // Show an offline or update notice without blocking the game.
 (function(){
   const box=document.getElementById('pwaStatus'),text=document.getElementById('pwaText');
