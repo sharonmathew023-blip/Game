@@ -1,5 +1,5 @@
 // Stored settings are always clamped. Bad or blocked storage keeps defaults.
-export const DEFAULT_SETTINGS={volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true};
+export const DEFAULT_SETTINGS={volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false};
 
 export function cleanVolume(value){
   const n=parseFloat(value);
@@ -24,6 +24,10 @@ export function settingsFrom(storage){
     if(weaponHints==='0'||weaponHints==='1')out.weaponHints=weaponHints==='1';
     const mapMarkers=storage.getItem('dz-map-markers');
     if(mapMarkers==='0'||mapMarkers==='1')out.mapMarkers=mapMarkers==='1';
+    const lightningFlash=storage.getItem('dz-lightning-flash');
+    if(lightningFlash==='0'||lightningFlash==='1')out.lightningFlash=lightningFlash==='1';
+    const reduceMotion=storage.getItem('dz-reduce-motion');
+    if(reduceMotion==='0'||reduceMotion==='1')out.reduceMotion=reduceMotion==='1';
   }catch{}
   return out;
 }
@@ -35,5 +39,7 @@ export function saveSettings(storage,settings){
     if(typeof settings.radar==='boolean')storage.setItem('dz-radar',settings.radar?'1':'0');
     if(typeof settings.weaponHints==='boolean')storage.setItem('dz-weapon-hints',settings.weaponHints?'1':'0');
     if(typeof settings.mapMarkers==='boolean')storage.setItem('dz-map-markers',settings.mapMarkers?'1':'0');
+    if(typeof settings.lightningFlash==='boolean')storage.setItem('dz-lightning-flash',settings.lightningFlash?'1':'0');
+    if(typeof settings.reduceMotion==='boolean')storage.setItem('dz-reduce-motion',settings.reduceMotion?'1':'0');
   }catch{}
 }

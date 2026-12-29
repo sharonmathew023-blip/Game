@@ -9,7 +9,7 @@ export const WRECKS=[
   {id:'abandoned-auto',kind:'auto',x:-1.65,z:-75.1,yaw:.72},
   {id:'fallen-bike-a',kind:'bike',x:1.35,z:-76.1,yaw:-.74,fallen:true},
   {id:'factory-lorry',kind:'lorry',x:0,z:-83.1,yaw:PI/2-.035,loot:'petrol'},
-  {id:'town-bus',kind:'bus',x:-1.9,z:-93.2,yaw:.06},
+  {id:'town-bus',kind:'bus',x:-1.9,z:-93.2,yaw:.06,loot:'battery'},
   {id:'jam-car',kind:'car',x:1.65,z:-91.0,yaw:.19,color:0xa18a69,door:1,alarm:true,trap:-1},
   {id:'fallen-bike-b',kind:'bike',x:2.15,z:-99.7,yaw:.92,fallen:true},
   {id:'hotel-car',kind:'car',x:-1.4,z:-104.2,yaw:-.49,color:0x825747,door:1,loot:'bandage',alarm:true},
@@ -18,7 +18,8 @@ export const WRECKS=[
 export const LOOT={
   ammo:{label:'AMMO +36',amount:36},
   bandage:{label:'BANDAGE +25 HP',amount:25},
-  petrol:{label:'PETROL CAN',amount:1}
+  petrol:{label:'PETROL CAN',amount:1},
+  battery:{label:'TORCH BATTERY',amount:1}
 };
 const ALARM_TIME=5,REARM=3,HEARING=24;
 const metal=0x252c29,rubber=0x211f1d;

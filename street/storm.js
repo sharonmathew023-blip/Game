@@ -1,9 +1,10 @@
 import * as T from '../vendor/three.module.min.js';
 import {random,max} from './geometry.js?v=dz6';
+import {rainSegments} from './quality.js?v=dz1';
 
 // One GPU batch for falling drops and spray. Each streak spends the last
 // fraction of its cycle bouncing off the pavement under the same XZ point.
-export function storm({scene,uniforms},sound){
+export function storm({scene,uniforms},sound,options={}){
   const randomRange=random(221),coords=[],phase=[];
   for(let i=0;i<4800;i++){
     const x=randomRange(-6,6),z=randomRange(-34,14),delay=randomRange(),speed=randomRange(1.18,1.67);
@@ -49,7 +50,7 @@ export function storm({scene,uniforms},sound){
   let wait=6,strike=0;
   return (dt,follow=null)=>{
     rain.position.set(follow?Math.round(follow.x/4)*4:0,0,follow?Math.round(follow.z/6)*6+10:0);
-    geometry.setDrawRange(0,Math.min(9600,Math.round([2600,5600,9400][uniforms.quality.value]*Math.min(1.35,uniforms.rain.value||1))));
+    geometry.setDrawRange(0,Math.min(9600,rainSegments(uniforms.quality.value,uniforms.rain.value||1)));
     wait-=dt;
     if(wait<=0){
       wait=10+Math.random()*11;strike=.42;
@@ -57,6 +58,7 @@ export function storm({scene,uniforms},sound){
     }
     strike=max(0,strike-dt);
     const flash=strike>.25?(strike-.25)*5.8:Math.sin(strike*12.56)*.42;
-    uniforms.lightning.value=flash*(reduced?.18:1);
+    const allowed=options.flash?options.flash():true;
+    uniforms.lightning.value=flash*(allowed?1:0)*(reduced?.18:1);
   };
 }

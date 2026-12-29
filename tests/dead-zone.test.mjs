@@ -286,9 +286,9 @@ test('settings clamp volume and sensitivity and survive bad storage',()=>{
   const memory={};
   const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
   saveSettings(store,{volume:.35,sensitivity:1.6});
-  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true,weaponHints:true,mapMarkers:true});
+  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false});
   const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
-  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true});
+  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false});
   assert.doesNotThrow(()=>saveSettings(blocked,{volume:.5,sensitivity:2}));
 });
 
@@ -570,7 +570,7 @@ test('town jam closes the direct road while two separate shortcuts remain walkab
   }
   for(const kind of ['poster','crate','sack','fallen-sign','cone','bag','tea-glass','newspaper'])
     assert.ok(traffic.props.some(p=>p.kind===kind),kind);
-  assert.deepEqual(traffic.loot.map(l=>l.type).sort(),['ammo','bandage','petrol']);
+  assert.deepEqual(traffic.loot.map(l=>l.type).sort(),['ammo','bandage','battery','petrol']);
   for(const item of traffic.loot)assert.ok(nav.clear(item.point.x,item.point.z),'loot interaction point blocked');
   const nearCount=map.sectors.filter(s=>s.near.visible).length;
   map.updateVisibility({x:0,z:0},0,true);
@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v12'/);
+  assert.match(sw,/const VERSION='dz-v13'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1035,7 +1035,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz37'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz38'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1311,4 +1311,83 @@ test('procedural textures cover every surface, tile and stay fast to generate',a
   const shader=await readFile(new URL('../street/shaders.js',import.meta.url),'utf8');
   for(const tex of ['procRoad','procMud','procGrass','procLaterite','procPlaster','procRoof','procShutter','procPaint','procCloth'])
     assert.ok(shader.includes(tex),'shader does not sample '+tex);
+});
+
+test('quality profiles scale rain, shadows, fog and bloom; adaptive quality reduces steps',async()=>{
+  const Q=await import('../street/quality.js');
+  const [low,med,high]=[0,1,2].map(Q.qualityProfile);
+  assert.ok(low.rain<med.rain&&med.rain<high.rain,'rain count rises with quality');
+  assert.equal(low.shadow,'blob');
+  assert.equal(low.bloom,0);
+  assert.ok(med.bloom>0&&high.bloom>med.bloom,'bloom only on Medium/High');
+  assert.equal(low.grade,'simple');assert.equal(med.grade,'full');
+  assert.ok(low.fogTaps<med.fogTaps&&med.fogTaps<high.fogTaps,'fog layers scale');
+  assert.equal(Q.fogTaps(0)<Q.fogTaps(2),true);
+  const s0=Q.shadowSettings(0),s1=Q.shadowSettings(1),s2=Q.shadowSettings(2);
+  assert.equal(s0.enabled,false,'Low uses blob contact shadows only');
+  assert.equal(s1.enabled,true);assert.equal(s2.enabled,true);
+  assert.ok(s2.mapSize>s1.mapSize,'High has a larger shadow map');
+  assert.ok(s2.far>s1.far,'High has a larger shadow area');
+  assert.ok(Q.rainSegments(0,1)<Q.rainSegments(1,1),'Low uses reduced rain');
+  assert.equal(Q.rainSegments(0,1.35),Math.round(Q.qualityProfile(0).rain*1.35));
+  assert.equal(Q.nextAdaptiveLevel(2,19,3),1,'sustained low FPS drops one step');
+  assert.equal(Q.nextAdaptiveLevel(1,18,2),1,'short dips do not drop quality');
+  assert.equal(Q.nextAdaptiveLevel(1,40,3),1,'good FPS keeps quality');
+  assert.equal(Q.nextAdaptiveLevel(0,12,9),0,'Low never drops below Low');
+  const renderer=await readFile(new URL('../street/renderer.js',import.meta.url),'utf8');
+  assert.match(renderer,/qualityProfile/);
+  assert.match(renderer,/uniforms\.bloomStrength\.value=profile\.bloom/);
+  assert.match(renderer,/uniforms\.simpleGrade\.value=profile\.grade==='simple'\?1:0/);
+  assert.match(renderer,/renderer\.shadowMap\.enabled=profile\.shadowMap>0/);
+  assert.match(renderer,/procConcrete:procUniform\('concrete'\)/);
+  assert.match(renderer,/procGlass:procUniform\('glass'\)/);
+  const storm=await readFile(new URL('../street/storm.js',import.meta.url),'utf8');
+  assert.match(storm,/rainSegments/);assert.match(storm,/options\.flash/);
+  const audio=await readFile(new URL('../street/audio.js',import.meta.url),'utf8');
+  assert.match(audio,/storm\(\)\{thunder=\.55\+Math\.random\(\)\*\.9\}/);
+  const shader=await readFile(new URL('../street/shaders.js',import.meta.url),'utf8');
+  assert.match(shader,/texture2D\(bloom,tex\)\.rgb\*bloomStrength/);
+  assert.match(shader,/if\(simpleGrade>\.5\)/);
+  assert.match(shader,/procConcrete/);assert.match(shader,/procGlass/);
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(main,/nextAdaptiveLevel\(u\.quality\.value,fps,lowFpsStreak\)/);
+  assert.match(main,/options=\{flash:\(\)=>lightningFlash\}|flash:\(\)=>lightningFlash/);
+  assert.match(main,/if\(close<3\.2\)torchVisible/);
+  assert.match(main,/u\.torch\.value=torchVisible/);
+  const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+  assert.match(sw,/street\/quality\.js/);
+});
+
+test('lightning flash and reduce motion toggles save for guest players',async()=>{
+  const S=await import('../street/settings.js');
+  const memory={};
+  const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  let settings=S.settingsFrom(store);
+  assert.equal(settings.lightningFlash,true,'lightning flash defaults on');
+  assert.equal(settings.reduceMotion,false,'reduce motion defaults off');
+  S.saveSettings(store,{lightningFlash:false,reduceMotion:true});
+  settings=S.settingsFrom(store);
+  assert.equal(settings.lightningFlash,false);
+  assert.equal(settings.reduceMotion,true);
+  S.saveSettings(store,{volume:.4});
+  settings=S.settingsFrom(store);
+  assert.equal(settings.lightningFlash,false,'toggle survives later saves');
+  assert.equal(settings.reduceMotion,true);
+  memory['dz-lightning-flash']='bad';memory['dz-reduce-motion']='bad';
+  assert.equal(S.settingsFrom(store).lightningFlash,true);
+  assert.equal(S.settingsFrom(store).reduceMotion,false);
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  for(const id of ['lightning-toggle','motion-toggle'])assert.match(html,new RegExp('id="'+id+'"'),id);
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(main,/lightningFlash,reduceMotion\}\)/);
+  assert.match(main,/lightningToggle\.onclick/);
+  assert.match(main,/motionToggle\.onclick/);
+  assert.match(main,/shakeOn&&!reduceMotion\?shakeAmt:0/);
+  const T=await import('../street/textures.js');
+  for(const name of ['concrete','glass']){
+    const data=T.generateTextureData(name,96);
+    const stats=T.textureStats(data);
+    assert.ok(stats.variance>20,name+' looks flat');
+    assert.ok(stats.mean>10&&stats.mean<245,name+' brightness out of range');
+  }
 });
