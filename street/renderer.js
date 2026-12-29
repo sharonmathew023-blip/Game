@@ -64,7 +64,7 @@ export function rendererFor(canvas) {
     procLaterite:procUniform('laterite'),procPlaster:procUniform('plaster'),procRoof:procUniform('rooftile'),
     procShutter:procUniform('shutter'),procPaint:procUniform('paint'),procCloth:procUniform('cloth'),
     procConcrete:procUniform('concrete'),procGlass:procUniform('glass'),
-    bloomStrength:u(.81),simpleGrade:u(0),gradeOn:u(1),cinematic:u(0),
+    bloomStrength:u(.81),simpleGrade:u(0),
     time:u(0),field:seed,sky:u(env.texture),
     concrete:u(weathering(false)),asphalt:u(weathering(true)),
     lamps:u([v(-2.59,5.35,-9),v(3.63,5.56,-13.6)]),

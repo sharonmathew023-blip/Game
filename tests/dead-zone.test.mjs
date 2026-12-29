@@ -286,9 +286,9 @@ test('settings clamp volume and sensitivity and survive bad storage',()=>{
   const memory={};
   const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
   saveSettings(store,{volume:.35,sensitivity:1.6});
-  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,colorGrade:true});
+  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false});
   const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
-  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,colorGrade:true});
+  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false});
   assert.doesNotThrow(()=>saveSettings(blocked,{volume:.5,sensitivity:2}));
 });
 
@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v14'/);
+  assert.match(sw,/const VERSION='dz-v13'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1035,7 +1035,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz39'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz38'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1379,7 +1379,7 @@ test('lightning flash and reduce motion toggles save for guest players',async()=
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   for(const id of ['lightning-toggle','motion-toggle'])assert.match(html,new RegExp('id="'+id+'"'),id);
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
-  assert.match(main,/lightningFlash,reduceMotion/);
+  assert.match(main,/lightningFlash,reduceMotion\}\)/);
   assert.match(main,/lightningToggle\.onclick/);
   assert.match(main,/motionToggle\.onclick/);
   assert.match(main,/shakeOn&&!reduceMotion\?shakeAmt:0/);
@@ -1390,69 +1390,4 @@ test('lightning flash and reduce motion toggles save for guest players',async()=
     assert.ok(stats.variance>20,name+' looks flat');
     assert.ok(stats.mean>10&&stats.mean<245,name+' brightness out of range');
   }
-});
-
-test('seeded scatter is deterministic, scales 30/60/100% and never blocks paths, bridges, doors or objective',async()=>{
-  const S=await import('../street/scatter.js');
-  assert.deepEqual(S.SCATTER_DENSITY,[.3,.6,1]);
-  assert.equal(S.scatterDensity(0),.3);assert.equal(S.scatterDensity(1),.6);assert.equal(S.scatterDensity(2),1);
-  assert.equal(S.scatterDensity(-5),.3);assert.equal(S.scatterDensity(99),1);
-  const high=S.scatterPoints(2),high2=S.scatterPoints(2);
-  assert.ok(high.length>120,'too few scatter points: '+high.length);
-  assert.deepEqual(high,high2,'same seed must give the same map every load');
-  const low=S.scatterPoints(0),med=S.scatterPoints(1);
-  assert.ok(low.length<med.length&&med.length<high.length,'density must rise with quality');
-  assert.equal(low.length,Math.round(high.length*.3));
-  assert.equal(med.length,Math.round(high.length*.6));
-  assert.deepEqual(low,S.applyQualityCounts(high,0));
-  for(const type of ['grass','stone','leaf','puddle','bottle'])
-    assert.ok(high.some(p=>p.type===type),'missing scatter type '+type);
-  for(const p of high){
-    assert.ok(S.pointInScatterZone(p.x,p.z),'scatter on blocked spot '+p.type+' '+p.x+','+p.z);
-    assert.equal(S.isScatterClear(p.x,p.z),true);
-  }
-  // Main road centre, side lanes, bus yard, bridge decks, doors and objective.
-  for(const [x,z] of [[0,-80],[0,-150],[2.8,-90],[-21,-79],[21,-40],[15,-132],[0,-32],[-21,-32],[21,-32],[-8.3,-6.2],[9.2,-73],[-9.2,-94],[-12.4,-39.6],[-2,-155]])
-    assert.equal(S.pointInScatterZone(x,z),false,'scatter must avoid '+x+','+z);
-  const scatter=await readFile(new URL('../street/scatter.js',import.meta.url),'utf8');
-  assert.match(scatter,/InstancedMesh/);assert.match(scatter,/setScatterQuality/);
-  const world=await readFile(new URL('../street/open-world.js',import.meta.url),'utf8');
-  assert.match(world,/buildScatter\(world,root\)/);assert.match(world,/setScatterQuality\(scatter,quality\)/);
-  assert.match(world,/dressWorld\(\{mass,detail,solid,feature,r,PI\}\)/);
-  const dressing=await readFile(new URL('../street/dressing.js',import.meta.url),'utf8');
-  for(const word of ['trolley','slipper','crateStack','sackPile','firewood','Clothes line','stretcher','scooter','buildBackdrop','chimney'])
-    assert.match(dressing,new RegExp(word),'dressing missing '+word);
-  assert.match(dressing,/solid\(x,z/);
-  const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
-  assert.match(sw,/street\/dressing\.js/);assert.match(sw,/street\/scatter\.js/);
-});
-
-test('color grading toggle saves for guests and shader supports gameplay and cutscene grading',async()=>{
-  const S=await import('../street/settings.js');
-  const memory={};
-  const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
-  let settings=S.settingsFrom(store);
-  assert.equal(settings.colorGrade,true,'grading defaults on');
-  S.saveSettings(store,{colorGrade:false});
-  settings=S.settingsFrom(store);
-  assert.equal(settings.colorGrade,false);
-  assert.equal(memory['dz-color-grade'],'0');
-  S.saveSettings(store,{volume:.5});
-  assert.equal(S.settingsFrom(store).colorGrade,false,'grading choice survives later saves');
-  memory['dz-color-grade']='bad';
-  assert.equal(S.settingsFrom(store).colorGrade,true);
-  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/id="grade-toggle"/);
-  assert.match(html,/COLOR GRADING/);
-  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
-  assert.match(main,/lightningFlash,reduceMotion,colorGrade\}\)\}/);assert.match(main,/gradeToggle\.onclick/);
-  assert.match(main,/u\.gradeOn\.value=colorGrade\?1:0/);
-  assert.match(main,/u\.cinematic\.value=film\?1:0/);
-  assert.match(main,/torchCone\.visible=/);
-  const shader=await readFile(new URL('../street/shaders.js',import.meta.url),'utf8');
-  assert.match(shader,/uniform float time,wound,bloomStrength,simpleGrade,gradeOn,cinematic/);
-  assert.match(shader,/if\(gradeOn>\.5\)/);
-  assert.match(shader,/if\(cinematic>\.5\)/);
-  const renderer=await readFile(new URL('../street/renderer.js',import.meta.url),'utf8');
-  assert.match(renderer,/gradeOn:u\(1\),cinematic:u\(0\)/);
 });

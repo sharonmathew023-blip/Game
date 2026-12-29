@@ -1,7 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {buildTownTraffic} from './traffic.js?v=dz3';
-import {dressWorld,buildBackdrop} from './dressing.js?v=dz1';
-import {buildScatter,setScatterQuality} from './scatter.js?v=dz1';
+import {buildTownTraffic} from './traffic.js?v=dz2';
 import {Batch,random,PI,WALL,ROAD,BRICK,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT} from './geometry.js?v=dz6';
 import {lodVisibility,LOD_NEAR} from './lod.js?v=dz1';
 
@@ -437,8 +435,6 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     s.lodTrees??=[];s.lodTrees.push({detail,simple});
     hard.push(detail);instanceTrees+=spots.length;
   }
-  // Story props left by people who ran in panic, all off the main path.
-  dressWorld({mass,detail,solid,feature,r,PI});
   for(const s of sectors){
     s.ground.mesh(s.base,world,false);
     if(s.mass.pos.length)hard.push(s.mass.mesh(s.base,world,true));
@@ -452,15 +448,11 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   const built=finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps:lamps.slice(0,2),fire:[0,-60,0],extra:{mods:OPEN_WORLD.mods,bounds,navObstacles:[]},r,clutter:false});
   for(const c of built.supplies)sector(c.position.z).base.add(c);
   for(const b of built.barrels)sector(b.z).base.add(b.mesh);
-  // Seeded instanced ground scatter, density scales 30/60/100% by quality.
-  const scatter=buildScatter(world,root);
-  buildBackdrop(world,root);
   let lastX=Infinity,lastZ=Infinity,lastQuality=-1,lastLamps='';
   function updateVisibility(p,quality,force=false){
     if(force)lastLamps='';
     if(!force&&quality===lastQuality&&Math.hypot(p.x-lastX,p.z-lastZ)<2)return;
     lastX=p.x;lastZ=p.z;lastQuality=quality;
-    setScatterQuality(scatter,quality);
     const baseRange=[48,61,75][quality]??61,nearRange=[12,20,29][quality]??20;
     for(const s of sectors){
       const distance=Math.max(0,s.lo-p.z,p.z-s.hi);
@@ -475,5 +467,5 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     const key=nearest.map(a=>a[2]).join(',');
     if(key!==lastLamps){lastLamps=key;ctx.setLamps?.(nearest)}
   }
-  return {...built,sectors,features,treeSpots,vehicles,instanceTrees,scatter,updateVisibility,surfaceGrip,traffic,lod:{near:LOD_NEAR}};
+  return {...built,sectors,features,treeSpots,vehicles,instanceTrees,updateVisibility,surfaceGrip,traffic,lod:{near:LOD_NEAR}};
 }

@@ -387,7 +387,7 @@ void main(){
 
 export const finish=depth+`
 uniform sampler2D haze,bloom;
-uniform float time,wound,bloomStrength,simpleGrade,gradeOn,cinematic;
+uniform float time,wound,bloomStrength,simpleGrade;
 uniform vec2 turn;
 float occlusion(float z){
   vec2 stepR=vec2(.032)*clamp(4./z,.13,2.)/frustum;
@@ -425,32 +425,23 @@ void main(){
     c=c*fog.a+fog.rgb;
   }
   c+=texture2D(bloom,tex).rgb*bloomStrength;
-  if(gradeOn>.5){
-    if(simpleGrade>.5){
-      // Low: cheap colour correction only. No grain and no vignette.
-      c=min(c,vec3(.74));
-      float sl=dot(c,vec3(.2126,.7152,.0722));
-      c=mix(vec3(sl),c,.88);
-      c=(c-.22)*1.16+.2;
-      c+=vec3(.012,.021,.009);
-    }else{
-      // Medium/High: green-teal shadows, warm highlights, light vignette and grain.
-      c=min(c,vec3(.68))+vec3(.32)*(1.-exp(-max(c-.68,0.)*3.125));
-      float l=dot(c,vec3(.2126,.7152,.0722));
-      float hot=smoothstep(.27,.96,l);
-      c=mix(vec3(l),c,.862);
-      c=(c-.24)*1.189+.204;
-      c+=mix(vec3(-.012,.016,.021),vec3(.068,.017,-.043),hot);
-      c*=1.-.67*dot(radial,radial);
-      c+=(hash(gl_FragCoord.xy+fract(time)*382.)-.5)*.028;
-    }
+  if(simpleGrade>.5){
+    // Low quality: cheap colour correction only, no grain, vignette or grading.
+    c=min(c,vec3(.74));
+    float sl=dot(c,vec3(.2126,.7152,.0722));
+    c=mix(vec3(sl),c,.88);
+    c=(c-.22)*1.16+.2;
+    c+=vec3(.012,.021,.009);
   }else{
-    c=min(c,vec3(.84));
-  }
-  // Opening cutscene close-ups get slightly more contrast, never the HUD.
-  if(cinematic>.5){
-    c=clamp((c-.5)*(1.+.14*cinematic)+.5,0.,1.);
-    c+=vec3(-.005,.008,.014);
+    // Soft shoulder. Grade in display space with split-toning and fine grain.
+    c=min(c,vec3(.68))+vec3(.32)*(1.-exp(-max(c-.68,0.)*3.125));
+    float l=dot(c,vec3(.2126,.7152,.0722));
+    float hot=smoothstep(.27,.96,l);
+    c=mix(vec3(l),c,.862);
+    c=(c-.24)*1.189+.204;
+    c+=mix(vec3(-.012,.016,.021),vec3(.068,.017,-.043),hot);
+    c*=1.-.67*dot(radial,radial);
+    c+=(hash(gl_FragCoord.xy+fract(time)*382.)-.5)*.028;
   }
   c=mix(c,vec3(.68,.028,.006),wound*smoothstep(.006,.37,dot(radial,radial))*.91);
   gl_FragColor=vec4(c,1.);
