@@ -1,7 +1,7 @@
 import {opening,objective,start as stand} from './opening.js?v=dz3';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
-import {rendererFor} from './renderer.js?v=dz8';
+import {rendererFor} from './renderer.js?v=dz9';
 import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz10';
 import {createNavigation} from './navigation.js?v=dz2';
 import {zoneAt} from './open-world.js?v=dz3';
@@ -29,6 +29,7 @@ import {qualityProfile,nextAdaptiveLevel,isLowFps} from './quality.js?v=dz1';
 import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
 import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz1';
 import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './hints.js?v=dz1';
+import {countScene,entityHealth} from './scene-check.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const statusEl=$('status');
@@ -1360,6 +1361,7 @@ function frame(now){
   if(film){
     if(!document.hidden)filmTime+=Math.max(0,elapsed);
     weather(raw,camera.position);film.draw(filmTime);
+    window.__dzStats=()=>{const stats=countScene(ctx.scene,street,horde);return {...stats,ok:entityHealth(stats)}};
     ctx.render(time,elapsed);requestAnimationFrame(frame);return;
   }
   if(running&&!levelDone)runTime+=real;
@@ -1495,6 +1497,7 @@ function frame(now){
     $('reticle').style.setProperty('--bloom',String(1+min(1.2,radius*13)));
     hud();drawRadar(now);
   }
+  window.__dzStats=()=>{const stats=countScene(ctx.scene,street,horde);return {...stats,ok:entityHealth(stats)}};
   ctx.render(time,elapsed);
   requestAnimationFrame(frame);
 }
