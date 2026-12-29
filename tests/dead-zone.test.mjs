@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v16'/);
+  assert.match(sw,/const VERSION='dz-v17'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1035,7 +1035,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz41'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz42'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1421,4 +1421,22 @@ test('surface shader compiles and scene entity counter rejects zero or hidden me
   assert.match(main,/countScene\(ctx\.scene,street,horde\)/);
   const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
   assert.match(sw,/street\/scene-check\.js/);
+});
+
+test('set dressing is split into bus, town and village pieces with safe collision and no bad transforms',async()=>{
+  const src=await readFile(new URL('../street/dressing.js',import.meta.url),'utf8');
+  for(const fn of ['export function dressBus','export function dressTown','export function dressVillage'])
+    assert.ok(src.includes(fn),'missing '+fn);
+  assert.ok(!src.includes('u => 0'),'box rotation must never be a function');
+  assert.ok(src.includes('solid('),'large props need collision');
+  for(const word of ['trolley','bench','slipper','crateStack','sackPile','coneMesh','fallen bike','firewood','Clothes line','well','banana'])
+    assert.ok(src.toLowerCase().includes(word.toLowerCase()),'dressing missing '+word);
+  const world=await readFile(new URL('../street/open-world.js',import.meta.url),'utf8');
+  for(const call of ['dressBus({mass,detail,solid,feature,r,PI})','dressTown({mass,detail,solid,feature,r,PI})','dressVillage({mass,detail,solid,feature,r,PI})'])
+    assert.ok(world.includes(call),'open world missing '+call);
+  assert.ok(world.indexOf('dressBus(')<world.indexOf('s.ground.mesh'),'props must merge before sector meshes bake');
+  const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+  assert.ok(sw.includes("'./street/dressing.js'"));
+  const shader=await readFile(new URL('../street/shaders.js',import.meta.url),'utf8');
+  assert.ok(shader.includes('c*=mix(vec3(1.),.52+shut*.72,grey*.85);'));
 });
