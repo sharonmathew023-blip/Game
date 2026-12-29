@@ -137,15 +137,17 @@ export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,torch
     [crouch,()=>setGait(false,!low)],[torch,light]
   ]){
     if(!button)continue;
+    let lastTouch=-Infinity;
     button.onpointerdown=e=>{
       // Pause swaps the header buttons. Let the primary tap finish first so
       // its click cannot land on the Shake switch beneath it.
       if(button===pause&&e.isPrimary)return;
-      if(e.pointerType!=='mouse'){e.preventDefault();action()}
+      if(e.pointerType!=='mouse'){lastTouch=performance.now();e.preventDefault();action()}
     };
     button.onclick=e=>{
       button.blur();
-      if(button===pause||!e.pointerType||e.pointerType==='mouse')action();
+      if(e.detail!==0&&performance.now()-lastTouch<650)return;
+      if(button===pause||!e.pointerType||e.pointerType==='mouse'||e.detail===0)action();
     };
   }
   function sample(dt,ready){

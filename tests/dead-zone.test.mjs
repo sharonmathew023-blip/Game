@@ -422,7 +422,7 @@ test('navigation cannot route through a fully blocked wall or wrap map edges',()
   assert.equal(nav.distance(p.x,p.z),-1);
   assert.equal(nav.target(p,player),null);
   nav.move(p,0,-12);
-  assert.deepEqual(p,{x:0,z:6});
+  assert.ok(p.z>.135&&nav.clear(p.x,p.z),'sweep stops on the near side of the wall');
   assert.equal(nav.clear(-6,6,-6,-6),false);
 });
 
@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v22'/);
+  assert.match(sw,/const VERSION='dz-v23'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1031,11 +1031,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz47',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz48',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz47'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz48'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1353,7 +1353,7 @@ test('quality profiles scale rain, shadows, fog and bloom; adaptive quality redu
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/nextAdaptiveLevel\(u\.quality\.value,fps,lowFpsStreak\)/);
   assert.match(main,/options=\{flash:\(\)=>lightningFlash\}|flash:\(\)=>lightningFlash/);
-  assert.match(main,/if\(close<3\.2\)torchVisible/);
+  assert.match(main,/if\(close<3\.2&&!torchGrace\)torchVisible/);
   assert.match(main,/u\.torch\.value=torchVisible/);
   const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
   assert.match(sw,/street\/quality\.js/);
@@ -1456,7 +1456,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz47</,'menu must show build version v dz47');
+  assert.match(html,/id="buildVer"[^>]*>v dz48</,'menu must show build version v dz48');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -1653,4 +1653,55 @@ test('home report completes on reachable compound lane, not the solid house or o
   assert.equal(home.title,'HOME REACHED');assert.equal(home.score,300);
   for(const id of ['veedu','achante','vaiki'])assert.equal(R.buildReport(attempt,{},'victory',id).title,'STORY COMPLETE');
   assert.notEqual(R.buildReport(attempt,{},'victory','invented').title,'STORY COMPLETE');
+});
+
+test('swept movement slides against rotated walls and recovers trapped checkpoints',async()=>{
+  const {createUnstuck}=await import('../street/gameplay.js');
+  const bounds={xMin:-8,xMax:8,zMin:-8,zMax:8};
+  const nav=createNavigation(bounds,[{x:0,z:0,w:.12,d:4,yaw:Math.PI/4}]);
+  const p={x:-2,z:0},start={...p};
+  for(let i=0;i<40;i++){nav.move(p,.07,.025);assert.ok(nav.clear(p.x,p.z))}
+  assert.ok(Math.hypot(p.x-start.x,p.z-start.z)>1);
+  const stuck={x:0,z:0},recover=createUnstuck();
+  recover.step(nav,stuck,.05,0,.05);assert.ok(nav.clear(stuck.x,stuck.z));
+  const flat=createNavigation(bounds,[{x:0,z:0,w:2,d:.2,stepOver:true}]);
+  assert.ok(flat.clear(0,-1,0,1),'flat signboard must be step-over');
+  const wall=createNavigation(bounds,[{x:0,z:0,w:4,d:.2}]),walker={x:0,z:.48};
+  for(let i=0;i<60;i++){recover.step(wall,walker,0,-.1,.05);assert.ok(wall.clear(walker.x,walker.z))}
+  assert.ok(Math.abs(walker.x)>.2||walker.z>.75,'gentle side/back escape without wall clipping');
+});
+test('crowd slots cap four attacks and keep camera and bodies separated',async()=>{
+  const {assignAttackers,separateCrowd,mayAttack,stopRadius}=await import('../street/gameplay.js');
+  const nav=createNavigation({xMin:-9,xMax:9,zMin:-9,zMax:9},[]),p={x:0,z:0};
+  const actors=Array.from({length:14},(_,i)=>({kind:i%3===0?'tank':'walker',hp:3,navPlaced:true,cool:0,mesh:{position:{x:Math.cos(i*2.4)*.15,z:Math.sin(i*2.4)*.15}}}));
+  for(let i=0;i<120;i++){assignAttackers(actors,p,0,0,nav.clear);separateCrowd(actors,p,nav,.04)}
+  assert.equal(actors.filter(a=>a.attackSlot).length,4);
+  for(const a of actors){const q=a.mesh.position,d=Math.hypot(q.x,q.z);assert.ok(d>=.75);if(!a.attackSlot)assert.ok(d>=2.8);}
+  const a=actors.find(a=>a.attackSlot);assert.ok(mayAttack(a,stopRadius(a),true));assert.ok(!mayAttack(a,1.4,false));a.cool=1;assert.ok(!mayAttack(a,1.4,true));
+});
+test('melee starts immediately, registers one arc hit and recovers without stale taps',async()=>{
+  const {createMelee}=await import('../street/gameplay.js');
+  for(const kind of ['iron-rod','vettukathi']){
+    let starts=0,hits=0;const m=createMelee(),start=()=>starts++,hit=()=>hits++;
+    assert.ok(m.step(.016,true,kind,start,hit)>0);assert.equal(starts,1);assert.equal(hits,0);
+    m.step(.04,true,kind,start,hit);assert.equal(hits,0);
+    m.step(.07,false,kind,start,hit);assert.equal(hits,1);
+    m.step(.05,true,kind,start,hit);m.step(.30,false,kind,start,hit);
+    assert.equal(starts,1);assert.equal(hits,1);
+    m.step(.016,true,kind,start,hit);assert.equal(starts,2);
+  }
+});
+test('vehicle footprints and prop collision remain solid; step-over props stay passable',async()=>{
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});
+  for(const kind of ['bus','auto','lorry','jeep','car','bike']){
+    const car=map.vehicles.find(v=>v.kind===kind);assert.ok(car,kind);
+    assert.ok(!nav.clear(car.x,car.z),kind+' solid');
+    // Approach from all directions where the surrounding map is free.
+    for(let a=0;a<Math.PI*2;a+=Math.PI/4){
+      const p={x:car.x+Math.cos(a)*6,z:car.z+Math.sin(a)*6};
+      if(!nav.clear(p.x,p.z))continue;
+      nav.move(p,car.x-p.x,car.z-p.z);
+      assert.ok(nav.clear(p.x,p.z),kind+' collision');
+    }
+  }
 });

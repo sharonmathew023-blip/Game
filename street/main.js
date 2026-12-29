@@ -2,15 +2,16 @@ import {opening,objective,start as stand} from './opening.js?v=dz5';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
 import {rendererFor} from './renderer.js?v=dz11';
-import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz11';
-import {createNavigation} from './navigation.js?v=dz3';
-import {zoneAt} from './open-world.js?v=dz4';
-import {LOOT} from './traffic.js?v=dz3';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz12';
+import {createNavigation} from './navigation.js?v=dz4';
+import {createUnstuck,createMelee,assignAttackers,mayAttack,stopRadius,WAIT_RADIUS,separateCrowd} from './gameplay.js?v=dz1';
+import {zoneAt} from './open-world.js?v=dz5';
+import {LOOT} from './traffic.js?v=dz4';
 import {zombie,loadModels} from './models.js?v=dz7';
 import {ragdolls} from './ragdolls.js?v=dz1';
 import {infected} from './infected.js?v=dz6';
 import {hitZones,trace} from './hits.js?v=dz1';
-import {movement,legs} from './body.js?v=dz2';
+import {movement,legs} from './body.js?v=dz3';
 import {storm} from './storm.js?v=dz9';
 import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
@@ -19,8 +20,8 @@ import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer} from './spaw
 import {safeWorld} from './world-layout.js?v=dz1';
 import {companion} from './companion.js?v=dz1';
 import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz1';
-import {streetAudio} from './audio.js?v=dz15';
-import {controls} from './controls.js?v=dz5';
+import {streetAudio} from './audio.js?v=dz16';
+import {controls} from './controls.js?v=dz6';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
 import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz4';
@@ -166,6 +167,7 @@ let best={wave:profile.bestWave,kills:profile.bestKills};
 let mode='openworld',levelId=1,chosen=null,stars=profile.stars,levelDone=false;
 let film=null,filmTime=0,hero={name:'',sex:'male'},checkpoint=null;
 let collected=[],equipped=null,spawnWait=0,noise=0,swing=0;
+const unstuck=createUnstuck(),melee=createMelee();let shoveTime=0,torchGrace=0;
 let attempt=newAttempt(),homeCompleted=false,reportOpen=false,survivalResult=null,sessionStoryBest=0;
 let storySeconds=0,climate=climateAt(timeMode,0),climateNext=0;
 let hearingActivity={noise:0,speed:0,crouching:false};
@@ -199,14 +201,14 @@ const cleanX=(v)=>Math.max(0,Math.floor(Number(v)||0));
 let score=0,shots=0,hitShots=0,hpLost=0,runTime=0;
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
-  sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
+  sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!torchOn),
   playing:()=>running,toggle:mouse=>{if(started&&hp>0&&!film&&!reportOpen)play(!running,mouse)},refill,
   sensitivity:()=>sensitivity
 });
 
 function light(on){
   if(on&&battery<=0)on=false;
-  torchOn=on;u.torch.value=on;
+  torchOn=on;u.torch.value=on;torchGrace=.3;
   $('torch').setAttribute('aria-pressed',String(on));
 }
 const presets=[...document.querySelectorAll('#qualityPick button')];
@@ -458,7 +460,7 @@ function spawn(a,x,z,route='street'){
   a.mesh.position.set(x,0,z);
   const shape=a.bodyScale||{x:1,y:1,z:1};
   a.mesh.scale.set(a.scale*shape.x,a.scale*shape.y,a.scale*shape.z);
-  a.snarled=false;a.alertLeft=0;
+  a.snarled=false;a.alertLeft=0;a.attackSlot=false;a.shoved=0;
   a.hp=Math.ceil(profile.hp*type.hp);a.bite=type.damage;a.cool=0;a.flinch=0;a.fall=0;
   a.speed=profile.speed*type.speed*(.88+Math.random()*.27+min(.82,kills*.018));
 }
@@ -617,12 +619,12 @@ function reset(){
   // A menu preview actor is never part of the playable population.
   for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
   if(!started&&!checkpoint)spawn(horde[0],0,-144);
-  spawnWait=.25;noise=swing=0;
+  spawnWait=.25;noise=swing=shoveTime=0;unstuck.reset();melee.reset();
   const legacy=checkpoint&&!Array.isArray(checkpoint.collected)&&Math.hypot(player.x-stand.x,player.z-stand.z)>22;
   collected=Array.isArray(checkpoint?.collected)?checkpoint.collected.filter(id=>STORY_WEAPONS.some(w=>w.id===id)):legacy?['iron-rod']:[];
   equipped=collected.includes(checkpoint?.equipped)?checkpoint.equipped:legacy?'iron-rod':null;
   setStoryWeapon(equipped,true);
-  dog.reset(player,ensureNavigation());equipment.root.visible=false;
+  ensureNavigation().place(player);dog.reset(player,navigation);equipment.root.visible=false;
   street.updateVisibility(player,u.quality.value,true);
 
 }
@@ -1120,7 +1122,7 @@ function play(on,mouse=false){
   document.body.classList.toggle('dead',!on&&hp<=0);
   $('death').hidden=on||hp>0;
   $('death-share').hidden=mode==='openworld';
-  input.reset();sound.active(on);
+  input.reset();melee.reset();swing=0;sound.active(on);
   if(on)$('status').textContent=(mode==='level'&&chosen?'LEVEL '+chosen.id+'  /  ':mode==='daily'?'DAILY  /  ':'NIGHTFALL   /   ')+areaLabel();
   if(!on){
     document.exitPointerLock?.();
@@ -1351,7 +1353,7 @@ function navigate(now){
 function populateWorld(dt){
   let alive=horde.filter(a=>a.hp>0);
   const target=worldPopulation(zoneAt(player.x,player.z)?.id,u.quality.value);
-  const cap=[6,10,14][u.quality.value]??10;
+  const cap=target;
   for(const a of alive){
     const p=a.mesh.position,d=hypot(p.x-player.x,p.z-player.z);
     if(d>40||safeWorld(p.x,p.z)||(alive.length>cap&&hiddenFromPlayer(p.x,p.z,player,yaw,navigation.clear))){
@@ -1380,7 +1382,7 @@ function setStoryWeapon(id,restore=false){
     ammo=restore&&Number.isFinite(checkpoint?.ammo)?clamp(checkpoint.ammo,0,stats.mag):w.ammo;
     reserve=restore&&Number.isFinite(checkpoint?.reserve)?clamp(checkpoint.reserve,0,144):Math.min(144,w.reserve+(reserve||0));
   }else {ammo=0;reserve=restore&&Number.isFinite(checkpoint?.reserve)?clamp(checkpoint.reserve,0,144):reserve||0}
-  reload=fireDelay=0;
+  reload=fireDelay=0;melee.reset();swing=0;
   updateLabel('belongings',w?w.name:'BAG · PHONE');
   updateLabel('fireLabel',firearm?'FIRE':'HIT');
 }
@@ -1400,7 +1402,6 @@ function updateWeaponGuide(){
   updateLabel('weaponDistance',w.name+' · '+formatDistance(hypot(dx,dz)));
 }
 function meleeHit(){
-  fireDelay=.65;swing=1;noise=1.4;shots++;sound.smack();
   const def=STORY_WEAPONS.find(w=>w.id===equipped);
   let victim=null,nearest=2.4;
   for(const a of horde){
@@ -1411,6 +1412,7 @@ function meleeHit(){
     }
   }
   if(!victim)return;
+  sound.smack();shakeAmt=min(1,shakeAmt+.24);kick+=.025;
   victim.hp=max(0,victim.hp-def.damage);victim.flinch=1;hit=.2;hitType=victim.hp?'hit':'kill';hitShots++;
   fx.burst(victim.mesh.position.clone().setY(1),true);
   if(!victim.hp){spawnWait=max(spawnWait,5);ray.ray.direction.set(-Math.sin(yaw),0,-Math.cos(yaw));registerKill(victim,false)}
@@ -1426,7 +1428,7 @@ function animateWalker(a,dt){
   a.route='street';
   const x=player.x-p.x,z=player.z-p.z,d=max(.001,hypot(x,z));
   a.phase+=dt*(a.crawl?2.3:3.2+a.speed*1.6);
-  a.cool=max(0,a.cool-dt);a.flinch=max(0,a.flinch-dt*6);
+  a.cool=max(0,a.cool-dt);a.flinch=max(0,a.flinch-dt*6);a.shoved=max(0,(a.shoved||0)-dt);
   a.mesh.rotation.y=Math.atan2(x,z);
   // Warn once as an infected closes in, and re-arm after it backs off.
   if(running&&d<2.6&&!a.snarled){a.snarled=true;sound.snarl(a)}
@@ -1444,34 +1446,31 @@ function animateWalker(a,dt){
   const alerted=mode!=='openworld'||a.alertLeft>0||!!car;
   const goal=car?.point||player,goalDirect=car?navigation.clear(p.x,p.z,goal.x,goal.z):direct;
   const goalDistance=car?hypot(goal.x-p.x,goal.z-p.z):d;
+  const stop=car?1.05:a.attackSlot?stopRadius(a):WAIT_RADIUS;
   if(car&&goalDistance<=1.05)a.mesh.rotation.y=Math.atan2(car.x-p.x,car.z-p.z);
-  if(running&&alerted&&a.navPlaced&&!safeWorld(player.x,player.z)&&(goalDistance>1.05||!goalDirect)){
+  if(running&&alerted&&a.navPlaced&&!safeWorld(player.x,player.z)&&!a.shoved&&(goalDistance>stop||(!goalDirect&&goalDistance>1.05))){
     const target=car?(car.field?.target(p,goal,goalDirect)||(goalDirect?goal:null)||navigation.target(p,player,direct)):navigation.target(p,player,direct);
     if(target){
       const dx=target.x-p.x,dz=target.z-p.z,l=hypot(dx,dz);
       if(l>.001){
-        const pace=min(l,(a.crawl?.45:a.speed*(a.kind==='runner'&&noise>0?1.3:1))*dt*(1+.32*sin(a.phase))*(1-a.flinch));
+        const pace=min(l,goalDirect?max(0,goalDistance-stop):l,(a.crawl?.45:a.speed*(a.kind==='runner'&&noise>0?1.3:1))*dt*(1+.32*sin(a.phase))*(1-a.flinch));
         const vx=dx/l,vz=dz/l;
         a.mesh.rotation.y=Math.atan2(dx,dz);
         const beforeX=p.x,beforeZ=p.z;
         navigation.move(p,vx*pace,vz*pace);
         if(safeWorld(p.x,p.z)){p.x=beforeX;p.z=beforeZ}
         moving=hypot(p.x-beforeX,p.z-beforeZ)>.0001;
-        // Keep the familiar crowd spacing, but sweep each displacement too.
-        // Never push an infected backwards through a narrow doorway.
-        for(const other of horde){
-          if(other===a||other.hp<=0)continue;
-          const q=other.mesh.position,sep=max(.001,hypot(p.x-q.x,p.z-q.z));
-          if(sep>=.74)continue;
-          let sx=(p.x-q.x)*(.74-sep)*dt*6/sep,sz=(p.z-q.z)*(.74-sep)*dt*6/sep;
-          const back=min(0,sx*vx+sz*vz);sx-=back*vx;sz-=back*vz;
-          const ox=p.x,oz=p.z;navigation.move(p,sx,sz,false);if(safeWorld(p.x,p.z)){p.x=ox;p.z=oz}
-        }
       }
     }
-  }else if(running&&!safeWorld(player.x,player.z)&&direct&&d<=1.35&&!a.cool&&!deadTime){
+  }
+  // Attack eligibility is independent of movement: a stalled chase, waiting
+  // at the stop radius, or a failed path cannot suppress a valid bite.
+  const reach=hypot(p.x-player.x,p.z-player.z);
+  if(running&&hp>0&&!safeWorld(player.x,player.z)&&!deadTime&&mayAttack(a,reach,navigation.clear(p.x,p.z,player.x,player.z))){
     fromX=p.x;fromZ=p.z;damageTimer=1.05;
-    const before=hp;hp=takeDamage(kit,hp,Math.round((a.crawl?7:profiles[a.kind].damage)*a.bite));hpLost+=before-hp;fatalCause(attempt,'infected',a.kind,before,hp,a.crawl);a.cool=a.kind==='tank'?2.15:1.35;deadTime=.58;if(a.kind==='tank')navigation.move(player,x/d*.65,z/d*.65);sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);
+    const before=hp;hp=takeDamage(kit,hp,Math.round((a.crawl?7:profiles[a.kind].damage)*a.bite));hpLost+=before-hp;fatalCause(attempt,'infected',a.kind,before,hp,a.crawl);a.cool=a.kind==='tank'?2.15:1.35;deadTime=.58;
+    if(a.kind==='tank')navigation.move(player,x/d*.65,z/d*.65);
+    sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);hud();
   }
   a.pose(time,moving?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
 }
@@ -1595,13 +1594,13 @@ function frame(now){
   u.turn.value.set(-dx*blur,dy*blur);
   camera.zoom=1+aim*.45;camera.updateProjectionMatrix();
   const grip=street.surfaceGrip?street.surfaceGrip(player.x,player.z):street.mods?.move??1;
-  const {stamina,tired}=gait.step(active*grip,x,z,yaw,sprint,crouch,zoom);
+  let {stamina,tired}=gait.step(active*grip,x,z,yaw,sprint,crouch,zoom);
   stance+=((crouch?1:0)-stance)*(1-Math.exp(-active*11));
   const prevX=player.x,prevZ=player.z;
   if(area==='openworld'){
     if(running){
       const dx=velocity.x*active*grip,dz=velocity.z*active*grip;
-      ensureNavigation().move(player,dx,dz);
+      unstuck.step(ensureNavigation(),player,dx,dz,active);
       if(street.traffic&&(Math.abs(player.x-prevX-dx)+Math.abs(player.z-prevZ-dz)>.015))
         street.traffic.bump(prevX,prevZ,prevX+dx,prevZ+dz,player);
     }
@@ -1646,10 +1645,11 @@ function frame(now){
     battery=clamp(battery+active*(torchOn?-1.1:.4),0,100);
     if(torchOn&&!battery)light(false);
     // Torch flickers and dims when an infected is very close.
+    torchGrace=max(0,torchGrace-active);
     let torchVisible=torchOn,close=99;
     if(torchOn){
       for(const a of horde)if(a.hp>0){const d=hypot(a.mesh.position.x-player.x,a.mesh.position.z-player.z);if(d<close)close=d}
-      if(close<3.2)torchVisible=Math.sin(time*47+Math.sin(time*19)*3.1)>.12;
+      if(close<3.2&&!torchGrace)torchVisible=Math.sin(time*47+Math.sin(time*19)*3.1)>.12;
     }
     u.torch.value=torchVisible;
     if(mode!=='openworld'&&breakTimer>=0){
@@ -1683,6 +1683,23 @@ function frame(now){
       sound.click(1.4);if(!ammo)refill();
     }
   }
+  if(running){
+    shoveTime=max(0,shoveTime-active);
+    if(sprint&&!crouch&&!zoom&&!tired&&hypot(x,z)>.25&&!shoveTime){
+      const nearby=horde.filter(a=>a.hp>0&&hypot(a.mesh.position.x-player.x,a.mesh.position.z-player.z)<1.85);
+      if(nearby.length&&gait.spend(.22)){
+        stamina=max(0,stamina-.22);shoveTime=1.15;noise=max(noise,2);shakeAmt=min(1,shakeAmt+.18);sound.smack();
+        for(const a of nearby){
+          const p=a.mesh.position,dx=p.x-player.x,dz=p.z-player.z,d=max(.001,hypot(dx,dz)),px=p.x,pz=p.z;
+          navigation.move(p,dx/d*1.15,dz/d*1.15);if(safeWorld(p.x,p.z)){p.x=px;p.z=pz}
+          a.shoved=.7;a.flinch=1;
+        }
+        $('reward').textContent='SHOVE · ESCAPE';$('effect').textContent='Stamina used';notice=1.15;
+      }
+    }
+    assignAttackers(horde,player,velocity.x,velocity.z,navigation.clear);
+    separateCrowd(horde,player,navigation,active,safeWorld);
+  }
   for(const a of horde)animateWalker(a,running?dt:dt*.36);
   if(!hp&&running)play(false);
   const radius=spread(aim,speed,stance,heat);
@@ -1691,8 +1708,9 @@ function frame(now){
     for(const a of horde)a.mesh.updateMatrixWorld();
     shoot(radius);
   }
-  if(running&&fire&&!GUNS[equipped]&&equipped&&fireDelay<=0)meleeHit();
-  swing=Math.max(0,swing-active*2.4);
+  if(running&&equipped&&!GUNS[equipped]){
+    swing=melee.step(active,fire,equipped,()=>{noise=1.4;shots++;sound.swing()},meleeHit);
+  }
   ctx.gunScene.visible=started&&!!equipped;
   equipment.update(player,collected,equipped,time,swing,weaponHints);
   if(running)updateWeaponGuide();

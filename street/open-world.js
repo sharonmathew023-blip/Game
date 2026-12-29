@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import {buildTownTraffic} from './traffic.js?v=dz2';
+import {buildTownTraffic} from './traffic.js?v=dz4';
+import {plate,wheelDetail,sideSeam,jeepGeometry,bodyShell,sideLabel} from './vehicle-detail.js?v=dz1';
 import {Batch,random,PI,WALL,ROAD,BRICK,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT} from './geometry.js?v=dz6';
 import {dressBus,dressTown,dressVillage} from './dressing.js?v=dz1';
 import {lodVisibility,LOD_NEAR} from './lod.js?v=dz1';
@@ -26,7 +27,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   }
   const sector=z=>sectors[Math.min(sectors.length-1,Math.max(0,Math.floor((bounds.zMax-z)/SECTOR)))];
   const mass=z=>sector(z).mass,detail=z=>sector(z).detail;
-  const solid=(x,z,w,d,yaw=0)=>obstacles.push({x,z,w:w/2,d:d/2,yaw});
+  const solid=(x,z,w,d,yaw=0,stepOver=false)=>obstacles.push({x,z,w:w/2,d:d/2,yaw,stepOver});
   function block(x,z,w,d,h,color=C.wall,mat=WALL,yaw=0,y=0){
     mass(z).box(x,y+h/2,z,w,h,d,color,mat,0,yaw);solid(x,z,w,d,yaw);
   }
@@ -301,29 +302,42 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   function vehicleModel(kind){
     if(vehicleModels.has(kind))return vehicleModels.get(kind);
     const b=new Batch(),wheel=(x,z,r=.32)=>{
-      b.rod([x-.12,r,z],[x+.12,r,z],r,0x202322,RUST,r,12);
+      b.rod([x-.12,r,z],[x+.12,r,z],r,0x202322,RUST,r,16);
+      wheelDetail(b,x,z,r,.12);
       // Hubcap and a mud flap behind each wheel.
       const side=Math.sign(x)||1;
-      b.rod([x+side*.12,r,z],[x+side*.145,r,z],r*.48,0x8d8879,STEEL,r*.4,12);
+
       b.box(x+side*.11,r*.62,z-r*.9,r*.16,r*.9,.04,0x2f2a22,CLOTH);
     };
     let w,d;
     if(kind==='bus'){
       w=2.55;d=8.5;
-      b.box(0,1.44,0,w,2.20,d,0xa9412e,STEEL);b.box(0,.66,0,w+.03,.66,d,0xd5a94a,STEEL);
-      b.box(0,2.62,0,w-.05,.21,d+.04,0xd5ba76,STEEL);
+      bodyShell(b,0,1.67,0,w,1.80,d,0xa9412e);bodyShell(b,0,.92,0,w+.03,.66,d,0xd5a94a);
+      bodyShell(b,0,2.62,0,w-.05,.21,d+.04,0xd5ba76);
       for(const s of [-1,1]){
         for(let j=0;j<7;j++){
           const z=-3.48+j*1.08;
           b.box(s*(w/2+.014),1.98,z,.035,.82,.91,0x263d38,GLASS);
           b.box(s*(w/2+.028),1.51,z,.04,.09,.99,0xd8b052,STEEL);
         }
-        for(const z of [-2.83,2.62])wheel(s*1.15,z,.52);
+        for(const z of [-2.83,2.62]){
+          wheel(s*1.15,z,.52);b.box(s*1.25,1.04,z,.035,.07,1.10,0x302d26,RUST);
+        }
+        b.box(s*1.29,1.31,0,.022,.23,8.2,0xe3c263,PAINT);
+        sideLabel(b,s*1.306,1.31,0,'KSRTC',.038,0x8e3023);
+        b.box(s*1.29,.81,-.4,.028,.045,7.25,0x61472d,RUST);
+        sideSeam(b,s*1.29,1.05,3.24,.67,.88);
+        sideSeam(b,s*1.29,1.05,-.52,.49,1.00);
       }
       b.box(0,1.98,d/2+.02,2.05,.86,.06,0x41574d,GLASS);
       b.box(0,2.48,d/2+.04,1.56,.18,.065,0xa09160,LIGHT);
       b.box(0,.42,0,w+.06,.14,d*.96,0x4b3a2a,RUST);
-      b.box(0,.74,d/2+.07,.58,.15,.03,0xd8d0b4,PAINT);
+      plate(b,.74,d/2+.09,.58,.15);plate(b,.74,-d/2-.08,.58,.15);
+      b.box(0,.99,d/2+.045,.88,.34,.055,0x30342a,RUST);
+      for(let i=0;i<6;i++)b.box(0,.86+i*.045,d/2+.08,.8,.014,.02,0x797c6e,STEEL);
+      b.box(0,1.98,d/2+.065,.065,.86,.025,0x34362c,STEEL);
+      b.rod([-.68,1.61,d/2+.07],[-.30,2.13,d/2+.07],.015,0x222822,STEEL,.015,5);
+      b.rod([.68,1.61,d/2+.07],[.30,2.13,d/2+.07],.015,0x222822,STEEL,.015,5);
       b.rock(w/2+.015,1.25,-2.2,.05,.44,.95,0xa9412e,STEEL,0,0,.14);
       for(const s of [-1,1]){
         b.box(s*1.36,1.98,3.25,.12,.34,.22,0x2b2f2c,STEEL);
@@ -335,30 +349,40 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
         b.box(s*.94,.8,-d/2-.045,.19,.25,.07,0xb34931,LIGHT);
       }
     }else if(kind==='auto'){
-      w=1.1;d=2.0;b.box(0,.42,0,w,.59,d,0xbca34d,STEEL);
-      b.box(0,1.35,-.22,w,.13,1.52,0x292e29,CLOTH);
+      w=1.1;d=2.0;b.box(0,.48,-.20,w,.53,1.55,0x302e27,STEEL);bodyShell(b,0,.67,.51,.88,.49,.68,0xd1ad42);
+      b.box(0,.74,-.35,.98,.20,1.07,0xbda042,STEEL);
+      bodyShell(b,0,1.52,-.19,w,.18,1.54,0x292e29,CLOTH);
+      b.box(0,1.34,-.79,w,.34,.10,0x292e29,CLOTH);
+      b.box(0,.87,-.45,.88,.13,.48,0x414238,CLOTH);
+      b.box(0,1.06,-.68,.88,.34,.14,0x383a31,CLOTH);
       b.box(0,.99,.54,.96,.56,.12,0x344b41,GLASS);
       b.box(0,.94,-.79,.98,.66,.1,0x33413a,CLOTH);
       for(const s of [-1,1]){
-        wheel(s*.47,-.65,.23);b.rod([s*.48,.62,.46],[s*.48,1.29,.4],.045,C.dark,STEEL,.045,6);
+        wheel(s*.47,-.65,.23);b.rod([s*.48,.62,.46],[s*.48,1.50,.4],.045,C.dark,STEEL,.045,6);
         b.box(s*.67,1.0,.5,.08,.13,.17,0x292e29,STEEL);
         b.rod([s*.52,.95,.48],[s*.67,1.0,.5],.025,C.dark,STEEL,.025,5);
       }
       wheel(0,.80,.24);b.box(0,.64,d/2,.32,.22,.09,0xffde96,LIGHT);
-      b.box(0,.62,d/2+.055,.30,.11,.02,0xd8d0b4,PAINT);
+      plate(b,.62,d/2+.06,.30,.11);plate(b,.48,-d/2-.02,.32,.11);
       b.box(0,.24,0,w+.04,.10,d*.9,0x4b3a2a,RUST);
     }else if(kind==='bike'){
       w=.74;d=1.80;wheel(0,-.68,.34);wheel(0,.68,.34);
       b.rod([0,.37,-.65],[0,.61,.39],.12,C.dark,STEEL,.10,8);
       b.rod([0,.37,.68],[0,1.05,.42],.065,0x71756b,STEEL,.065,7);
-      b.box(0,.73,.2,.35,.25,.49,0x8f3630,STEEL);b.box(0,.82,-.28,.33,.12,.53,C.dark,CLOTH);
+      b.oval(0,.74,.20,.19,.18,.32,0x8f3630,STEEL);
+      b.box(0,.48,-.03,.31,.28,.37,0x63665d,STEEL);
+      for(let i=0;i<4;i++)b.box(0,.39+i*.058,-.03,.34,.022,.40,0x303630,RUST);
+      b.rod([.20,.43,-.02],[.23,.30,-.69],.05,0x8b8d80,STEEL,.055,10);b.box(0,.82,-.28,.33,.12,.53,C.dark,CLOTH);
       b.rod([-.34,1.08,.44],[.34,1.08,.44],.034,C.dark,STEEL,.034,6);
       b.box(0,.98,.51,.22,.19,.08,0xcbb88d,LIGHT);
-      b.box(0,.63,-.94,.22,.11,.02,0xd8d0b4,PAINT);
+      plate(b,.63,-.94,.24,.11);b.box(0,.75,-.83,.23,.10,.07,0xb3432d,LIGHT);
+      b.rod([-.075,.38,.68],[-.075,.93,.46],.027,0x9c9e90,STEEL,.027,8);
+      b.rod([.075,.38,.68],[.075,.93,.46],.027,0x9c9e90,STEEL,.027,8);
       b.rod([-.32,1.06,.44],[-.42,1.16,.46],.02,C.dark,STEEL,.02,5);
       b.box(-.45,1.19,.47,.11,.07,.03,0x2b2f2c,STEEL);
       b.rod([.32,1.06,.44],[.42,1.16,.46],.02,C.dark,STEEL,.02,5);
       b.box(.45,1.19,.47,.11,.07,.03,0x2b2f2c,STEEL);
+    }else if(kind==='jeep'){({w,d}=jeepGeometry(b));
     }else{
       w=1.82;d=4.05;b.box(0,.56,0,w,.66,d,0x777f76,STEEL);
       b.box(0,1.03,-.24,w-.34,.70,2.28,0x55675d,GLASS);
@@ -387,6 +411,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   vehicle('auto',-4.9,-2.8,.25);vehicle('bike',5.2,-7.5,-.3);
   vehicle('auto',5.0,-46.7,.18);vehicle('bike',-5,-51.6,.32);
   const traffic=buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicles,feature});
+  vehicle('jeep',16.6,-85.4,.48);
   vehicle('bus',-12,-137,.02);vehicle('bus',12,-143,PI);vehicle('bus',-18,-151,PI);
   vehicle('auto',18,-129,.18);vehicle('auto',21,-153,-.15);
   vehicle('bike',-24,-132,.2);

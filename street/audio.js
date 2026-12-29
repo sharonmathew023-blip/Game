@@ -59,6 +59,7 @@ export function streetAudio(camera,horde,button){
       thunder:sample(2.8,(t,n,l)=>l*3*(1+.42*Math.sin(t*19))*Math.exp(-1.35*t)),
       groans:[groan(72),groan(92),groan(57)],
       hurt:sample(.34,(t,n,l,m)=>(Math.sin(tau*(175*t-130*t*t))+.5*Math.sin(tau*(350*t-260*t*t))+1.4*m)*Math.exp(-9*t)*Math.min(1,t*60)),
+      swing:sample(.19,(t,n,l,m)=>(n*.3+m*.8)*Math.sin(Math.PI*Math.min(1,t/.19))*.7),
       smack:sample(.17,(t,n,l,m)=>(3.2*l+m)*Math.exp(-30*t)+n*.35*Math.exp(-90*t)),
       ding:sample(.42,(t,n)=>(Math.sin(tau*1318.5*t)+.42*Math.sin(tau*2637*t)+.18*Math.sin(tau*3951*t))*Math.exp(-10*t)*(1-Math.exp(-t*120))),
       shotgun:sample(.62,(t,n,l,m)=>
@@ -195,6 +196,7 @@ export function streetAudio(camera,horde,button){
     click(rate=1){if(ac)one(clips.click,.54,rate)},
     storm(){thunder=.55+Math.random()*.9},
     hurt(){if(ac)one(clips.hurt,.7,.9+Math.random()*.2)},
+    swing(){if(ac)one(clips.swing,.65,.95+Math.random()*.1)},
     smack(){if(ac)one(clips.smack,.6,.85+Math.random()*.3)},
     ding(){if(ac)one(clips.ding,.62)},
     thud(){if(ac)one(clips.thud,.65,.9+Math.random()*.2,.45)},

@@ -21,7 +21,7 @@ export function createNavigation(bounds,obstacles,{step=.25,clearance=.26,refres
   const buckets=Array.from({length:bxCount*bzCount},()=>[]);
   for(const o of obstacles){
     // Destroyed barrels use negative extents; never leave ghost collision.
-    if(o.w<0||o.d<0)continue;
+    if(o.w<0||o.d<0||o.stepOver===true)continue;
     const c=Math.cos(o.yaw||0),s=Math.sin(o.yaw||0),w=o.w+clearance,d=o.d+clearance;
     const ex=Math.abs(c)*w+Math.abs(s)*d,ez=Math.abs(s)*w+Math.abs(c)*d;
     const b={x:o.x,z:o.z,c,s,w,d,minX:o.x-ex,maxX:o.x+ex,minZ:o.z-ez,maxZ:o.z+ez};
@@ -174,13 +174,40 @@ export function createNavigation(bounds,obstacles,{step=.25,clearance=.26,refres
     }
     return {update,target,resetGoal,distance:(x,z)=>dist[cell(x,z)],get goal(){return goal},get building(){return building},get builds(){return builds}};
   }
+  // Sweep to first contact, then project remaining travel onto the contacted
+  // OBB face. The old world-axis-only slide stalled on diagonal walls.
   function move(p,dx,dz,slide=true){
-    const x=clamp(p.x+dx,xMin,xMax),z=clamp(p.z+dz,zMin,zMax);
-    if(clear(p.x,p.z,x,z)){p.x=x;p.z=z;return}
-    if(!slide)return;
-    // Sliding is useful for crowd separation, never a way through a corner.
-    if(clear(p.x,p.z,x,p.z))p.x=x;
-    if(clear(p.x,p.z,p.x,z))p.z=z;
+    if(!clear(p.x,p.z))return;
+    for(let pass=0;pass<3;pass++){
+      const x=clamp(p.x+dx,xMin,xMax),z=clamp(p.z+dz,zMin,zMax);
+      dx=x-p.x;dz=z-p.z;
+      if(Math.hypot(dx,dz)<1e-6)return;
+      if(clear(p.x,p.z,x,z)){p.x=x;p.z=z;return}
+      if(!slide)return;
+      let first=1,normalX=0,normalZ=0;
+      for(let j=bz(Math.min(p.z,z));j<=bz(Math.max(p.z,z));j++)
+        for(let i=bx(Math.min(p.x,x));i<=bx(Math.max(p.x,x));i++)
+          for(const b of buckets[j*bxCount+i]){
+            const a=(p.x-b.x)*b.c-(p.z-b.z)*b.s,v=(p.x-b.x)*b.s+(p.z-b.z)*b.c;
+            const da=dx*b.c-dz*b.s,dv=dx*b.s+dz*b.c;
+            let lo=0,hi=1,nx=0,nz=0;
+            for(const [q,d,r,c,s] of [[a,da,b.w,b.c,-b.s],[v,dv,b.d,b.s,b.c]]){
+              if(Math.abs(d)<1e-10){if(Math.abs(q)>r){hi=-1;break}continue}
+              const t=(-r-q)/d,u=(r-q)/d,enter=Math.min(t,u);
+              if(enter>lo){lo=enter;nx=-Math.sign(d)*c;nz=-Math.sign(d)*s}
+              hi=Math.min(hi,Math.max(t,u));
+              if(lo>hi)break;
+            }
+            if(lo<=hi&&lo<first){first=lo;normalX=nx;normalZ=nz}
+          }
+      const t=Math.max(0,first-.002/Math.hypot(dx,dz));
+      const tx=p.x+dx*t,tz=p.z+dz*t;
+      if(clear(p.x,p.z,tx,tz)){p.x=tx;p.z=tz}
+      dx*=1-first;dz*=1-first;
+      const into=dx*normalX+dz*normalZ;
+      if(into>=0)return;
+      dx-=into*normalX;dz-=into*normalZ;
+    }
   }
   const field=createField(goalSteps);
   return {cols,rows,total,blocked,links,cell,xAt,zAt,clear,place,move,

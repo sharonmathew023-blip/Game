@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {plate,wheelDetail,sideSeam,bodyShell} from './vehicle-detail.js?v=dz1';
 import {Batch,random,PI,ROAD,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT,SKIN,EYE,WALL} from './geometry.js?v=dz6';
 
 // These wrecks belong only to the continuous town, not the four classic maps.
@@ -12,7 +13,7 @@ export const WRECKS=[
   {id:'town-bus',kind:'bus',x:-1.9,z:-93.2,yaw:.06,loot:'battery'},
   {id:'jam-car',kind:'car',x:1.65,z:-91.0,yaw:.19,color:0xa18a69,door:1,alarm:true,trap:-1},
   {id:'fallen-bike-b',kind:'bike',x:2.15,z:-99.7,yaw:.92,fallen:true},
-  {id:'hotel-car',kind:'car',x:-1.4,z:-104.2,yaw:-.49,color:0x825747,door:1,loot:'bandage',alarm:true},
+  {id:'hotel-car',kind:'car',x:-1.4,z:-104.2,yaw:-.49,color:0x423d36,door:1,loot:'bandage',alarm:true},
   {id:'abandoned-auto-b',kind:'auto',x:1.7,z:-110.0,yaw:-.67}
 ];
 export const LOOT={
@@ -49,19 +50,22 @@ export function triggerAlarm(car){
 function wreckCar(color){
   const b=new Batch();
   // Hollow cabin with pillars and jagged glass fragments, not a solid window box.
-  b.box(0,.48,0,1.8,.62,4.05,color,STEEL);
-  b.box(0,.8,1.28,1.74,.16,1.35,color,STEEL,0,0,.04);
+  bodyShell(b,0,.58,0,1.8,.48,4.05,color);
+  b.box(0,.31,0,1.56,.20,3.63,metal,RUST);
+  bodyShell(b,0,.8,1.28,1.74,.16,1.35,color);
   b.box(0,.79,-1.44,1.75,.14,1.04,color,RUST,0,0,-.06);
-  b.box(0,1.42,-.18,1.47,.12,2.12,color,STEEL);
+  bodyShell(b,0,1.42,-.18,1.47,.12,2.12,color);
   b.box(0,.86,-.28,1.26,.14,1.75,metal,CLOTH);
   for(const side of [-1,1]){
     for(const z of [-1.22,1.27]){
-      b.rod([side*.90,.31,z],[side*.68,.31,z],.33,rubber,RUST,.33,10);
+      b.rod([side*.90,.31,z],[side*.68,.31,z],.33,rubber,RUST,.33,16);
       // Hubcap, mud on the lower sill, side mirror and a door dent.
-      b.rod([side*.905,.31,z],[side*.93,.31,z],.16,0x8a8577,STEEL,.13,12);
+      wheelDetail(b,side*.79,z,.33,.115);
       b.box(side*.94,.55,z,.03,.05,.18,0xb9b29c,STEEL);
     }
     b.box(side*.905,.43,0,.035,.10,3.6,0x4b3a2a,RUST);
+    sideSeam(b,side*.913,.63,.72,.33,.95);sideSeam(b,side*.913,.63,-.27,.33,.88);
+    b.box(side*.835,1.08,-.56,.035,.38,.65,0x283b37,GLASS,0,0,-.1);
     b.box(side*.74,1.03,.83,.08,.13,.19,color,STEEL);
     b.rod([side*.87,.99,.86],[side*.76,1.03,.83],.028,metal,STEEL,.028,6);
     b.rock(side*.915,.82,.18,.05,.16,.34,color,STEEL,0,0,.2);
@@ -77,14 +81,16 @@ function wreckCar(color){
     b.box(side*.69,.59,-2.04,.27,.18,.07,0x873a26,GLASS);
   }
   // Partial cracked windscreen, bent bumper and exposed radiator.
-  b.box(0,1.05,.90,1.41,.11,.09,0x56716a,GLASS,0,0,.03);
+  b.box(0,1.16,.78,1.35,.53,.04,0x344c43,GLASS,-.36);
+  b.box(0,1.16,-1.12,1.33,.52,.04,0x2b3e38,GLASS,.42);
+  b.rod([-.54,.96,.90],[-.12,1.34,.72],.012,metal,STEEL,.012,5);
   for(const [x,y,z] of [[-.55,1.14,.82],[.46,1.22,.70],[.26,1.09,.83]])b.chip(x,y,z,.22,.27,.055,0x66867f,GLASS,.4,0,.52);
   b.box(0,.34,2.10,1.72,.16,.18,metal,RUST,0,.10,-.035);
   b.box(0,.58,2.07,.76,.22,.07,metal,RUST);
   for(let j=0;j<7;j++)b.box(-.32+j*.105,.58,2.12,.026,.20,.02,0x777465,STEEL);
   b.box(0,.38,-2.06,1.58,.13,.13,metal,RUST,0,-.05);
-  b.box(0,.62,2.135,.46,.14,.025,0xd8d0b4,PAINT);
-  b.box(0,.62,-2.135,.46,.14,.025,0xd8d0b4,PAINT);
+  plate(b,.62,2.135,.46,.14);plate(b,.62,-2.135,.46,.14);
+  if(color===0x423d36){for(const side of [-1,1])for(let i=0;i<5;i++)b.box(side*.913,.55+i*.045,-.8+i*.26,.018,.14,.35,0x2a2925,RUST);}
   return {geometry:b.geometry(),w:2.05,d:4.36};
 }
 function lorryModel(){
@@ -92,8 +98,8 @@ function lorryModel(){
   b.box(0,.55,0,2.38,.55,7.25,metal,STEEL);
   b.box(0,1.58,-1.05,2.40,1.76,4.85,0x8b7452,RUST);
   b.box(0,2.53,-1.05,2.46,.15,4.92,0x737c69,STEEL);
-  b.box(0,1.26,2.47,2.35,1.35,2.0,0x925139,STEEL);
-  b.box(0,2.05,2.47,2.20,.31,1.96,0x8a846b,STEEL);
+  bodyShell(b,0,1.26,2.47,2.35,1.35,2.0,0x925139);
+  bodyShell(b,0,2.05,2.47,2.20,.31,1.96,0x8a846b);
   b.box(0,1.79,3.49,1.92,.43,.05,0x425a50,GLASS);
   b.box(0,1.09,3.50,1.32,.45,.06,metal,RUST);
   for(const side of [-1,1]){
@@ -101,16 +107,20 @@ function lorryModel(){
     for(let i=0;i<5;i++)b.box(side*1.215,1.60,-3+i*.90,.045,1.67,.075,0x746c53,STEEL);
     for(const z of [-2.75,-1.55,2.65]){
       b.rod([side*1.19,.51,z],[side*.98,.51,z],.51,rubber,RUST,.51,12);
-      b.rod([side*1.195,.51,z],[side*1.225,.51,z],.22,0x817c6d,STEEL,.18,12);
+      wheelDetail(b,side*1.08,z,.51,.11);
     }
     b.box(side*1.20,.35,0,.035,.14,6.4,0x4b3a2a,RUST);
+    sideSeam(b,side*1.185,1.25,2.93,.66,.85);
+    b.box(side*1.22,1.07,-1.05,.034,.09,4.78,0xd7b471,PAINT);
+    b.box(side*.92,.76,-3.60,.30,.21,.08,0x9e3d2d,LIGHT);
     b.box(side*1.26,1.82,3.05,.10,.32,.20,0x8a846b,STEEL);
     b.rod([side*1.2,1.74,3.1],[side*1.26,1.82,3.05],.03,metal,STEEL,.03,6);
     b.box(side*.91,.96,3.51,.32,.22,.10,0xbca879,GLASS);
   }
   b.box(0,.47,3.61,2.47,.22,.22,metal,RUST,0,.09);
-  b.box(0,.78,3.54,.52,.15,.03,0xd8d0b4,PAINT);
-  b.box(0,.66,-3.64,.52,.15,.03,0xd8d0b4,PAINT);
+  plate(b,.78,3.54,.52,.15);plate(b,.66,-3.64,.52,.15);
+  for(let i=0;i<6;i++)b.box(0,.92+i*.055,3.54,1.27,.022,.025,0x858679,STEEL);
+  b.box(0,1.79,3.53,.075,.43,.035,0x2e342d,STEEL);
   b.rock(1.21,1.45,-.4,.05,.28,.5,0x925139,STEEL,0,0,.18);
   return {geometry:b.geometry(),w:2.66,d:7.55};
 }
@@ -188,7 +198,7 @@ export function buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicle
     const s=sector(car.z),root=new T.Group();root.position.set(car.x,0,car.z);root.rotation.y=car.yaw;s.base.add(root);
     car.root=root;
     const a=model(car),mesh=addMesh(root,a.geometry,car);car.mesh=mesh;
-    if(car.fallen){mesh.rotation.z=PI/2-.08;mesh.position.set(.5,.39,0);addSolid(car,0,0,1.60,a.d)}
+    if(car.fallen){mesh.rotation.z=PI/2-.08;mesh.position.set(.5,.39,0);addSolid(car,-.12,0,2.0,a.d)}
     else addSolid(car,0,0,a.w,a.d);
     if(car.door){
       const angle=-car.door*1.12,hx=car.door*.91,hz=.62;
@@ -255,7 +265,7 @@ export function buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicle
       b.box(x,.05,z,.48,.08,.48,metal,RUST,0,yaw);b.rod([x,.23,z],[x,.30,z],.12,0xd6c8a0,PAINT,.09,8);large(.48,.48);
     }else if(kind==='fallen-sign'){
       b.box(x,.09,z,.92,.075,.49,0x9eaea1,STEEL,0,yaw,.08);
-      b.box(x,.138,z,.55,.015,.13,0x824d33,PAINT,0,yaw);large(.92,.49);
+      b.box(x,.138,z,.55,.015,.13,0x824d33,PAINT,0,yaw);// Flat signboard is below boot height: safely step over it.
     }else if(kind==='tea-glass'){
       b.rod([x,.05,z],[x,.17,z],.045,0x76928a,GLASS,.061,8);b.rod([x,.055,z],[x,.09,z],.04,0xa1774b,GLASS,.045,8);
     }else if(kind==='newspaper'){
