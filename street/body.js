@@ -9,6 +9,10 @@ export function movement(velocity){
     reset(){
       velocity.setScalar(0);stamina=1;tired=false;delay=0;
     },
+    spend(amount){
+      if(stamina<amount||tired)return false;
+      stamina=clamp(stamina-amount);delay=.84;if(stamina===0)tired=true;return true;
+    },
     step(dt,x,z,yaw,sprint,crouch,aim){
       const length=Math.hypot(x,z);
       const fast=sprint&&!crouch&&!aim&&!tired&&length>.25;

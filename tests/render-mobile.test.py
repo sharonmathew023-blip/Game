@@ -72,6 +72,74 @@ window.__weatherFrame=(hour,id,on=true,level=0)=>{
   const drops=ctx.scene.children.find(x=>x.isLineSegments&&x.material.uniforms?.rainAmount);
   return {brightness:brightness/256,drops:drops.geometry.drawRange.count,volume:u.volumeEnabled.value,error:gl.getError()};
 };
+// Deterministic encounter setup only. Every movement, hit and death uses
+// the production frame loop, with a fixed map location and real touch events.
+window.__hotfixState=()=>({
+  hp,shots,hitShots,swing,torchOn,torchUniform:u.torch.value,shoveTime,
+  x:player.x,z:player.z,clear:navigation.clear(player.x,player.z),
+  close:horde.filter(a=>a.hp>0&&a.attackSlot).length,
+  nearest:Math.min(...horde.filter(a=>a.hp>0).map(a=>hypot(a.mesh.position.x-player.x,a.mesh.position.z-player.z))),
+  alive:horde.filter(a=>a.hp>0).length
+});
+window.__hotfixScenario=(kind)=>{
+  for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
+  spawnWait=600;hp=100;kit.armor=0;deadTime=0;gait.reset();unstuck.reset();shoveTime=0;
+  setStoryWeapon('iron-rod');melee.reset();shots=hitShots=0;
+  __weatherFrame(12,'clear',false,0);
+  player.set(0,1.53,-30);yaw=Math.PI;pitch=0;camera.rotation.set(0,yaw,0);
+  const living=horde.filter(a=>a.kind!=='boss');
+  const count=kind==='crowd'?6:1;
+  for(let i=0;i<count;i++){
+    const a=kind==='rod'||kind==='damage'?living.find(a=>a.kind==='walker'):living[i];
+    const angle=kind==='crowd'?(i-.5)*Math.PI/3:0,d=kind==='rod'?1.85:kind==='crowd'?2.0:1.46;
+    spawn(a,Math.sin(angle)*d,-30+Math.cos(angle)*d);a.navPlaced=navigation.clear(a.mesh.position.x,a.mesh.position.z);a.alertLeft=9;
+    if(kind==='rod'||kind==='crowd')a.cool=30;
+  }
+  if(kind==='crowd'){assignAttackers(horde,player,0,0,navigation.clear);for(let i=0;i<25;i++)separateCrowd(horde,player,navigation,.04,safeWorld)}
+  hud();
+  return __hotfixState();
+};
+window.__vehicleFrame=kind=>{
+  for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
+  spawnWait=600;setStoryWeapon(null);gait.reset();unstuck.reset();
+  const car=(kind==='bus'?street.vehicles.find(a=>a.kind===kind&&!a.root):null)||street.vehicles.find(a=>a.kind===kind&&!a.fallen);
+  u.wound.value=u.flash.value=0;u.turn.value.set(0,0);kick=drift=shakeAmt=damageTimer=notice=0;
+  if(!car)return false;
+  const dist=kind==='bus'?7.4:kind==='lorry'?7.4:kind==='bike'?2.6:kind==='auto'?3.1:4.2;
+  // Sample front-quarter and side viewpoints outside every collider. Keep
+  // camera in accessible map space and use the actual in-game lighting.
+  let spot=null;
+  for(const off of [1.05,-1.05,.83,-.83,1.35,-1.35,1.65,-1.65,2.3,-2.3,0]){
+    const a=car.yaw+off,x=car.x+Math.sin(a)*dist,z=car.z+Math.cos(a)*dist;
+    if(navigation.clear(x,z)&&navigation.clear(x,z,x+(car.x-x)*.35,z+(car.z-z)*.35)){spot={x,z};break}
+  }
+  if(!spot)return false;
+  player.set(spot.x,1.53,spot.z);
+  yaw=Math.atan2(player.x-car.x,player.z-car.z);pitch=kind==='bike'?-.22:kind==='auto'||kind==='car'?-.12:0;
+  camera.rotation.set(pitch,yaw,0);street.updateVisibility(player,u.quality.value,true);
+  ctx.render(time,0);
+  return {kind,x:car.x,z:car.z,view:spot};
+};
+window.__fatalHotfix=()=>{
+  const a=horde.find(a=>a.hp>0);
+  let ticks=0;
+  // Use the production attack routine and timer, not a synthetic HP setter.
+  // First actual touch-play hit is verified separately. Fixed simulated ticks
+  // give a deterministic time-to-death assertion even on software WebGL.
+  while(hp>0&&ticks<400){
+    deadTime=Math.max(0,deadTime-.05);
+    assignAttackers(horde,player,0,0,navigation.clear);
+    animateWalker(a,.05);ticks++;
+  }
+  if(hp<=0)play(false);
+  return {hp,seconds:ticks*.05,report:reportOpen};
+};
+window.__hotfixReset=()=>{
+  // Reset the independent scripted test encounter before report regression.
+  reportOpen=false;$('survivalReport').hidden=true;document.body.classList.remove('reporting','dead');
+  running=true;document.body.classList.add('playing');$('death').hidden=true;
+  hp=100;u.wound.value=u.flash.value=0;shakeAmt=damageTimer=notice=0;attempt=newAttempt();collected=[];setStoryWeapon(null);homeCompleted=false;spawnWait=600;hud();
+};
 window.__reportScenario=kind=>{
   if(kind==='prepare'){
     // Scripted test encounter. Set the positions and exercise production pickup,
@@ -224,6 +292,58 @@ def verify_report(page):
     assert not page.locator("#survivalReport").is_visible(),"home repeated"
     print("PASS mobile death report, all six layouts, local best, PNG/text export, checkpoint retry and reachable home report",flush=True)
 
+def verify_hotfix(page):
+    dest=os.environ.get("DZ_HOTFIX_SHOTS")
+    if dest:Path(dest).mkdir(parents=True,exist_ok=True)
+    def shot(name):
+        if dest:page.screenshot(path=str(Path(dest)/f"dz48-{name}.jpg"),type="jpeg",quality=82,timeout=30000)
+    page.evaluate("__hotfixScenario('rod')")
+    # Touch the actual attack button. A fresh swing starts before impact, and
+    # target HP/accuracy change at the arc, even on a quick tap.
+    page.locator("#fire").tap()
+    page.wait_for_function("__hotfixState().shots===1",timeout=10000)
+    shot("iron-rod-swing")
+    page.wait_for_function("__hotfixState().hitShots===1",timeout=10000)
+    # Torch must turn off/on through the touch UI, including close-zombie flicker.
+    before=page.evaluate("__hotfixState().torchOn")
+    page.locator("#torch").tap()
+    page.wait_for_function(f"__hotfixState().torchOn==={str(not before).lower()}",timeout=5000)
+    page.locator("#torch").tap()
+    page.wait_for_function(f"__hotfixState().torchOn==={str(before).lower()}",timeout=5000)
+    crowd=page.evaluate("__hotfixScenario('crowd')")
+    assert crowd["close"]<=4 and crowd["nearest"]>=.75,crowd
+    shot("crowd-before")
+    page.locator("#sprint").tap()
+    # Hold the real virtual joystick forward; in landscape this moves away
+    # from the original position while the sprint shove clears the crowd.
+    box=page.locator("#stick").bounding_box()
+    cdp=page.context.new_cdp_session(page)
+    x=box["x"]+box["width"]/2;y=box["y"]+box["height"]*.12
+    cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y,"id":13}]})
+    try:
+        page.wait_for_function("Math.hypot(__hotfixState().x,__hotfixState().z+30)>1.1",timeout=18000)
+        escaped=page.evaluate("__hotfixState()")
+        assert escaped["clear"] and escaped["close"]<=4,escaped
+        shot("crowd-escape")
+    finally:
+        cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+        cdp.detach()
+    page.evaluate("__hotfixScenario('damage')")
+    page.wait_for_function("__hotfixState().hp<100",timeout=18000)
+    damage=page.evaluate("__hotfixState()")
+    assert 0<damage["hp"]<100,damage
+    shot("hp-dropping")
+    death=page.evaluate("__fatalHotfix()")
+    assert death["hp"]==0 and death["report"] and death["seconds"]<=20,death
+    shot("death")
+    print("PASS gameplay: real touch melee, torch, crowd escape, HP damage, single-walker death",damage,death,flush=True)
+    page.evaluate("__hotfixReset()")
+    for kind in ["bus","auto","lorry","jeep","car","bike"]:
+        frame=page.evaluate(f"__vehicleFrame('{kind}')")
+        assert frame,kind
+        if dest:shot("vehicle-"+kind)
+    page.evaluate("__hotfixReset()")
+
 def run():
     server=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=str(ROOT)))
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -284,7 +404,9 @@ def run():
                 for label,hour,condition in [('morning',6.5,'clear'),('noon',12,'clear'),('evening',18,'clear'),('night',23,'clear'),('rain',12,'heavy')]:
                     page.evaluate(f"__weatherFrame({hour},'{condition}')")
                     page.screenshot(path=str(dest/f"phase2-{label}.jpg"),type="jpeg",quality=91,timeout=30000)
-            if not legacy and not fail:verify_report(page)
+            if not legacy and not fail:
+                verify_hotfix(page)
+                verify_report(page)
             audit=page.evaluate("window.gpuAudit")
             surfaces=[s for s in audit["programs"] if s["surface"]]
             graphics=page.evaluate("__dzGraphics()")
