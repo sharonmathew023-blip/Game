@@ -286,9 +286,9 @@ test('settings clamp volume and sensitivity and survive bad storage',()=>{
   const memory={};
   const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
   saveSettings(store,{volume:.35,sensitivity:1.6});
-  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false});
+  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,timeMode:'story',weatherEffects:true});
   const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
-  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false});
+  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,timeMode:'story',weatherEffects:true});
   assert.doesNotThrow(()=>saveSettings(blocked,{volume:.5,sensitivity:2}));
 });
 
@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v20'/);
+  assert.match(sw,/const VERSION='dz-v21'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1031,11 +1031,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz45',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz46',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz45'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz46'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1380,7 +1380,7 @@ test('lightning flash and reduce motion toggles save for guest players',async()=
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   for(const id of ['lightning-toggle','motion-toggle'])assert.match(html,new RegExp('id="'+id+'"'),id);
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
-  assert.match(main,/lightningFlash,reduceMotion\}\)/);
+  assert.match(main,/lightningFlash,reduceMotion,timeMode,weatherEffects\}\)/);
   assert.match(main,/lightningToggle\.onclick/);
   assert.match(main,/motionToggle\.onclick/);
   assert.match(main,/shakeOn&&!reduceMotion\?shakeAmt:0/);
@@ -1456,7 +1456,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz45</,'menu must show build version v dz45');
+  assert.match(html,/id="buildVer"[^>]*>v dz46</,'menu must show build version v dz46');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -1539,4 +1539,67 @@ test('local spawn populations respect quality, visibility, collision and safe ho
       horde.push({hp:1,mesh:{position:{x,z}}});
     }
   }
+});
+
+test('story clock starts before sunrise, wraps and supports all four time modes',async()=>{
+  const C=await import('../street/climate.js');
+  assert.equal(C.clockHour('story',0),4.5);
+  assert.equal(C.clockHour('story',C.DAY_SECONDS),4.5);
+  assert.equal(C.clockHour('story',450),12);
+  assert.equal(C.clockHour('day',999999),12);
+  assert.equal(C.clockHour('night',0),23);
+  assert.equal(C.clockHour('realtime',0,new Date(2026,11,29,15,30)),15.5);
+  assert.equal(C.clockLabel(18.5),'18:30');
+  assert.equal(C.cleanStorySeconds(NaN),0);
+  assert.equal(C.cleanTimeMode('invalid'),'story');
+});
+test('weather varies, transitions smoothly and keeps roads wet after rain',async()=>{
+  const C=await import('../street/climate.js');
+  const seen=new Set();
+  for(let s=0;s<C.WEATHER_PERIOD;s++){
+    const w=C.weatherAt(s);seen.add(w.id);
+    assert.ok(w.rain>=0&&w.rain<=1.3);
+    assert.ok(w.fog>=.1&&w.fog<=1.5);
+    if(s>0){
+      assert.ok(Math.abs(w.rain-C.weatherAt(s-1).rain)<.25);
+      assert.ok(Math.abs(w.wet-C.weatherAt(s-1).wet)<.25);
+    }
+  }
+  assert.deepEqual([...seen].sort(),['clear','cloudy','fog','heavy','rain']);
+  assert.equal(C.weatherAt(100).rain,0);
+  assert.equal(C.weatherAt(180).rain,.7);
+  assert.ok(C.weatherAt(221).wet>.7,'roads stay wet after rain');
+  assert.ok(C.weatherAt(260).wet<C.weatherAt(221).wet);
+  assert.equal(C.weatherAt(C.WEATHER_PERIOD+10).id,'cloudy');
+  assert.equal(C.openingClimate().weatherId,'heavy');
+  assert.equal(C.openingClimate().storm,0,'opening has authored lightning only');
+});
+test('day/night lighting, mist and hearing respond to conditions without changing the map',async()=>{
+  const C=await import('../street/climate.js');
+  const morning=C.lightAt(6,C.WEATHER.clear),day=C.lightAt(12,C.WEATHER.clear),night=C.lightAt(23,C.WEATHER.clear);
+  const rain=C.lightAt(12,C.WEATHER.heavy),fog=C.lightAt(12,C.WEATHER.fog);
+  assert.ok(day.day>.99&&night.day<.01);
+  assert.ok(day.ambient[0]>night.ambient[0]*3);
+  assert.ok(morning.fog>day.fog);
+  assert.ok(morning.skyHorizon[0]>morning.skyHorizon[2]);
+  assert.ok(day.sunDir[1]>0&&night.moonDir[1]>0);
+  assert.ok(rain.wet>day.wet&&rain.hearing<day.hearing&&fog.visibility<day.visibility);
+  assert.ok(C.detectsPlayer(day,17,false,{speed:2}));
+  assert.ok(!C.detectsPlayer(rain,17,false,{speed:2}));
+  assert.ok(C.detectsPlayer(rain,12,false,{noise:5}));
+  assert.ok(!C.detectsPlayer(fog,25,true,{crouching:true}));
+});
+test('time mode and weather effects persist independently across settings writes',async()=>{
+  const {settingsFrom,saveSettings}=await import('../street/settings.js');
+  const map=new Map(),store={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+  saveSettings(store,{volume:.6,sensitivity:1,timeMode:'night',weatherEffects:false});
+  let pref=settingsFrom(store);
+  assert.equal(pref.timeMode,'night');assert.equal(pref.weatherEffects,false);
+  saveSettings(store,{timeMode:'nonsense'});pref=settingsFrom(store);
+  assert.equal(pref.timeMode,'story');assert.equal(pref.weatherEffects,false);
+  const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+  assert.ok(sw.includes("'./street/climate.js'"));
+  const renderer=await readFile(new URL('../street/renderer.js',import.meta.url),'utf8');
+  assert.match(renderer,/quality.value>0&&uniforms.weatherEffects.value/);
+  assert.match(renderer,/if\(uniforms.bloomStrength.value>0\)/);
 });

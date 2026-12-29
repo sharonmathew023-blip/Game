@@ -89,6 +89,9 @@ h1{font:1000 clamp(42px,min(9.8vh,13.8vw),106px)/.88 Arial,sans-serif;letter-spa
 #settings-close{height:36px;padding:0 12px;font-size:10px}
 .setting{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;font-size:10px;letter-spacing:.13em;color:#d6d8ce}
 .setting input[type=range]{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--gold);pointer-events:auto;touch-action:pan-x;background:transparent}
+#time-mode{min-height:40px;max-width:100%;border:1px solid #c6bda855;border-radius:4px;background:#12201e;color:#fff6e4;padding:8px;font:inherit;letter-spacing:0;pointer-events:auto;touch-action:manipulation}
+#weather-toggle{min-width:64px;min-height:40px;touch-action:manipulation}
+#weather-toggle[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 #radar-toggle{min-width:64px;min-height:40px;touch-action:manipulation}
 #radar-toggle[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 .setting span{color:var(--gold);font-size:11px;letter-spacing:.04em;min-width:44px;text-align:right}
@@ -507,7 +510,7 @@ code{font-family:monospace}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz45</div>
+<div id="buildVer" aria-label="Build version">v dz46</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -610,6 +613,9 @@ code{font-family:monospace}
       <div class="setting"><label for="markers-toggle">MAP MARKERS · മാപ്പ് മാർക്കറുകൾ</label><button id="markers-toggle" type="button" aria-label="Map markers" aria-pressed="true">ON</button></div>
       <div class="setting"><label for="lightning-toggle">LIGHTNING FLASH · മിന്നൽ</label><button id="lightning-toggle" type="button" aria-label="Lightning flash" aria-pressed="true">ON</button></div>
       <div class="setting"><label for="motion-toggle">REDUCE MOTION · ചലനം കുറയ്ക്കുക</label><button id="motion-toggle" type="button" aria-label="Reduce motion" aria-pressed="false">OFF</button></div>
+      <div class="setting"><label for="time-mode">TIME MODE</label><select id="time-mode" aria-label="Time mode"><option value="story">Story time</option><option value="realtime">Real time</option><option value="day">Always day</option><option value="night">Always night</option></select></div>
+      <div class="setting"><label for="weather-toggle">WEATHER EFFECTS</label><button id="weather-toggle" type="button" aria-label="Weather effects" aria-pressed="true">ON</button></div>
+      <div class="setting"><label>LOCAL CONDITIONS</label><span id="climateStatus">04:30 · CLOUDY</span></div>
       <div class="settingColumn"><span>GRAPHICS QUALITY</span><div id="qualityPick" role="group" aria-label="Graphics quality"><button data-quality="0">LOW</button><button data-quality="1">MEDIUM</button><button data-quality="2">HIGH</button></div></div>
       <button id="settingsDone">DONE</button>
     </div>
@@ -830,7 +836,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz45',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz46',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -843,5 +849,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz45"></script>
+<script type="module" src="street/main.js?v=dz46"></script>
 </body></html>

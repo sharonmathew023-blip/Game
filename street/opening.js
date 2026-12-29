@@ -15,7 +15,7 @@ export function beat(t,sex){
     message:msg.slice(0,Math.floor(msg.length*clamp((t-55)/11)))};
 }
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
-export function opening(ctx,map,actor,sound,hero,done){
+export function opening(ctx,map,actor,sound,hero,done,options={}){
   const {camera,scene,world,uniforms:u}=ctx,$=id=>document.getElementById(id);
   const root=new T.Group();scene.add(root);
   const group=(p,x=0,y=0,z=0)=>{const g=new T.Group();p.add(g);g.position.set(x,y,z);return g};
@@ -139,7 +139,7 @@ export function opening(ctx,map,actor,sound,hero,done){
   function finish(){
     if(ended)return;ended=true;$('skipFilm').onclick=null;stopVoice();root.removeFromParent();for(const g of owned)g.dispose();
     actor.mesh.visible=false;actor.shade.visible=false;actor.head.rotation.y=0;
-    camera.zoom=1;camera.updateProjectionMatrix();u.lightning.value=0;
+    camera.zoom=1;camera.updateProjectionMatrix();u.lightning.value=0;u.sceneFill.value=0;
     document.body.classList.remove('cinema');$('film').hidden=true;done();
   }
   $('skipFilm').onclick=finish;
@@ -190,7 +190,7 @@ export function opening(ctx,map,actor,sound,hero,done){
       else if(t<12)view(3.3-(t-5)*.15,.66,2.12,.76,.2,.07);
       else if(t<17)view(2.5,.71,.20,1,.43,-.70);
       else view(4.35,1.08,2.58,1,.8,1.3+chase*2.55);
-      if(t>21.7&&t<22.4)u.lightning.value=reduced?.12:Math.exp(-6*(t-21.7));
+      if(t>21.7&&t<22.4&&options.flash?.()!==false)u.lightning.value=reduced?.12:Math.exp(-6*(t-21.7));
     }else if(i<5){
       face.rotation.x=.53*(1-ease((t-27)/2));face.rotation.z=.23*Math.cos(t*.4);
       phone.position.x=t>27&&t<28?.018*Math.sin(t*64):0;
@@ -205,7 +205,7 @@ export function opening(ctx,map,actor,sound,hero,done){
       view(0,1.35+.18*ease((t-70)/2),0,0,1.12,9,-154);
     }
     // A soft storm fill keeps faces and the spill readable on dim displays.
-    u.lightning.value=Math.max(u.lightning.value,i<2?.96:i===5?.72:.66);
+    u.sceneFill.value=i<2?.96:i===5?.72:.66;
     map.updateVisibility(camera.position,u.quality.value);
   }
   return {draw,finish,stopVoice};

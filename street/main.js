@@ -1,7 +1,7 @@
-import {opening,objective,start as stand} from './opening.js?v=dz4';
+import {opening,objective,start as stand} from './opening.js?v=dz5';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
-import {rendererFor} from './renderer.js?v=dz10';
+import {rendererFor} from './renderer.js?v=dz11';
 import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz11';
 import {createNavigation} from './navigation.js?v=dz3';
 import {zoneAt} from './open-world.js?v=dz4';
@@ -11,7 +11,7 @@ import {ragdolls} from './ragdolls.js?v=dz1';
 import {infected} from './infected.js?v=dz6';
 import {hitZones,trace} from './hits.js?v=dz1';
 import {movement,legs} from './body.js?v=dz2';
-import {storm} from './storm.js?v=dz8';
+import {storm} from './storm.js?v=dz9';
 import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
 import {spread,refillMagazine} from './ballistics.js';
@@ -19,7 +19,7 @@ import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer} from './spaw
 import {safeWorld} from './world-layout.js?v=dz1';
 import {companion} from './companion.js?v=dz1';
 import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz1';
-import {streetAudio} from './audio.js?v=dz14';
+import {streetAudio} from './audio.js?v=dz15';
 import {controls} from './controls.js?v=dz5';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
@@ -27,12 +27,13 @@ import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz4';
 import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz2';
 import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles,unlockedAreas,firstLevelOfArea} from './progress.js?v=dz3';
 import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,pullProfile,pushProfile,submitScore,fetchTop,fetchFriends,addFriend,removeFriend,friendBoard} from './cloud.js?v=dz2';
-import {settingsFrom,saveSettings} from './settings.js?v=dz4';
+import {settingsFrom,saveSettings} from './settings.js?v=dz5';
 import {qualityProfile,nextAdaptiveLevel,isLowFps} from './quality.js?v=dz1';
 import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
 import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz2';
 import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './hints.js?v=dz1';
 import {countScene,entityHealth} from './scene-check.js?v=dz1';
+import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode} from './climate.js?v=dz1';
 import {validateHeroName} from './name-entry.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
@@ -63,6 +64,7 @@ function applyArea(id){
   u.barrel.value.set(a.fire[0],a.fire[1],a.fire[2]);
 }
 applyArea(area);
+const nightGlows=[];
 // Emissive night windows and lamps: pharmacy fridge glow, bus stand tube light,
 // warm house and chayakkada windows. Additive sprites stay cheap on every GPU.
 {
@@ -73,7 +75,7 @@ applyArea(area);
   const tex=new T.CanvasTexture(c),root=areas.openworld.root;
   const glow=(x,y,z,w,h,color,opacity,sx=1,sy=1)=>{
     const s=new T.Sprite(new T.SpriteMaterial({map:tex,color,transparent:true,opacity,blending:T.AdditiveBlending,depthWrite:false}));
-    s.position.set(x,y,z);s.scale.set(w,h,1);root.add(s);return s;
+    s.position.set(x,y,z);s.scale.set(w,h,1);root.add(s);nightGlows.push([s,opacity]);return s;
   };
   // Pharmacy fridge: cool cyan-green glow on the shop front.
   glow(8.6,1.9,-73,2.4,1.7,0x62ffe0,.55);
@@ -110,6 +112,7 @@ const savedSettings=settingsFrom(localStorage);
 let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity,radarEnabled=savedSettings.radar;
 let weaponHints=savedSettings.weaponHints,mapMarkers=savedSettings.mapMarkers;
 let lightningFlash=savedSettings.lightningFlash,reduceMotion=savedSettings.reduceMotion;
+let timeMode=savedSettings.timeMode,weatherEffects=savedSettings.weatherEffects;
 let torchOn=false,lowFpsStreak=0;
 let hintDismissed=loadDismissed(localStorage),hintCard=null;
 const mapState=createMapState(),fog=loadFog(localStorage);
@@ -162,6 +165,20 @@ let best={wave:profile.bestWave,kills:profile.bestKills};
 let mode='openworld',levelId=1,chosen=null,stars=profile.stars,levelDone=false;
 let film=null,filmTime=0,hero={name:'',sex:'male'},checkpoint=null;
 let collected=[],equipped=null,spawnWait=0,noise=0,swing=0;
+let storySeconds=0,climate=climateAt(timeMode,0),climateNext=0;
+let hearingActivity={noise:0,speed:0,crouching:false};
+function refreshClimate(now,force=false,cinematic=false){
+  if(!force&&now<climateNext)return;
+  climateNext=now+150;
+  climate=cinematic?openingClimate():climateAt(timeMode,storySeconds);
+  ctx.setClimate(climate,weatherEffects,street.mods?.fog??1,street.mods?.rain??1);
+  sound.setWeather(climate.rain);
+  for(const [sprite,base] of nightGlows)sprite.material.opacity=base*climate.lights;
+  if(!cinematic){
+    const label=clockLabel(climate.hour)+' · '+climate.name;
+    updateLabel('climateStatus',label);
+  }
+}
 const saveKey='dz-story-opening-1';
 try{
   const data=JSON.parse(localStorage.getItem(saveKey));
@@ -170,7 +187,7 @@ try{
   }
 }catch{}
 function saveStory(){
-  checkpoint={...hero,x:player.x,z:player.z,yaw,collected:[...collected],equipped,ammo,reserve};
+  checkpoint={...hero,x:player.x,z:player.z,yaw,collected:[...collected],equipped,ammo,reserve,storySeconds};
   try{localStorage.setItem(saveKey,JSON.stringify(checkpoint))}catch{}
 }
 let worldZone=null,zoneTimer=0,petrolCans=0;
@@ -205,7 +222,8 @@ try{preset(parseInt(localStorage.getItem('dz-quality'),10))}catch{}
 const volumeInput=$('volume'),volumeVal=$('volume-val'),sensInput=$('sens'),sensVal=$('sens-val'),radarToggle=$('radar-toggle');
 const hintsToggle=$('hints-toggle'),markersToggle=$('markers-toggle');
 const lightningToggle=$('lightning-toggle'),motionToggle=$('motion-toggle');
-function persistSettings(){saveSettings(localStorage,{volume,sensitivity,radar:radarEnabled,weaponHints,mapMarkers,lightningFlash,reduceMotion})}
+const timeModeInput=$('time-mode'),weatherToggle=$('weather-toggle');
+function persistSettings(){saveSettings(localStorage,{volume,sensitivity,radar:radarEnabled,weaponHints,mapMarkers,lightningFlash,reduceMotion,timeMode,weatherEffects})}
 function syncRadar(){
   radarToggle.textContent=radarEnabled?'ON':'OFF';
   radarToggle.setAttribute('aria-pressed',String(radarEnabled));
@@ -217,6 +235,8 @@ function syncToggles(){
   markersToggle.textContent=mapMarkers?'ON':'OFF';markersToggle.setAttribute('aria-pressed',String(mapMarkers));
   if(lightningToggle){lightningToggle.textContent=lightningFlash?'ON':'OFF';lightningToggle.setAttribute('aria-pressed',String(lightningFlash))}
   if(motionToggle){motionToggle.textContent=reduceMotion?'ON':'OFF';motionToggle.setAttribute('aria-pressed',String(reduceMotion))}
+  timeModeInput.value=timeMode;
+  weatherToggle.textContent=weatherEffects?'ON':'OFF';weatherToggle.setAttribute('aria-pressed',String(weatherEffects));
   if(!mapMarkers){mapHint=null;$('mapInfo').textContent=''}
   if(!weaponHints){hintCard=null;$('hintCard').hidden=true}
   if(mapState.open)renderMap();
@@ -226,6 +246,8 @@ hintsToggle.onclick=()=>{weaponHints=!weaponHints;syncToggles();persistSettings(
 markersToggle.onclick=()=>{mapMarkers=!mapMarkers;syncToggles();persistSettings()};
 lightningToggle.onclick=()=>{lightningFlash=!lightningFlash;if(!lightningFlash)u.lightning.value=0;syncToggles();persistSettings()};
 motionToggle.onclick=()=>{reduceMotion=!reduceMotion;syncToggles();persistSettings()};
+timeModeInput.onchange=()=>{timeMode=cleanTimeMode(timeModeInput.value);refreshClimate(performance.now(),true);syncToggles();persistSettings()};
+weatherToggle.onclick=()=>{weatherEffects=!weatherEffects;if(!weatherEffects)u.lightning.value=0;refreshClimate(performance.now(),true);syncToggles();persistSettings()};
 function syncSettings(){
   volumeInput.value=String(Math.round(volume*100));volumeVal.textContent=Math.round(volume*100)+'%';
   sensInput.value=String(Math.round(sensitivity*100));sensVal.textContent=sensitivity.toFixed(1)+'x';
@@ -434,7 +456,7 @@ function spawn(a,x,z,route='street'){
   a.mesh.position.set(x,0,z);
   const shape=a.bodyScale||{x:1,y:1,z:1};
   a.mesh.scale.set(a.scale*shape.x,a.scale*shape.y,a.scale*shape.z);
-  a.snarled=false;
+  a.snarled=false;a.alertLeft=0;
   a.hp=Math.ceil(profile.hp*type.hp);a.bite=type.damage;a.cool=0;a.flinch=0;a.fall=0;
   a.speed=profile.speed*type.speed*(.88+Math.random()*.27+min(.82,kills*.018));
 }
@@ -559,6 +581,7 @@ function updateTraffic(real){
   if(near)updateLabel('trafficLootLabel',next.name);else if(item)updateLabel('trafficLootLabel',LOOT[item.type].label);
 }
 function reset(){
+  storySeconds=cleanStorySeconds(checkpoint?.storySeconds);refreshClimate(performance.now(),true);
   street.traffic?.reset();petrolCans=0;
   $('trafficLoot').hidden=$('trafficWarning').hidden=true;
   player.set(checkpoint?.x??stand.x,1.53,checkpoint?.z??stand.z);
@@ -688,9 +711,9 @@ function begin(){
   for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
   filmTime=0;last=performance.now();
   film=opening(ctx,street,horde[0],sound,hero,()=>{
-    film=null;play(true);saveStory();showHintCard();$('zonePopup').textContent='KSRTC BUS STAND';
-  });
-  film.draw(0);
+    film=null;refreshClimate(performance.now(),true);play(true);saveStory();showHintCard();$('zonePopup').textContent='KSRTC BUS STAND';
+  },{flash:()=>lightningFlash&&weatherEffects});
+  refreshClimate(performance.now(),true,true);film.draw(0);
 }
 window.addEventListener('keydown',e=>{if(film&&e.code==='Escape')film.finish()});
 document.addEventListener('visibilitychange',()=>{
@@ -1271,7 +1294,7 @@ function populateWorld(dt){
   if(spawnWait>0||alive.length>=target||safeWorld(player.x,player.z))return;
   const spot=localEntry(player,yaw,street.bounds,navigation,horde,safeWorld);
   if(!spot){spawnWait=.65;return}
-  const kind=Math.random()<(noise>0?.46:.24)?'runner':Math.random()<.22?'tank':'walker';
+  const kind=Math.random()<(noise*climate.hearing>1?.46:.24)?'runner':Math.random()<.22?'tank':'walker';
   const actor=horde.find(a=>a.hp<=0&&a.kind===kind)||horde.find(a=>a.hp<=0&&a.kind!=='boss');
   if(actor){spawn(actor,...spot);spawnWait=alive.length<2?.5:alive.length<target-1?1.2:3.8+Math.random()*3}
 }
@@ -1341,10 +1364,16 @@ function animateWalker(a,dt){
   // Alarms redirect only existing nearby infected, not waves or spawn counts.
   // A player within biting reach always takes precedence over the distraction.
   const car=running&&!(d<2.0&&direct)?street.traffic?.lure(p):null;
+  // Weather changes detection range, not collision or safe-area logic.
+  if(running){
+    if(detectsPlayer(climate,d,direct,hearingActivity))a.alertLeft=9;
+    else a.alertLeft=Math.max(0,(a.alertLeft||0)-dt);
+  }
+  const alerted=mode!=='openworld'||a.alertLeft>0||!!car;
   const goal=car?.point||player,goalDirect=car?navigation.clear(p.x,p.z,goal.x,goal.z):direct;
   const goalDistance=car?hypot(goal.x-p.x,goal.z-p.z):d;
   if(car&&goalDistance<=1.05)a.mesh.rotation.y=Math.atan2(car.x-p.x,car.z-p.z);
-  if(running&&a.navPlaced&&!safeWorld(player.x,player.z)&&(goalDistance>1.05||!goalDirect)){
+  if(running&&alerted&&a.navPlaced&&!safeWorld(player.x,player.z)&&(goalDistance>1.05||!goalDirect)){
     const target=car?(car.field?.target(p,goal,goalDirect)||(goalDirect?goal:null)||navigation.target(p,player,direct)):navigation.target(p,player,direct);
     if(target){
       const dx=target.x-p.x,dz=target.z-p.z,l=hypot(dx,dz);
@@ -1428,7 +1457,7 @@ function hud(){
   if(waveVisible)updateLabel('wave','WAVE '+wave);
   if(mode==='level'&&chosen)updateLabel('objective','L'+chosen.id+' · WAVE '+min(wave,chosen.waves)+'/'+chosen.waves+' · ★ '+goalText(chosen.two));
   else if(mode==='daily')updateLabel('objective','DAILY · TARGET '+daily.target+' · '+score+'/'+daily.target);
-  else if(mode==='openworld'){updateLabel('next',(worldZone?.name||'KSRTC Bus Stand').toUpperCase()+' · TIME IS SHORT');updateLabel('objective',objective+' · '+formatDistance(objectiveDistance(player,OBJECTIVE)))}
+  else if(mode==='openworld'){updateLabel('next',(worldZone?.name||'KSRTC Bus Stand').toUpperCase()+' · '+clockLabel(climate.hour));updateLabel('objective',objective+' · '+formatDistance(objectiveDistance(player,OBJECTIVE))+' · '+climate.name)}
   else updateLabel('objective','ENDLESS · BEST WAVE '+(best.wave||'—'));
   if(hintCard&&!$('hintCard').hidden)updateLabel('hintDist',formatDistance(hintDistance(player,hintCard)));
   updateLabel('hp',hp);
@@ -1465,11 +1494,16 @@ function frame(now){
   last=now;time+=dt;
   if(film){
     if(!document.hidden)filmTime+=Math.max(0,elapsed);
-    weather(raw,camera.position);film.draw(filmTime);
+    refreshClimate(now,false,true);weather(raw,camera.position);film.draw(filmTime);
+    sound.update(raw,0,100,false);
     window.__dzStats=()=>{const stats=countScene(ctx.scene,street,horde);return {...stats,ok:entityHealth(stats)}};
     renderFrame(time,elapsed);requestAnimationFrame(frame);return;
   }
-  if(running&&!levelDone)runTime+=real;
+  if(running&&!levelDone){
+    runTime+=real;
+    if(!document.hidden)storySeconds=cleanStorySeconds(storySeconds+clamp(elapsed,0,.5));
+  }
+  refreshClimate(now);
   if(!running&&started&&hp<=0&&retryLock>0){
     retryLock=max(0,retryLock-raw);
     if(retryLock<=0)$('retry').disabled=false;
@@ -1556,6 +1590,7 @@ function frame(now){
     if(mode==='openworld'){
       noise=Math.max(0,noise-active);
       if(sprint&&speed>1.5)noise=2;
+      hearingActivity.noise=noise;hearingActivity.speed=speed;hearingActivity.crouching=stance>.5;
       populateWorld(active);
       const next=nextWeapon(collected);
       $('dogWarn').hidden=!dog.update(active,player,navigation,horde,next||OBJECTIVE,sound,yaw);
