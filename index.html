@@ -431,6 +431,16 @@ code{font-family:monospace}
      cluster, still above the ammo, instead of consuming another full row. */
   .playing #weapon{right:calc(var(--right) + var(--hud-fire) + var(--hud-aim) + 2*var(--hud-gap))}
 }
+/* Context-only loot action in the unused middle of the footer. It stays
+   clear of every permanent button on portrait, landscape and desktop. */
+#trafficLoot{display:none;position:absolute;z-index:1;left:50%;bottom:var(--bottom);transform:translateX(-50%);min-height:44px;width:112px;max-width:calc(100vw - var(--left) - var(--right) - 2*clamp(106px,14vw,170px) - 12px);padding:4px 5px;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;letter-spacing:.02em;color:#f8d6a2;border-color:#ffb45d88;background:#091111bd;touch-action:manipulation}
+.playing #trafficLoot:not([hidden]){display:flex}
+#trafficLootLabel{font-size:9px;text-align:center;line-height:1.1}
+#trafficLoot small{font-size:9px;color:var(--mint)}
+#trafficWarning{position:absolute;z-index:2;left:50%;top:calc(50% + 26px);transform:translateX(-50%);max-width:45vw;padding:4px 7px;text-align:center;font-size:clamp(9px,2vmin,12px);color:#ffc87b;background:#13120dda;border:1px solid #eeb37575;pointer-events:none}
+@media(any-pointer:coarse),(max-width:700px){
+  .playing #trafficLoot{max-width:calc(100vw - var(--left) - var(--right) - 2*var(--hud-ammo-width) - 2*var(--hud-gap));min-height:40px;font-size:9px}
+}
 </style>
 </head>
 <body>
@@ -463,8 +473,8 @@ code{font-family:monospace}
     </div>
     <div class="menu-entry">
       <h1>DEAD ZONE</h1>
-      <p class="desktop">WASD move · Shift sprint · C crouch · F flashlight · P pause<br>Hold left click to fire · Right click to aim · R reload</p>
-      <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
+      <p class="desktop">WASD move · Shift sprint · C crouch · F flashlight · P pause<br>Hold left click to fire · Right click to aim · R reload · E vehicle loot</p>
+      <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload. Tap pickup when near loot.</p>
       <button id="start" disabled><span id="action">ENTER VILLAGE JUNCTION</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
       <button id="dailyPlay">DAILY CHALLENGE</button>
     </div>
@@ -499,6 +509,8 @@ code{font-family:monospace}
       <button id="settingsDone">DONE</button>
     </div>
   </div>
+  <div id="trafficWarning" class="hud" role="status" aria-live="polite" hidden></div>
+  <button id="trafficLoot" type="button" aria-label="Pick up vehicle loot" hidden><span id="trafficLootLabel">AMMO</span><small><span class="desktop">E · </span>PICK UP</small></button>
   <button id="weapon" aria-label="Switch gun">RIFLE</button>
   <button id="shopBtn" hidden>SHOP · 0 PTS</button>
   <div id="touch">
@@ -707,5 +719,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz33"></script>
+<script type="module" src="street/main.js?v=dz34"></script>
 </body></html>

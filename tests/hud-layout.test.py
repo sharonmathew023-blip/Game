@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTROLS = ["radar", "fire", "aim", "sprint", "crouch", "stick", "weapon",
-            "reload", "audio", "torch", "pause", "tally", "shopBtn"]
+            "reload", "audio", "torch", "pause", "tally", "shopBtn", "trafficLoot"]
 MOBILE_SIZES = [
     (360, 640, (0, 0, 0, 0)),
     (390, 844, (0, 47, 0, 34)),
@@ -62,7 +62,7 @@ def playing(page, safe=(0, 0, 0, 0)):
         ['left','top','right','bottom'].forEach((key,i)=>
             r.style.setProperty('--safe-'+key,safe[i]+'px'));
         document.body.classList.add('ready','playing','started','mode-openworld');
-        for(const id of ['radar','pause','shopBtn'])document.getElementById(id).hidden=false;
+        for(const id of ['radar','pause','shopBtn','trafficLoot'])document.getElementById(id).hidden=false;
         document.getElementById('next').textContent='QUICK RELOAD · 3/6';
         document.getElementById('objective').textContent='L20 · WAVE 10/10 · ★ HEADSHOTS 20/20';
         document.getElementById('weapon').textContent='SHOTGUN';

@@ -1,9 +1,10 @@
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz5';
 import {rendererFor} from './renderer.js?v=dz6';
-import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz8';
-import {createNavigation} from './navigation.js?v=dz1';
-import {zoneAt} from './open-world.js?v=dz1';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz9';
+import {createNavigation} from './navigation.js?v=dz2';
+import {zoneAt} from './open-world.js?v=dz2';
+import {LOOT} from './traffic.js?v=dz1';
 import {zombie,loadModels} from './models.js?v=dz6';
 import {ragdolls} from './ragdolls.js?v=dz1';
 import {infected} from './infected.js?v=dz6';
@@ -14,7 +15,7 @@ import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js?v=dz3';
-import {streetAudio} from './audio.js?v=dz10';
+import {streetAudio} from './audio.js?v=dz11';
 import {controls} from './controls.js?v=dz5';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
@@ -109,7 +110,7 @@ const profile=profileFrom(localStorage);
 saveProfile(localStorage,profile);
 let best={wave:profile.bestWave,kills:profile.bestKills};
 let mode='level',levelId=1,chosen=levelFor(1),stars=profile.stars,levelDone=false;
-let worldZone=null,zoneTimer=0;
+let worldZone=null,zoneTimer=0,petrolCans=0;
 let cloudUser=null,boardMode='endless',friendsOnly=false,friends=[];
 let daily=dailyChallenge(todayKey()),bossKills=0,lastRun=null;
 const cleanX=(v)=>Math.max(0,Math.floor(Number(v)||0));
@@ -364,7 +365,39 @@ function beginWave(n){
     }
   }
 }
+// Vehicle loot is an explicit, once-per-run pickup. Petrol remains a carried
+// session item for a later survival mechanic; it never alters campaign progress.
+function interactTraffic(){
+  if(!running||shopOpen||!street.traffic)return;
+  const item=street.traffic.nearestLoot(player,ensureNavigation().clear);
+  if(!item)return;
+  if((item.type==='ammo'&&reserve>=144)||(item.type==='bandage'&&hp>=100)){
+    $('reward').textContent=item.type==='ammo'?'RESERVE FULL':'HEALTH FULL';$('effect').textContent='Leave supplies for later';notice=1.5;return;
+  }
+  const type=street.traffic.collect(item);if(!type)return;
+  let message;
+  if(type==='ammo'){const gain=Math.min(LOOT.ammo.amount,144-reserve);reserve+=gain;message='+'+gain+' reserve rounds';if(!ammo)refill()}
+  else if(type==='bandage'){const gain=Math.min(LOOT.bandage.amount,100-hp);hp+=gain;message='+'+gain+' HP'}
+  else{petrolCans++;message='Carried petrol cans: '+petrolCans}
+  $('reward').textContent='VEHICLE LOOT';$('effect').textContent=message;notice=1.8;
+  $('trafficLoot').hidden=true;sound.click(1.4);
+}
+$('trafficLoot').onpointerdown=e=>{if(e.pointerType!=='mouse'){e.preventDefault();interactTraffic()}};
+$('trafficLoot').onclick=e=>{e.currentTarget.blur();if(!e.pointerType||e.pointerType==='mouse')interactTraffic()};
+window.addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat)interactTraffic()});
+function updateTraffic(real){
+  const btn=$('trafficLoot'),warning=$('trafficWarning'),traffic=street.traffic;
+  if(!running||!traffic){btn.hidden=warning.hidden=true;return}
+  const status=traffic.update(real,player,sound);
+  if(shopOpen){btn.hidden=warning.hidden=true;return}
+  warning.hidden=!status;if(status)updateLabel('trafficWarning',status);
+  const item=traffic.nearestLoot(player,ensureNavigation().clear);
+  btn.hidden=!item;
+  if(item)updateLabel('trafficLootLabel',LOOT[item.type].label);
+}
 function reset(){
+  street.traffic?.reset();petrolCans=0;
+  $('trafficLoot').hidden=$('trafficWarning').hidden=true;
   player.set(0,1.53,0);
   worldZone=null;zoneTimer=0;$('zonePopup').hidden=true;
   yaw=step=kills=reload=hit=fireDelay=aim=deadTime=0;
@@ -1008,6 +1041,7 @@ function shoot(radius){
       fx.burst(h.point,true);
       if(a.hp<=0)registerKill(a,head);
     }
+    if(surface&&struck<limit&&surface.object.userData.trafficCar)street.traffic?.activate(surface.object.userData.trafficCar,player);
     if(surface&&surface.object.userData.glass){
       if(struck<limit){
         surface.object.userData.breakPane(surface.faceIndex);
@@ -1058,12 +1092,21 @@ function ensureNavigation(){
   if(navDirty||navArea!==street){
     navigation=createNavigation(street.bounds,[...street.obstacles,...(street.navObstacles||[])]);
     navArea=street;navDirty=false;
+    for(const alarm of street.traffic?.active||[])alarm.field=null;
     for(const a of horde)if(a.navPlaced===false)a.navPlaced=null;
   }
   return navigation;
 }
 function navigate(now){
   ensureNavigation().update(player,now);
+  const active=street.traffic?.active;
+  if(active?.length){
+    const budget=Math.max(1500,Math.floor(6000/active.length));
+    for(const car of active)if(car.point&&car.alarmLeft>0){
+      if(!car.field)car.field=navigation.forkGoal(120);
+      car.field.update(car.point,now,budget);
+    }
+  }
   for(const a of horde){
     if(a.hp<=0||a.navPlaced!==null)continue;
     a.navPlaced=navigation.place(a.mesh.position);
@@ -1086,8 +1129,14 @@ function animateWalker(a,dt){
   else if(d>3.8)a.snarled=false;
   let moving=false;
   const direct=running&&navigation&&navigation.clear(p.x,p.z,player.x,player.z);
-  if(running&&a.navPlaced&&(d>1.05||!direct)){
-    const target=navigation.target(p,player,direct);
+  // Alarms redirect only existing nearby infected, not waves or spawn counts.
+  // A player within biting reach always takes precedence over the distraction.
+  const car=running&&!(d<2.0&&direct)?street.traffic?.lure(p):null;
+  const goal=car?.point||player,goalDirect=car?navigation.clear(p.x,p.z,goal.x,goal.z):direct;
+  const goalDistance=car?hypot(goal.x-p.x,goal.z-p.z):d;
+  if(car&&goalDistance<=1.05)a.mesh.rotation.y=Math.atan2(car.x-p.x,car.z-p.z);
+  if(running&&a.navPlaced&&(goalDistance>1.05||!goalDirect)){
+    const target=car?(car.field?.target(p,goal,goalDirect)||(goalDirect?goal:null)||navigation.target(p,player,direct)):navigation.target(p,player,direct);
     if(target){
       const dx=target.x-p.x,dz=target.z-p.z,l=hypot(dx,dz);
       if(l>.001){
@@ -1221,7 +1270,12 @@ function frame(now){
   stance+=((crouch?1:0)-stance)*(1-Math.exp(-active*11));
   const prevX=player.x,prevZ=player.z;
   if(area==='openworld'){
-    if(running)ensureNavigation().move(player,velocity.x*active*grip,velocity.z*active*grip);
+    if(running){
+      const dx=velocity.x*active*grip,dz=velocity.z*active*grip;
+      ensureNavigation().move(player,dx,dz);
+      if(street.traffic&&(Math.abs(player.x-prevX-dx)+Math.abs(player.z-prevZ-dz)>.015))
+        street.traffic.bump(prevX,prevZ,prevX+dx,prevZ+dz,player);
+    }
   }else{
     player.addScaledVector(velocity,active);collide(player);
   }
@@ -1298,6 +1352,7 @@ function frame(now){
   fx.update(dt,time);weather(dt,area==='openworld'?player:null);
   street.updateVisibility?.(player,u.quality.value);
   updateWorldZone(real);
+  updateTraffic(real);
   if(running){
     if(elapsed>0&&elapsed<1){
       fpsTime+=elapsed;fpsCount++;
