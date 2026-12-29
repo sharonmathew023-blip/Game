@@ -42,6 +42,7 @@ export function opening(ctx,map,actor,sound,hero,done){
   const dog=group(road),head=group(dog,0,.52,.38),fur=0x99603b;
   part(dog,new Batch().oval(0,.46,0,.17,.19,.42,fur,CLOTH).box(0,.58,0,.19,.045,.26,0x7c2c22,CLOTH));
   // Tail on its own pivot so it can wag while the dog laps and chases.
+  dog.name='Infected street dog';
   const tail=group(dog,0,.5,-.35);
   part(tail,new Batch().rod([0,0,0],[0,.16,-.18],.046,fur,CLOTH,.036).rod([0,.16,-.18],[0,.34,-.30],.034,fur,CLOTH,.018));
   const skull=new Batch().oval(0,.04,.11,.155,.16,.16,fur,CLOTH).oval(0,-.025,.26,.102,.078,.13,0x71482b,CLOTH);
@@ -187,7 +188,7 @@ export function opening(ctx,map,actor,sound,hero,done){
       guard.rotation.x=ease((t-20)/1.8)*1.5;
       if(t<5)view(4.6-t*.28,1.48,5,-1,1,lorry.position.z+1);
       else if(t<12)view(3.3-(t-5)*.15,.66,2.12,.76,.2,.07);
-      else if(t<17)view(2.02,.40,.56,1,.32,-.13);
+      else if(t<17)view(2.5,.71,.20,1,.43,-.70);
       else view(4.35,1.08,2.58,1,.8,1.3+chase*2.55);
       if(t>21.7&&t<22.4)u.lightning.value=reduced?.12:Math.exp(-6*(t-21.7));
     }else if(i<5){
@@ -204,7 +205,7 @@ export function opening(ctx,map,actor,sound,hero,done){
       view(0,1.35+.18*ease((t-70)/2),0,0,1.12,9,-154);
     }
     // A soft storm fill keeps faces and the spill readable on dim displays.
-    u.lightning.value=Math.max(u.lightning.value,i<2?.82:i===5?.72:.66);
+    u.lightning.value=Math.max(u.lightning.value,i<2?.96:i===5?.72:.66);
     map.updateVisibility(camera.position,u.quality.value);
   }
   return {draw,finish,stopVoice};

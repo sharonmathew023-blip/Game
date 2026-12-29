@@ -4,35 +4,12 @@ import {Batch,random,PI,WALL,ROAD,BRICK,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT} from
 import {dressBus,dressTown,dressVillage} from './dressing.js?v=dz1';
 import {lodVisibility,LOD_NEAR} from './lod.js?v=dz1';
 
-// All three districts share one coordinate system. The existing village spawn
-// and initial wave positions still work at the south end, facing north (-Z).
-export const OPEN_WORLD={
-  id:'openworld',name:'Kerala Open World',ml:'കേരളം',note:'Village → Town → KSRTC Bus Stand · 64 × 180 m · Unranked',
-  bounds:{xMin:-32,xMax:32,zMin:-170,zMax:10},mods:{move:1,fog:.9,rain:1.1,frog:.7}
-};
-export const OPEN_WORLD_ZONES=[
-  {id:'village',name:'Village',ml:'ഗ്രാമം',zMin:-55,zMax:10},
-  {id:'town',name:'Town',ml:'പട്ടണം',zMin:-115,zMax:-55},
-  {id:'busstand',name:'KSRTC Bus Stand',ml:'ബസ് സ്റ്റാൻഡ്',zMin:-170,zMax:-115}
-];
-export function zoneAt(x,z){
-  const b=OPEN_WORLD.bounds;
-  if(!Number.isFinite(x)||!Number.isFinite(z)||x<b.xMin||x>b.xMax||z<b.zMin||z>b.zMax)return null;
-  return OPEN_WORLD_ZONES.find(zone=>z>zone.zMin&&z<=zone.zMax)||OPEN_WORLD_ZONES[2];
-}
-const rect=(x,z,w,d)=>({x,z,w,d,xMin:x-w/2,xMax:x+w/2,zMin:z-d/2,zMax:z+d/2});
-const contains=(r,x,z)=>x>=r.xMin&&x<=r.xMax&&z>=r.zMin&&z<=r.zMax;
-const CANAL_Z=-32,CANAL_D=3.4,LANE=21;
-export const PAVED_ROADS=[
-  rect(0,-80,7.6,180),rect(0,-83,61,6.4),rect(0,-132,50,5.8),
-  rect(0,-147,48,27),rect(-LANE,CANAL_Z,3.4,4.4),rect(LANE,CANAL_Z,3.4,4.4)
-];
-// Both side lanes connect to the central road repeatedly; each has a separate
-// crossing of the thodu. Compound gates also open onto the west/east lanes.
-export const SIDE_PATHS=[
-  rect(-LANE,-79,2.8,146),rect(LANE,-79,2.8,146),
-  ...[-12,-25,-48,-61,-110,-145].map(z=>rect(0,z,44,2.7))
-];
+import {WORLD_BOUNDS,WORLD_ZONES,worldZoneAt,PAVED_ROADS,SIDE_PATHS,contains,CANAL_Z} from './world-layout.js?v=dz1';
+export const OPEN_WORLD={id:'openworld',name:'Kerala Open World',ml:'കേരളം',note:'Village · Town · Paddy road · 96 × 260 m · Unranked',bounds:WORLD_BOUNDS,mods:{move:1,fog:.9,rain:1.1,frog:.7}};
+export const OPEN_WORLD_ZONES=WORLD_ZONES;
+export const zoneAt=worldZoneAt;
+export {PAVED_ROADS,SIDE_PATHS};
+const CANAL_D=3.4,LANE=21;
 export function surfaceGrip(x,z){return PAVED_ROADS.some(r=>contains(r,x,z))?1:.73}
 
 const C={mud:0x79533c,road:0x444943,verge:0x51593b,wall:0xb09c80,laterite:0x80533d,roof:0x9a442d,
@@ -87,7 +64,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     for(const [lo,hi] of [[bounds.zMin,canalLo],[canalHi,bounds.zMax]]){
       const a=Math.max(s.lo,lo),b=Math.min(s.hi,hi);
       if(b<=a)continue;
-      ground.box(0,-.16,(a+b)/2,64,.27,b-a,C.verge,ROAD);
+      ground.box(0,-.16,(a+b)/2,128,.27,b-a,C.verge,ROAD);
       SIDE_PATHS.forEach((path,i)=>roadPiece(ground,path,a,b,-.034+i*.00045,.038,C.mud,ROAD));
       PAVED_ROADS.forEach((road,i)=>roadPiece(ground,road,a,b,.008+i*.00055,.034,C.road,ROAD));
     }
@@ -99,7 +76,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     }
     // A few wet patches and grass tufts, never extra colliders in walkways.
     for(let i=0;i<16;i++){
-      const x=r(-30,30),z=r(s.lo+.3,s.hi-.3);
+      const x=r(-47,47),z=r(s.lo+.3,s.hi-.3);
       if(Math.abs(z-CANAL_Z)<2||PAVED_ROADS.some(a=>contains(a,x,z)))continue;
       if(i%3===0)ground.box(x,-.012,z,r(.6,1.8),.015,r(.5,1.2),0x554b3b,GLASS,0,r(0,PI));
       else if(!SIDE_PATHS.some(a=>contains(a,x,z)))for(let j=0;j<3;j++){
@@ -108,8 +85,8 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
       }
     }
   }
-  mass(CANAL_Z).box(0,-.23,CANAL_Z,64,.06,CANAL_D,0x223e38,GLASS);
-  const openings=[[-22.7,-19.3],[-3.8,3.8],[19.3,22.7]];
+  mass(CANAL_Z).box(0,-.23,CANAL_Z,128,.06,CANAL_D,0x223e38,GLASS);
+  const openings=[[-41.9,-38.1],[-22.7,-19.3],[-3.8,3.8],[19.3,22.7],[38.1,41.9]];
   let left=bounds.xMin;
   for(const [lo,hi] of [...openings,[bounds.xMax,bounds.xMax]]){
     if(lo>left){
@@ -161,6 +138,16 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     const h=2.75,b=mass(z);block(x,z,w,d,h,color,WALL);
     facade(x,z,w,d,h,side,0xd9c8a3);
     roof(x,z,w+.95,d+.9,h+.07);
+    const rear=x+side*(w/2+.04);
+    for(const dz of [-d*.28,d*.28]){
+      b.box(rear,1.45,z+dz,.08,.78,.93,C.glass,GLASS);
+      detail(z).box(rear,1.45,z+dz,.12,.055,1.02,C.wood,CLOTH);
+    }
+    b.box(rear,.95,z,.07,1.8,.7,C.wood,CLOTH);
+    for(const sign of [-1,1])for(const dx of [-w*.24,w*.24]){
+      b.box(x+dx,1.45,z+sign*(d/2+.035),.84,.7,.07,C.glass,GLASS);
+      detail(z).box(x+dx,1.45,z+sign*(d/2+.055),.055,.76,.09,C.wood,CLOTH);
+    }
     const fx=x-side*(w/2+.52);
     b.box(fx,.05,z,1.15,.12,d+.25,0x9b8f77,WALL);
     b.box(fx,2.25,z,1.35,.10,d+.35,C.roof,WALL,0,0,-side*.14);
@@ -410,6 +397,94 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     if(treeSpots.some(a=>Math.hypot(a.x-x,a.z-zz)<1.6)||obstacles.some(o=>Math.abs(o.x-x)<o.w+.65&&Math.abs(o.z-zz)<o.d+.65))continue;
     tree(r()<.68?'palm':'banana',x,zz,r(.82,1.1));
   }
+  // Beyond the old street: side roads, yards and distinct landmarks.
+  function backyard(x,z,side){
+    house(x,z,side,5.2,5.4,0xb3a78a);
+    const b=mass(z),f=detail(z),bx=x+side*4.4;
+    block(bx,z+2.8,2.3,2.2,1.9,0x82705b,RUST);b.box(bx,2.02,z+2.8,2.65,.16,2.5,C.roof,STEEL,0,0,.1);
+    for(const off of [-2,2])post(x+side*3.8,z+off,1.65,.06);
+    f.rod([x+side*3.8,1.65,z-2],[x+side*3.8,1.65,z+2],.018,0xb4ad91,CLOTH,.018,4);
+    for(let i=0;i<3;i++)f.box(x+side*3.8,1.28,z-1.35+i*1.1,.05,.65,.76,[0x9a5b43,0xb8b293,0x517c75][i],CLOTH);
+    block(x,z+5,8,.18,.82,C.laterite,BRICK);
+    tree('banana',x-side*3.7,z-3.1,.9);tree('palm',x+side*5.4,z-3.2,.86);
+    // Covered well, accessible from the round-the-house garden path.
+    b.rod([x-side*3.4,0,z+3.9],[x-side*3.4,.72,z+3.9],.66,C.laterite,BRICK,.66,10);
+    solid(x-side*3.4,z+3.9,1.32,1.32);
+  }
+  for(const side of [-1,1])for(const z of [-162,-139,-91,-20,1,25]){
+    // Leave the outer 3.8 m road and the old shortcut network open.
+    if((side===1&&z===25))continue;
+    backyard(side*30,z,side);
+  }
+  {
+    const x=-34,z=-48,b=mass(z);
+    house(x,z,-1,8,11,0xc2ae85);
+    sign('സ്കൂൾ','GOVT. SCHOOL',x,3.05,z-5.58,5,.7,PI);
+    // Classroom elevation with spaced shutters and a small paved veranda.
+    for(const dz of [-3.7,0,3.7]){
+      b.box(x-4.04,1.54,z+dz,.075,.90,1.65,0x526762,GLASS);
+      for(const offset of [-.4,.4])detail(z).box(x-4.10,1.54,z+dz+offset,.05,.94,.07,C.wood,CLOTH);
+    }
+    b.box(x-4.45,.045,z,.8,.1,11.5,0x8e8f79,WALL);
+    b.box(x-4.5,2.42,z,1.2,.12,11.7,0x7b6c52,STEEL);
+    sign('സ്കൂൾ','SCHOOL',x-4.12,2.85,z,3.8,.68,PI/2);
+    for(const zz of [-55,-41])block(-34,zz,8,.20,.85,C.laterite,BRICK);
+    b.box(-27,.07,-48,4.2,.12,9,0x966e49,ROAD);
+    for(const zz of [-51,-45]){block(-27,zz,1.6,.45,.46,0x716d55,CLOTH);post(-25,zz,2.5,.10,0x8b7d66)}
+    feature('school',x,z);
+  }
+  {
+    const x=34,z=-115,b=mass(z);
+    block(x,-109,5.5,4.5,2.8,0xb8ad8e,WALL);
+    b.box(x,3.04,z,9.1,.23,6.4,0x9d9b80,STEEL);
+    b.box(x,2.91,z+3.2,9.1,.5,.18,0xa54e35,PAINT);
+    for(const xx of [30,37])for(const zz of [-117.7,-112.2])post(xx,zz,2.95,.14,0xb5b4a0,STEEL);
+    for(const xx of [32,35]){block(xx,z,.65,1.1,1.65,0xa74c35,STEEL);b.box(xx,1.2,z+.58,.47,.38,.05,0xddd9b9,LIGHT)}
+    sign('പെട്രോൾ പമ്പ്','PETROL',x,3.08,z+3.28,5,.62,0);
+    feature('petrol',x,z);vehicle('auto',30,-121,.2);
+  }
+  for(const side of [-1,1]){
+    const x=side*13,z=22,b=mass(z);
+    house(x,z,side,8,8,side<0?0xbba17b:0xcec9ac);
+    if(side<0){for(let i=0;i<4;i++)b.box(x,3.4+i*.35,z,4-i*.8,.42,4-i*.8,C.roof,WALL);b.rod([x,4.6,z],[x,5.25,z],.13,0xbfa259,STEEL,.03,8)}
+    else {b.box(x,4.3,z,1.6,2.3,1.6,0xd6cbb3,WALL);b.box(x,5.75,z,.18,1.1,.18,0xb6b49a,STEEL);b.box(x,5.96,z,.92,.16,.18,0xb6b49a,STEEL)}
+    sign(side<0?'അമ്പലം':'പള്ളി',side<0?'TEMPLE':'CHURCH',x-side*4.1,2.5,z,3.9,.65,-side*PI/2);
+    feature(side<0?'temple':'church',x,z);
+  }
+  // Rice fields are green, irrigated plots rather than an empty ground slab.
+  for(const side of [-1,1])for(const z of [41,63]){
+    const b=sector(z).ground,x=side*21;
+    b.box(x,.008,z,31,.04,12,0x566b39,ROAD);
+    for(let i=0;i<12;i++)b.box(x,.039,z-5+i*.9,30,.018,.17,0x83904a,CLOTH);
+    for(const e of [-1,1])b.box(x+e*15.6,.085,z,.55,.17,12,0x7d6844,ROAD);
+    feature('paddy-field',x,z);
+  }
+  sign('വയൽ റോഡ്','PADDY ROAD',-5.8,2.35,39,3.3,.62,0);post(-7.15,39,2.7);
+  // Visible borders: layered terrain extends well beyond the collision limit.
+  // Low-poly far hills and tree silhouettes avoid a sky/ground seam.
+  for(const side of [-1,1])for(let z=-183;z<69;z+=9){
+    const b=mass(z),x=side*57.5;
+    b.oval(x,-.65,z,9,3.5,8,0x354d32,ROAD);
+    tree('palm',side*r(48.8,58),z,r(.9,1.2));tree('banana',side*r(48.5,55),z+3,.94);
+    if(z%3===0)tree('palm',side*46.7,z+1,.95);
+    if(Math.round(z)%4===0){
+      // Distant low-detail houses on the far side of the wooded embankment.
+      b.box(side*61,2.1,z,5.5,3.2,5.7,0x827c66,WALL);
+      b.box(side*61,3.88,z,6.1,.21,6.2,0x784937,WALL);
+      b.box(side*58.2,2.3,z,.07,.65,1.1,0x253c31,GLASS);
+    }
+  }
+  for(const z of [-190,70]){
+    const b=mass(z),dir=z<0?-1:1;
+    sector(z).ground.box(0,-.16,z+dir*12,128,.27,24,C.verge,ROAD);
+    for(let x=-58;x<=58;x+=9){
+      b.oval(x,-.3,z+dir*9,7,4,8,0x3b5438,ROAD);
+      tree('palm',x,z+dir*4,r(.9,1.14));
+    }
+    // Landslide rubble and fallen concrete close the through-road.
+    for(let x=-5;x<=5;x+=1.4){b.rock(x,.45,z-dir*.8,1.4,.85,1.35,0x706653,WALL);solid(x,z-dir*.8,1.35,1.2)}
+    sign('റോഡ് അടച്ചു','ROAD CLOSED',0,1.4,z-dir*2,3.1,.55,z<0?0:PI);
+  }
   const palmBatch=new Batch(),bananaBatch=new Batch();
   coconut(palmBatch,0,0,5.9,1.05,random(71));banana(bananaBatch,0,0,2.2,random(72));
   const palmGeometry=palmBatch.geometry(),bananaGeometry=bananaBatch.geometry();
@@ -433,7 +508,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
       mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();
       mesh.castShadow=false;mesh.receiveShadow=true;s.base.add(mesh);
     }
-    s.lodTrees??=[];s.lodTrees.push({detail,simple});
+    s.lodTrees??=[];s.lodTrees.push({detail,simple,xMin:Math.min(...spots.map(a=>a.x)),xMax:Math.max(...spots.map(a=>a.x))});
     hard.push(detail);instanceTrees+=spots.length;
   }
   // Set dressing pieces: bus stand, town and village props.
@@ -444,11 +519,17 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     s.ground.mesh(s.base,world,false);
     if(s.mass.pos.length)hard.push(s.mass.mesh(s.base,world,true));
     if(s.detail.pos.length)s.detail.mesh(s.near,world,false);
-    instances(s,s.palms,palmGeometry,simplePalm);instances(s,s.bananas,bananaGeometry,simpleBanana);
+    // Partition trees into lateral bands as well as Z sectors, so a player
+    // on an outer road never draws detailed palms across the entire valley.
+    for(const band of [-1,0,1]){
+      const inBand=a=>(a.x<-24?-1:a.x>24?1:0)===band;
+      instances(s,s.palms.filter(inBand),palmGeometry,simplePalm);
+      instances(s,s.bananas.filter(inBand),bananaGeometry,simpleBanana);
+    }
   }
   // Existing ammo/health/light pickups and explosive cylinders, unchanged
   // mechanics and count, simply placed along the new continuous route.
-  const supplies=[[-1.9,2.7],[2,-23.5],[-1.4,-46],[2.4,-66],[3.6,-96.5],[2,-125],[-2,-155]];
+  const supplies=[[-1.9,2.7],[2,-23.5],[-1.4,-46],[2.4,-66],[3.6,-96.5],[2,-125],[-2,-155],[-39,-48],[39,-119],[-7,24],[7,49],[-39,-32]];
   const barrelSpots=[[-5.05,-20],[4.6,-79],[-5,-146]];
   const built=finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps:lamps.slice(0,2),fire:[0,-60,0],extra:{mods:OPEN_WORLD.mods,bounds,navObstacles:[]},r,clutter:false});
   for(const c of built.supplies)sector(c.position.z).base.add(c);
@@ -465,8 +546,11 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
       s.near.visible=s.base.visible&&distance<=nearRange;
       s.signs.visible=s.base.visible&&distance<=Math.max(27,nearRange);
       // Trees switch to the simple silhouette past 25 m; detail stays close.
-      const lod=lodVisibility(distance,LOD_NEAR);
-      for(const tree of s.lodTrees||[]){tree.detail.visible=s.base.visible&&lod.detail;tree.simple.visible=s.base.visible&&lod.simple}
+      for(const tree of s.lodTrees||[]){
+        const d=Math.hypot(distance,Math.max(0,tree.xMin-p.x,p.x-tree.xMax)),lod=lodVisibility(d,LOD_NEAR);
+        tree.detail.visible=s.base.visible&&d<=baseRange&&lod.detail;
+        tree.simple.visible=s.base.visible&&d<=baseRange&&lod.simple;
+      }
     }
     const nearest=[...lamps].sort((a,b)=>(a[0]-p.x)**2+(a[2]-p.z)**2-((b[0]-p.x)**2+(b[2]-p.z)**2)).slice(0,2);
     const key=nearest.map(a=>a[2]).join(',');

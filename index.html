@@ -443,13 +443,13 @@ code{font-family:monospace}
 }
 /* Story presentation shares the game's safe viewport. */
 .story #best,.story #rankLine,.story #extrasBtn,.story #boardBtn,.story #levels,.story #complete,
-.story #fire,.story #aim,.story #weapon,.story #reload,.story #shopBtn,.story #tally .track,
-.story #tally strong,.story #fps,.story #wave,.story #reticle,.story #headshot,.story #shop,
+.story:not(.armed) #fire,.story:not(.gun-armed) #aim,.story #weapon,.story:not(.gun-armed) #reload,.story #shopBtn,.story #tally .track,
+.story #tally strong,.story #fps,.story #wave,.story:not(.armed) #reticle,.story:not(.armed) #headshot,.story #shop,
 .started #identity,.started #restartStory,.cinema section,.cinema header>*:not(#audio){display:none!important}
 .story #tally{font-size:0;line-height:0}
 .story #next,.story #objective{font-size:11px;line-height:1.3;white-space:normal;overflow:visible}
 .story.playing #objective{white-space:normal;overflow:visible}
-.story #belongings{position:absolute;right:var(--right);bottom:var(--bottom);color:var(--mint);font-size:10px}
+.story.gun-armed #belongings{display:none}.story #belongings{position:absolute;right:var(--right);bottom:var(--bottom);color:var(--mint);font-size:10px}
 #identity{display:grid;gap:7px;width:min(280px,100%)}
 #identity label{letter-spacing:.18em;font-size:10px;color:var(--mint)}
 #heroName{width:100%;user-select:text;-webkit-user-select:text;pointer-events:auto;touch-action:manipulation;background:#091313bb;color:white;border:1px solid #c6dac166;border-radius:4px;padding:9px;font:16px sans-serif}
@@ -497,10 +497,17 @@ code{font-family:monospace}
 #hintDismiss{flex:none;min-width:38px;min-height:38px;padding:0;line-height:1;font-size:14px;touch-action:manipulation}
 @media(max-height:480px){#hintCard{top:calc(var(--top) + 44px);padding:6px 8px;gap:6px}#hintTip{display:none}#hintMapBtn{min-height:34px}#hintDismiss{min-width:34px;min-height:34px}}
 @media(max-height:370px){#message{top:56%;padding:12px;width:min(72%,425px)}#typed{margin-top:5px}#silence{margin-top:3px}}
+#weaponGuide{position:absolute;left:50%;top:calc(var(--top) + 4px);transform:translateX(-50%);padding:5px 8px;color:#a2ffe3;border:1px solid #89e8ca55;background:#081c19be;font:600 10px/1.2 ui-monospace,monospace;white-space:nowrap;pointer-events:none;gap:5px;align-items:center}
+.playing #weaponGuide:not([hidden]){display:flex}#weaponDirection{display:inline-block;font-size:18px}
+#dogWarn{position:absolute;left:50%;top:calc(50% - 50px);transform:translateX(-50%);padding:3px 6px;font-size:10px;color:#ffcc8d;background:#161511b8;pointer-events:none;white-space:nowrap}
+.playing #dogWarn:not([hidden]){display:block}
+@media(max-width:700px){#weaponGuide{top:calc(var(--top) + 52px);font-size:9px}}
+@media(max-width:520px) and (min-height:400px){#weaponGuide{top:calc(var(--top) + 92px)}}
+@media(max-width:380px) and (max-height:399px){#weaponGuide{font-size:8px;padding:3px 4px;gap:3px}#weaponDirection{font-size:14px}}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz44</div>
+<div id="buildVer" aria-label="Build version">v dz45</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -514,6 +521,8 @@ code{font-family:monospace}
     <div id="filmTitle" hidden>DEAD ZONE</div>
     <div id="caption"></div>
   </div>
+  <div id="weaponGuide" class="hud" hidden><span id="weaponDirection">↑</span><span id="weaponDistance"></span></div>
+  <div id="dogWarn" class="hud" hidden>⚠ DOG · INFECTED NEARBY</div>
   <div id="belongings" class="hud">BAG · PHONE</div>
   <header>
     <div class="brand">KERALA MONSOON</div>
@@ -571,7 +580,7 @@ code{font-family:monospace}
       <strong id="hintTitle"></strong>
       <span id="hintPlace"></span>
       <small id="hintTip"></small>
-      <div id="hintActions"><button id="hintMapBtn" type="button">Map il kaanuka · മാപ്പിൽ കാണുക</button><span id="hintDist"></span></div>
+      <div id="hintActions"><button id="hintMapBtn" type="button">OK</button><span id="hintDist"></span></div>
     </div>
     <button id="hintDismiss" type="button" aria-label="Dismiss hint">✕</button>
   </div>
@@ -619,7 +628,7 @@ code{font-family:monospace}
       <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M16 1v9m0 12v9M1 16h9m12 0h9M16 16h.1"/></svg>AIM
     </button>
     <button id="fire">
-      <svg viewBox="0 0 32 32"><g transform="rotate(38 16 16)"><path d="M11 13v12h10V13zM12 13Q12 5 16 2Q20 5 20 13M11 29h10"/></g></svg>FIRE
+      <svg viewBox="0 0 32 32"><g transform="rotate(38 16 16)"><path d="M11 13v12h10V13zM12 13Q12 5 16 2Q20 5 20 13M11 29h10"/></g></svg><span id="fireLabel">FIRE</span>
     </button>
   </div>
   <div id="shop" hidden role="dialog" aria-modal="true" aria-labelledby="shop-title">
@@ -821,7 +830,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz44',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz45',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -834,5 +843,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz44"></script>
+<script type="module" src="street/main.js?v=dz45"></script>
 </body></html>
