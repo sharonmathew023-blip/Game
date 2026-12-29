@@ -37,6 +37,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:
 #audio{margin-left:auto}
 #torch[aria-pressed=true]{color:var(--gold);border-color:currentColor}
 #fps{margin-left:8px;color:#b5c1bb;font-size:9px;letter-spacing:.04em}
+.fps-badge{position:fixed;top:max(4vh,12px);right:max(4vw,8px);z-index:5;font:700 11px monospace;color:#b5c1bb;text-shadow:0 2px 5px #000;pointer-events:none}
 #quality{position:absolute;right:var(--right);bottom:max(7vh,var(--bottom));text-align:right}
 #quality div{display:flex}
 #quality small{display:block;font-size:10px;letter-spacing:.2em;margin:0 0 7px;color:#cbd0c8}
@@ -599,7 +600,8 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz52</div>
+<div id="buildVer" aria-label="Build version">v dz53</div>
+<span id="fpsBadge" class="fps-badge" aria-live="polite">-- FPS</span>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -981,7 +983,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz52',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz53',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -994,5 +996,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz52"></script>
+<script type="module" src="street/main.js?v=dz53"></script>
 </body></html>

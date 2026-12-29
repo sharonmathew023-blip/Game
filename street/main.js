@@ -16,7 +16,7 @@ import {storm} from './storm.js?v=dz9';
 import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
 import {spread,refillMagazine} from './ballistics.js';
-import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer,encounterDirector} from './spawns.js?v=dz51';
+import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer,encounterDirector} from './spawns.js?v=dz53';
 import {createJump,ease} from './motion.js?v=dz1';
 import {attackFor,standOff,resetAttack,advanceEnemyAttack,canLand} from './enemy-combat.js?v=dz1';
 import {safeWorld} from './world-layout.js?v=dz1';
@@ -106,7 +106,8 @@ const models=await loadModels();
 await loading(64);
 const bodies=ragdolls(ctx.scene);
 const BOSS_INDEX=8;
-const horde=['walker','walker','runner','walker','tank','walker','runner','walker','boss','walker','runner','tank','walker','runner','walker',...Array(3).fill(0).flatMap(()=>['spitter','screamer','crawler'])].map((kind,i)=>{
+const hordeKinds=['walker','walker','runner','walker','tank','walker','runner','walker','boss','walker','runner','tank','walker','runner','walker',...Array(3).fill(0).flatMap(()=>['spitter','screamer','crawler']),...Array(16).fill(0).flatMap((_,i)=>['walker','runner','tank','spitter','crawler'][i%5])];
+const horde=hordeKinds.map((kind,i)=>{
   const source=kind==='boss'?'tank':models[kind]?kind:'walker';
   return models[source]?zombie(ctx,street,i,kind,models[source]):Object.assign(infected(ctx,street,i,kind),{kind,bodyScale:bodyScaleFor(kind)});
 });
@@ -1846,7 +1847,7 @@ function frame(now){
       fpsTime+=elapsed;fpsCount++;
       if(fpsTime>=1){
         const fps=Math.round(fpsCount/fpsTime);
-        updateLabel('fps',fps+' FPS');fpsCount=fpsTime=0;
+        updateLabel('fps',fps+' FPS');updateLabel('fpsBadge',fps+' FPS');fpsCount=fpsTime=0;
         // Adaptive quality: step one effect level down if FPS stays low.
         lowFpsStreak=isLowFps(fps)?lowFpsStreak+1:0;
         const next=nextAdaptiveLevel(u.quality.value,fps,lowFpsStreak);
