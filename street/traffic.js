@@ -14,7 +14,13 @@ export const WRECKS=[
   {id:'jam-car',kind:'car',x:1.65,z:-91.0,yaw:.19,color:0xa18a69,door:1,alarm:true,trap:-1},
   {id:'fallen-bike-b',kind:'bike',x:2.15,z:-99.7,yaw:.92,fallen:true},
   {id:'hotel-car',kind:'car',x:-1.4,z:-104.2,yaw:-.49,color:0x423d36,door:1,loot:'bandage',alarm:true},
-  {id:'abandoned-auto-b',kind:'auto',x:1.7,z:-110.0,yaw:-.67}
+  {id:'abandoned-auto-b',kind:'auto',x:1.7,z:-110.0,yaw:-.67},
+  // More abandoned jams: bus stand approach, paddy road and outer shoulder.
+  {id:'busstand-car',kind:'car',x:2.55,z:-121.0,yaw:-.18,color:0x6c6a5c},
+  {id:'busstand-auto',kind:'auto',x:-2.6,z:-126.5,yaw:.42},
+  {id:'paddy-car',kind:'car',x:-18.5,z:52.9,yaw:PI/2+.05,color:0x7d7868},
+  {id:'paddy-auto',kind:'auto',x:20.0,z:51.1,yaw:PI/2-.08},
+  {id:'outer-auto',kind:'auto',x:37.2,z:-70.0,yaw:.2}
 ];
 export const LOOT={
   ammo:{label:'AMMO +36',amount:36},

@@ -585,6 +585,29 @@ test('existing zombie flow field routes through the traffic jam in both directio
     assert.ok(Math.hypot(p.x-goal.x,p.z-goal.z)<=1,'zombie stuck in town '+JSON.stringify(p));
   }
 });
+test('ruins, barricades and rubble stay solid and zombies route around them',async()=>{
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});
+  const h=map.hazards;
+  assert.ok(h&&h.ruins.length>=3&&h.barricades.length>=3&&h.rubble.length>=3);
+  for(const s of [...h.ruins,...h.barricades,...h.rubble])
+    assert.equal(nav.clear(s.x,s.z),false,'hazard centre is walkable');
+  const paddy=h.barricades.find(b=>b.id==='paddy-road');
+  assert.equal(nav.clear(paddy.x,42,paddy.x,50),false,'barricade must break the direct line');
+  nav.resetGoal();
+  let p=follow(nav,{x:paddy.x,z:42},{x:paddy.x,z:50},900);
+  assert.ok(Math.hypot(p.x-paddy.x,p.z-50)<=1,'zombie stuck at barricade');
+  const rubble=h.rubble.find(r=>Math.abs(r.x-5)<.1);
+  assert.equal(nav.clear(rubble.x,41,rubble.x,46),false,'rubble must break the direct line');
+  nav.resetGoal();
+  p=follow(nav,{x:rubble.x,z:41},{x:rubble.x,z:46},900);
+  assert.ok(Math.hypot(p.x-rubble.x,p.z-46)<=1,'zombie stuck at rubble');
+  nav.resetGoal();
+  p=follow(nav,{x:-25,z:52},{x:-12,z:52},700);
+  assert.ok(Math.hypot(p.x+12,p.z-52)<=1,'zombie stuck at paddy traffic jam');
+  assert.ok(nav.clear(-21,-10,-21,-149));
+  assert.ok(nav.clear(21,-10,21,-149));
+  assert.ok(nav.clear(-40,-176,-40,52)&&nav.clear(40,-176,40,52));
+});
 test('vehicle alarms flash, attract only nearby actors for five seconds and share baked navigation',async()=>{
   const map=await trafficTestMap(),traffic=map.traffic,nav=createNavigation(map.bounds,map.obstacles);
   const car=traffic.cars.find(c=>c.id==='pharmacy-car');
@@ -1020,7 +1043,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v29'/);
+  assert.match(sw,/const VERSION='dz-v30'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1031,11 +1054,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz54',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz55',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz54'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz55'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1456,7 +1479,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz54</,'menu must show build version v dz54');
+  assert.match(html,/id="buildVer"[^>]*>v dz55</,'menu must show build version v dz55');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);

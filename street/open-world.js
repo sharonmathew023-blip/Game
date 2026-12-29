@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import {buildTownTraffic} from './traffic.js?v=dz4';
+import {buildTownTraffic} from './traffic.js?v=dz55';
+import {buildWorldHazards} from './hazards.js?v=dz55';
 import {plate,wheelDetail,sideSeam,jeepGeometry,bodyShell,sideLabel} from './vehicle-detail.js?v=dz1';
 import {Batch,random,PI,WALL,ROAD,BRICK,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT} from './geometry.js?v=dz6';
 import {dressBus,dressTown,dressVillage} from './dressing.js?v=dz1';
@@ -540,6 +541,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   dressBus({mass,detail,solid,feature,r,PI});
   dressTown({mass,detail,solid,feature,r,PI});
   dressVillage({mass,detail,solid,feature,r,PI});
+  const hazards=buildWorldHazards({sector,obstacles,feature});
   for(const s of sectors){
     s.ground.mesh(s.base,world,false);
     if(s.mass.pos.length)hard.push(s.mass.mesh(s.base,world,true));
@@ -556,7 +558,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   // mechanics and count, simply placed along the new continuous route.
   const supplies=[[-1.9,2.7],[2,-23.5],[-1.4,-46],[2.4,-66],[3.6,-96.5],[2,-125],[-2,-155],[-39,-48],[39,-119],[-7,24],[7,49],[-39,-32]];
   const barrelSpots=[[-5.05,-20],[4.6,-79],[-5,-146]];
-  const built=finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps:lamps.slice(0,2),fire:[0,-60,0],extra:{mods:OPEN_WORLD.mods,bounds,navObstacles:[]},r,clutter:false});
+  const built=finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps:lamps.slice(0,2),fire:[0,-60,0],extra:{mods:OPEN_WORLD.mods,bounds,navObstacles:[],hazards},r,clutter:false});
   for(const c of built.supplies)sector(c.position.z).base.add(c);
   for(const b of built.barrels)sector(b.z).base.add(b.mesh);
   let lastX=Infinity,lastZ=Infinity,lastQuality=-1,lastLamps='';
