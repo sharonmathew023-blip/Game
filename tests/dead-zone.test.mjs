@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v28'/);
+  assert.match(sw,/const VERSION='dz-v29'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1031,11 +1031,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz53',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz54',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz53'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz54'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1456,7 +1456,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz53</,'menu must show build version v dz53');
+  assert.match(html,/id="buildVer"[^>]*>v dz54</,'menu must show build version v dz54');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -1524,7 +1524,7 @@ test('local spawn populations respect quality, visibility, collision and safe ho
   const {safeWorld}=await import('../street/world-layout.js');
   const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});
   for(const [zone,count] of [['busstand',5],['town',9],['village',6],['pharmacy',5]]){
-    assert.equal(worldPopulation(zone,2),30);assert.equal(worldPopulation(zone,1),count);
+    assert.equal(worldPopulation(zone,2),40);assert.equal(worldPopulation(zone,1),count);
     assert.ok(worldPopulation(zone,0)<=6);
   }
   let n=42;const rng=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);

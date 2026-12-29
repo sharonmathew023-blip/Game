@@ -50,10 +50,10 @@ export function entry(serial,player,yaw,obstacles,horde,random=Math.random,bound
 // forward half-plane unless solid geometry actually obstructs the sightline.
 export function worldPopulation(zone,quality){
   const desired={busstand:5,town:9,village:6,pharmacy:5,school:6,petrol:5,paddy:6,junction:6}[zone]||5;
-  const caps=[6,14,30];
+  const caps=[6,14,40];
   const q=Math.max(0,Math.min(2,quality|0));
-  // High quality targets 30 active zombies for the performance check.
-  if(q===2)return Math.max(desired,30);
+  // High quality targets 40 active zombies for the performance check.
+  if(q===2)return Math.max(desired,40);
   return Math.min(desired,caps[q]);
 }
 export function hiddenFromPlayer(x,z,player,yaw,clear){
