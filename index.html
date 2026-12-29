@@ -393,7 +393,7 @@ code{font-family:monospace}
     --hud-weapon-height:40px;
     --hud-left-room:max(0px,calc(var(--hud-room) - var(--hud-footer) - 58px - 3*var(--hud-gap)));
     --hud-stick:min(clamp(52px,22vmin,104px),calc(var(--hud-left-room)*.6));
-    --hud-gait:min(clamp(38px,13vmin,48px),calc(var(--hud-left-room)*.4));
+    --hud-gait:min(clamp(38px,13vmin,48px),calc((var(--hud-left-room) - 2*var(--hud-gap))/3));
     --hud-fire:clamp(60px,21vmin,96px);
     --hud-aim:clamp(44px,15vmin,68px);
     --hud-control-bottom:calc(var(--bottom) + var(--hud-footer) + var(--hud-gap));
@@ -405,8 +405,8 @@ code{font-family:monospace}
   .playing #tally #kills{font-size:18px;line-height:20px}
   .playing #tally #next,.playing #objective{font-size:10px;line-height:12px;margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .playing #tally .track{height:3px;margin-top:3px}
-  .playing header :is(#audio,#torch,#pause,#mapBtn){display:grid;place-items:center;flex:none;width:var(--hud-icon);height:var(--hud-icon);padding:0;background:#09111166;border-color:#dedfcd55}
-  .playing header :is(#audio,#torch,#pause,#mapBtn) svg{width:17px;height:17px}
+  .playing header :is(#audio,#torch,#pause,#mapBtn,#whistle){display:grid;place-items:center;flex:none;width:var(--hud-icon);height:var(--hud-icon);padding:0;background:#09111166;border-color:#dedfcd55}
+  .playing header :is(#audio,#torch,#pause,#mapBtn,#whistle) svg{width:17px;height:17px}
   .playing header #torch[aria-pressed=true]{border-color:var(--gold)}
   .playing #radar{right:var(--right);top:calc(var(--top) + var(--hud-icon) + var(--hud-gap));width:min(72px,17vmin,max(0px,var(--hud-radar-room)));height:auto;aspect-ratio:1}
   .playing #touch{left:var(--left);right:var(--right);bottom:var(--hud-control-bottom);height:0;display:block;pointer-events:none}
@@ -502,11 +502,12 @@ code{font-family:monospace}
 @media(max-height:370px){#message{top:56%;padding:12px;width:min(72%,425px)}#typed{margin-top:5px}#silence{margin-top:3px}}
 #weaponGuide{position:absolute;left:50%;top:calc(var(--top) + 4px);transform:translateX(-50%);padding:5px 8px;color:#a2ffe3;border:1px solid #89e8ca55;background:#081c19be;font:600 10px/1.2 ui-monospace,monospace;white-space:nowrap;pointer-events:none;gap:5px;align-items:center}
 .playing #weaponGuide:not([hidden]){display:flex}#weaponDirection{display:inline-block;font-size:18px}
-#dogWarn{position:absolute;left:50%;top:calc(50% - 50px);transform:translateX(-50%);padding:3px 6px;font-size:10px;color:#ffcc8d;background:#161511b8;pointer-events:none;white-space:nowrap}
+#attackWarn{position:absolute;left:50%;top:calc(50% + 39px);transform:translateX(-50%);padding:3px 7px;font-size:10px;color:#ffad83;background:#251512d9;white-space:nowrap;pointer-events:none}
+#dogWarn{position:absolute;left:50%;top:calc(50% + 64px);transform:translateX(-50%);padding:3px 6px;font-size:10px;color:#ffcc8d;background:#161511b8;pointer-events:none;white-space:nowrap}
 .playing #dogWarn:not([hidden]){display:block}
 @media(max-width:700px){#weaponGuide{top:calc(var(--top) + 52px);font-size:9px}}
 @media(max-width:520px) and (min-height:400px){#weaponGuide{top:calc(var(--top) + 92px)}}
-@media(max-width:380px) and (max-height:399px){#weaponGuide{font-size:8px;padding:3px 4px;gap:3px}#weaponDirection{font-size:14px}}
+@media(max-width:380px) and (max-height:399px){.story.playing #objective,.story.playing #next{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#weaponGuide{font-size:8px;padding:3px 4px;gap:3px}#weaponDirection{font-size:14px}}
 
 @font-face{font-family:"DZ Malayalam";src:url("assets/fonts/NotoSansMalayalam-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0D00-0D7F}
 /* A single report on top of the last rendered gameplay frame. No new GPU pass. */
@@ -590,7 +591,7 @@ body.reporting header,body.reporting section,body.reporting #hintCard{display:no
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz48</div>
+<div id="buildVer" aria-label="Build version">v dz49</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -605,7 +606,8 @@ body.reporting header,body.reporting section,body.reporting #hintCard{display:no
     <div id="caption"></div>
   </div>
   <div id="weaponGuide" class="hud" hidden><span id="weaponDirection">↑</span><span id="weaponDistance"></span></div>
-  <div id="dogWarn" class="hud" hidden>⚠ DOG · INFECTED NEARBY</div>
+  <div id="attackWarn" class="hud" hidden></div>
+  <div id="dogWarn" class="hud" hidden>KUTTAN · INFECTED NEARBY</div>
   <div id="belongings" class="hud">BAG · PHONE</div>
   <header>
     <div class="brand">KERALA MONSOON</div>
@@ -616,6 +618,7 @@ body.reporting header,body.reporting section,body.reporting #hintCard{display:no
       <span class="track"><i id="progress"></i></span>
     </div>
     <button id="audio" aria-label="Mute sound" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="slash" d="M16 9l6 6m0-6-6 6"/></svg></button>
+    <button class="hud" id="whistle" aria-label="Call Kuttan (H)" title="Call Kuttan (H)"><svg width="19" height="19" viewBox="0 0 24 24"><path d="M4 12h6l5-5v10l-5-5H4zm14-3q5 3 0 6"/></svg></button>
     <button class="hud" id="torch" aria-pressed="false" aria-label="Flashlight"><svg width="19" height="19" viewBox="0 0 24 24"><path d="m4 17 6-6-1-4 8 8-4-1-6 6zM11 5l8 8M16 4l1-2m2 4 2-2m0 5 2-1"/></svg></button>
 
     <button id="shake" aria-pressed="true">Shake: ON</button>
@@ -641,7 +644,7 @@ body.reporting header,body.reporting section,body.reporting #hintCard{display:no
     </div>
     <div class="menu-entry">
       <h1>DEAD ZONE</h1>
-      <p class="desktop">WASD move · Shift sprint · C crouch · F phone light · P pause</p>
+      <p class="desktop">WASD move · Shift sprint · C crouch · J jump · H call Kuttan · F light · P pause</p>
       <p class="mobile">Use the stick to move. Drag anywhere to look around.</p>
       <button id="start" type="submit" form="identity" disabled><span id="action">BEGIN STORY</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
 
@@ -706,6 +709,7 @@ body.reporting header,body.reporting section,body.reporting #hintCard{display:no
   <button id="shopBtn" hidden>SHOP · 0 PTS</button>
   <div id="touch">
     <div id="gait">
+      <button id="jump" aria-label="Jump (J)"><svg viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></svg>JUMP</button>
       <button id="sprint" aria-pressed="false" aria-label="Sprint"><svg viewBox="0 0 24 24"><circle cx="16" cy="4" r="2"/><path d="m3 10 4-3 6 1 4 4h5m-9-4-4 7 6 1 1 6M9 15 6 19H1"/></svg>RUN</button>
       <button id="crouch" aria-pressed="false" aria-label="Crouch"><svg viewBox="0 0 24 24"><circle cx="16" cy="5" r="2"/><path d="M5 20h8l-7-6 6-6 4 4 5 1M6 14l11-1-2 7h4"/></svg>DUCK</button>
     </div>
@@ -858,6 +862,10 @@ body.reporting header,body.reporting section,body.reporting #hintCard{display:no
           <div class="report-type"><strong id="report-runner">0</strong><span>Runner</span></div>
           <div class="report-type"><strong id="report-tank">0</strong><span>Brute</span></div>
           <div class="report-type"><strong id="report-boss">0</strong><span>Boss</span></div>
+          <div class="report-type"><strong id="report-spitter">0</strong><span>Spitter</span></div>
+          <div class="report-type"><strong id="report-screamer">0</strong><span>Screamer</span></div>
+          <div class="report-type"><strong id="report-crawler">0</strong><span>Crawler</span></div>
+
         </div>
         <div class="report-breakdown">
           <div><b id="report-area-count">AREAS VISITED · 0</b><span id="report-area-list">—</span></div>
@@ -963,7 +971,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz48',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz49',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -976,5 +984,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz48"></script>
+<script type="module" src="street/main.js?v=dz49"></script>
 </body></html>

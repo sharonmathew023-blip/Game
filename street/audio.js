@@ -79,6 +79,10 @@ export function streetAudio(camera,horde,button){
       }),
       boom:sample(1.1,(t,n,l,m)=>n*2.2*Math.exp(-24*t)+(m*3+l*5)*Math.exp(-5*t)+Math.sin(tau*(44*t+2*(1-Math.exp(-24*t))))*.9*Math.exp(-4*t)),
       bark:sample(.27,(t,n,l,m)=>{const f=tau*(220*t-170*t*t);return (Math.sin(f)+.66*Math.sin(2*f)+.32*Math.sin(4*f)+1.6*m)*Math.min(1,t*100)*Math.exp(-t*10)}),
+      whistle:sample(.38,t=>Math.sin(tau*(1400*t+550*t*t))*Math.sin(Math.PI*t/.38)),
+      spit:sample(.65,(t,n,l,m)=>(m*2+Math.sin(tau*(125*t-48*t*t)))*Math.sin(Math.PI*t/.65)),
+      scream:sample(1,(t,n,l,m)=>(Math.sin(tau*(560*t+90*t*t)+2*Math.sin(35*t))+.4*m)*Math.sin(Math.PI*t)),
+      scrape:sample(.55,(t,n,l,m)=>(l*2+m)*Math.sin(Math.PI*t/.55)),
       snarl:sample(.7,(t,n,l,m)=>{
         const f=tau*(115*t+70*t*t);
         return (Math.sin(f)+.6*Math.sin(2*f)+.4*Math.sin(3*f)+1.8*m)*(.6+.4*Math.sin(t*190))*Math.sin(t*Math.PI/.7);
@@ -188,6 +192,7 @@ export function streetAudio(camera,horde,button){
     shotgun(){if(ac)one(clips.shotgun,.9,.95+Math.random()*.08)},
     sniper(){if(ac)one(clips.sniper,.9,.96+Math.random()*.06)},
     shell(){if(ac&&clink<=0){clink=.075;one(clips.shell,.16,.9+Math.random()*.3)}},
+    whistle(){if(ac)one(clips.whistle,.42)},
     bark(distance){if(ac&&enabled&&!muted){one(clips.bark,.65*Math.max(.15,1-distance/20),.92);one(clips.bark,.48*Math.max(.15,1-distance/20),1.06,.31)}},
     storyCue(key){if(ac&&clips[key])one(clips[key],.42)},
     trafficAlarm(distance){if(ac)one(clips.alarm,.45*Math.max(0,1-distance/24))},
@@ -207,7 +212,7 @@ export function streetAudio(camera,horde,button){
       if(!voice)return;
       const {source}=voice;
       if(source.isPlaying)source.stop();
-      source.setBuffer(clips.snarl);source.setPlaybackRate(.9+Math.random()*.2);
+      source.setBuffer(clips[({spitter:'spit',screamer:'scream',crawler:'scrape'})[actor.kind]]||clips.snarl);source.setPlaybackRate((actor.kind==='runner'?1.28:actor.kind==='tank'?.71:.94)+Math.random()*.13);
       source.play();voice.wait=2;
     },
     reset(){foot=pulse=clink=thunder=0},
@@ -233,7 +238,7 @@ export function streetAudio(camera,horde,button){
         if(a.mesh.position.distanceToSquared(camera.position)>26*26)continue;
         const id=a.kind==='tank'?2:a.kind==='runner'?1:0;
         source.setVolume(.68*(1-.23*Math.min(1,rainAmount)));
-        source.setBuffer(clips.groans[id]);source.setPlaybackRate((a.kind==='runner'?1.15:a.kind==='tank'?.74:.92)+Math.random()*.14);
+        source.setBuffer(clips[({spitter:'spit',screamer:'scream',crawler:'scrape'})[a.kind]]||clips.groans[id]);source.setPlaybackRate((a.kind==='runner'?1.15:a.kind==='tank'?.74:.92)+Math.random()*.14);
         source.play();
         voice.wait=(a.kind==='runner'?2.5:4)+Math.random()*3;
       }

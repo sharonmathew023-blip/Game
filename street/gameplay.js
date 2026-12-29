@@ -1,6 +1,7 @@
+import {standOff,attackFor} from './enemy-combat.js?v=dz1';
 // Small, allocation-light gameplay policies shared by the real frame loop and tests.
 export const CLOSE_LIMIT=4, ATTACK_RANGE=1.95, WAIT_RADIUS=3.5;
-export const bodyRadius=a=>a.kind==='boss'?.67:a.kind==='tank'?.53:.38;
+export const bodyRadius=a=>a.kind==='boss'?.67:a.kind==='tank'?.53:a.crawl?.45:.38;
 export const stopRadius=a=>a.kind==='boss'?1.76:a.kind==='tank'?1.63:1.45;
 
 // Reset-induced overlaps are corrected immediately. While pushing against a
@@ -37,7 +38,7 @@ export function assignAttackers(horde,player,vx=0,vz=0,clear=()=>true){
   const speed=Math.hypot(vx,vz),near=[];
   for(const a of horde){
     const p=a.mesh.position,d=Math.hypot(p.x-player.x,p.z-player.z);
-    if(a.hp>0&&a.navPlaced&&d<7&&!a.shoved){
+    if(a.hp>0&&a.navPlaced&&d<7&&!a.shoved&&!standOff(a)){
       const forward=speed>.6?((p.x-player.x)*vx+(p.z-player.z)*vz)/(Math.max(.01,d)*speed):0;
       near.push({a,score:d-(a.attackSlot?.35:0)+(forward>.6?2.5:0)+(clear(p.x,p.z,player.x,player.z)?0:5)});
     }
@@ -60,7 +61,7 @@ export function separateCrowd(horde,player,nav,dt,safe=()=>false){
     const a=alive[i],p=a.mesh.position;
     let x=p.x-player.x,z=p.z-player.z,d=Math.hypot(x,z);
     if(d<.001){x=Math.cos(i*2.4);z=Math.sin(i*2.4);d=1}
-    const min=a.attackSlot?stopRadius(a):WAIT_RADIUS;
+    const min=standOff(a)??(a.attackSlot?stopRadius(a):WAIT_RADIUS);
     if(Math.hypot(p.x-player.x,p.z-player.z)<min){
       const dist=Math.hypot(p.x-player.x,p.z-player.z),push=Math.min(min-dist,dt*(a.attackSlot?8:4.8));
       nudge(a,x/d*push,z/d*push);
@@ -101,6 +102,8 @@ export function createMelee(){
   let elapsed=0,duration=0,impact=0,landed=false;
   return {
     reset(){duration=elapsed=0;landed=false},
+    get progress(){return duration?elapsed/duration:1},
+    get active(){return !!duration},
     step(dt,trigger,kind,start,hit){
       if(!duration&&trigger){
         elapsed=0;impact=kind==='iron-rod'?.10:.085;duration=kind==='iron-rod'?.33:.37;

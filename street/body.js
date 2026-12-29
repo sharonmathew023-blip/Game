@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {footPlant,solveLeg} from './motion.js?v=dz1';
 import {Batch,CLOTH,STEEL,sin,cos,clamp} from './geometry.js?v=dz6';
 
 // Input is normalized before acceleration. Releasing a stick keeps a little
@@ -37,34 +38,38 @@ export function legs({scene,world}){
   const root=new T.Group();
   scene.add(root);
   const belt=new Batch();
-  belt.box(0,.005,.292,.404,.188,.253,0x394138,CLOTH);
-  belt.box(0,.086,.28,.411,.05,.268,0x251e1a,CLOTH);
-  belt.box(0,.085,.143,.087,.053,.025,0x796248,STEEL);
+  belt.oval(0,.045,.075,.215,.115,.147,0x394138);
+  belt.oval(0,.125,.075,.211,.025,.145,0x251e1a);
+  belt.box(0,.128,-.07,.077,.044,.024,0x796248,STEEL);
   belt.mesh(root,world,false);
   const limbs=[-1,1].map(s=>{
-    const pants=new Batch(),boot=new Batch();
-    pants.rod([0,-.411,0],[0,0,0],.086,0x3f493d,CLOTH,.112,10);
-    pants.box(.065*s,-.242,-.018,.089,.154,.15,0x393c32,CLOTH);
-    pants.box(.071*s,-.18,-.021,.096,.052,.155,0x56594d,CLOTH);
-    pants.oval(0,-.409,0,.09,.102,.105,0x393d37,CLOTH);
+    const pants=new Batch(),boot=new Batch(),shoe=new Batch();
+    pants.rod([0,-.411,0],[0,0,0],.086,0x3f493d,0,.112,10);
+    pants.box(.065*s,-.242,-.018,.089,.154,.15,0x393c32,0);
+    pants.box(.071*s,-.18,-.021,.096,.052,.155,0x56594d,0);
+    pants.oval(0,-.409,0,.09,.102,.105,0x393d37,0);
     pants.box(0,-.395,-.079,.127,.136,.059,0x2c2a23,STEEL,-.16);
-    boot.rod([0,-.365,0],[0,0,0],.066,0x393e33,CLOTH,.081);
-    boot.oval(0,-.36,-.081,.078,.098,.197,0x211d18,CLOTH);
-    boot.box(0,-.427,-.081,.149,.043,.366,0x141410);
-    for(let j=0;j<4;j++)boot.box(0,-.259-.02*j,-.068-.018*j,.09,.011,.02,0x786a53,CLOTH);
+    boot.rod([0,-.365,0],[0,0,0],.066,0x393e33,0,.081);
+    shoe.oval(0,.067,-.081,.078,.098,.197,0x211d18);
+    shoe.box(0,0,-.081,.149,.043,.366,0x141410);
+    for(let j=0;j<4;j++)boot.box(0,-.259-.02*j,-.068-.018*j,.09,.011,.02,0x786a53,0);
     const thigh=pants.mesh(root,world,false),shin=boot.mesh(thigh,world,false);
     shin.position.y=-.41;
-    return {s,thigh,shin};
+    const ankle=shoe.mesh(shin,world,false);ankle.position.y=-.427;
+    return {s,thigh,shin,ankle};
   });
-  return (position,yaw,pitch,step,stride,stance)=>{
+  const plant=footPlant([[-.122,-.13,0],[.122,-.13,.5]],{lift:.10,reach:.38,stance:.58});
+  const update=(position,yaw,pitch,step,stride,stance,motion={})=>{
+    const {dt=0,speed=0,strideLength=.96,height=0,compression=0}=motion;
     root.visible=pitch<-.38;
+    plant.update(position.x,position.z,yaw,dt,{strideLength,air:height,speed});
     if(!root.visible)return;
-    root.position.set(position.x,.864-.311*stance,position.z);
+    root.position.set(position.x,.77-.26*stance+height-compression,position.z);
     root.rotation.y=yaw;
-    for(const {s,thigh,shin} of limbs){
-      thigh.position.set(.122*s,0,.253+.06*stance);
-      thigh.rotation.set( .56+.46*stance+.32*stride*sin(step)*s+.104*s,-.065*s,.046*s);
-      shin.rotation.x=-.28-1.40*stance-.48*stride*Math.max(0,s*cos(step));
-    }
+    for(const {s,thigh} of limbs)thigh.position.set(.122*s,0,-.10);
+    root.updateMatrixWorld(true);
+    limbs.forEach(({thigh,shin,ankle},i)=>solveLeg(thigh,shin,ankle,plant.feet[i].point,-1));
   };
+  update.reset=()=>plant.reset();
+  return update;
 }

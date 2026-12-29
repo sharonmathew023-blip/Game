@@ -83,7 +83,7 @@ window.__hotfixState=()=>({
 });
 window.__hotfixScenario=(kind)=>{
   for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
-  spawnWait=600;hp=100;kit.armor=0;deadTime=0;gait.reset();unstuck.reset();shoveTime=0;
+  encounters.enter(zoneAt(0,-30)?.id);spawnWait=600;hp=100;kit.armor=0;deadTime=0;gait.reset();unstuck.reset();shoveTime=0;
   setStoryWeapon('iron-rod');melee.reset();shots=hitShots=0;
   __weatherFrame(12,'clear',false,0);
   player.set(0,1.53,-30);yaw=Math.PI;pitch=0;camera.rotation.set(0,yaw,0);
@@ -93,7 +93,7 @@ window.__hotfixScenario=(kind)=>{
     const a=kind==='rod'||kind==='damage'?living.find(a=>a.kind==='walker'):living[i];
     const angle=kind==='crowd'?(i-.5)*Math.PI/3:0,d=kind==='rod'?1.85:kind==='crowd'?2.0:1.46;
     spawn(a,Math.sin(angle)*d,-30+Math.cos(angle)*d);a.navPlaced=navigation.clear(a.mesh.position.x,a.mesh.position.z);a.alertLeft=9;
-    if(kind==='rod'||kind==='crowd')a.cool=30;
+    if(kind==='rod'||kind==='crowd')a.recover=30;
   }
   if(kind==='crowd'){assignAttackers(horde,player,0,0,navigation.clear);for(let i=0;i<25;i++)separateCrowd(horde,player,navigation,.04,safeWorld)}
   hud();
@@ -145,7 +145,7 @@ window.__reportScenario=kind=>{
     // Scripted test encounter. Set the positions and exercise production pickup,
     // kill, damage and report code; no test hooks ship in the game.
     for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
-    spawnWait=600;
+    encounters.enter('village');spawnWait=600;
     player.set(2.4,1.53,-149);updateWorldZone(0);collectWeapon(STORY_WEAPONS[0]);
     player.set(-4.2,1.53,-94);updateWorldZone(0);collectWeapon(STORY_WEAPONS[1]);
     player.set(4.1,1.53,-91);collectWeapon(STORY_WEAPONS[2]);
@@ -170,6 +170,106 @@ window.__reportState=()=>({open:reportOpen,running,hp,homeCompleted,
   x:player.x,z:player.z,checkpoint:checkpoint&&{x:checkpoint.x,z:checkpoint.z,homeCompleted:checkpoint.homeCompleted},
   result:survivalResult,attempt:{seconds:attempt.seconds,distance:attempt.distance,kills:attempt.kills,goals:[...attempt.goals]},
   best:localStorage.getItem('dz-story-best-score-v1')});
+// Deterministic mobile route rehearsal: same production movement, navigation,
+ // spawn, combat and companion functions, accelerated in simulation time.
+ // Player starts at the real opening checkpoint; no position teleports.
+window.__speciesRoute=()=>{
+  const randomBefore=Math.random;let seed=49;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  preset(0);const start={x:player.x,z:player.z},goal={x:0,z:-104};
+  const field=navigation.forkGoal(360),dt=.05;
+  let now=performance.now(),ticks=0,seen={},spawned={},dogMax=0,dogVisible=true,walked=0,blocked=0,enteredTown=0;
+  for(let i=0;i<100;i++){field.update(goal,now+i*20,12000);if(!field.building)break}
+  for(;ticks<650&&hp>0;ticks++){
+    now+=dt*1000;
+    const inTown=zoneAt(player.x,player.z)?.id==='town';
+    if(inTown)enteredTown++;
+    if(enteredTown>220&&encounters.pending===0)break;
+    const reached=hypot(goal.x-player.x,goal.z-player.z)<1.0;
+    const target=field.target(player,goal),oldX=player.x,oldZ=player.z;
+    if(target&&!reached){
+      const dx=target.x-player.x,dz=target.z-player.z;
+      if(hypot(dx,dz)>.02)yaw=Math.atan2(-dx,-dz);
+      gait.step(dt,0,-1,yaw,false,false,false);
+      unstuck.step(navigation,player,velocity.x*dt,velocity.z*dt,dt);
+    }else{
+      gait.step(dt,0,0,yaw,false,false,false);
+      // Stop and turn to inspect the real enemies approaching from behind.
+      yaw+=dt*.68;
+    }
+    const dist=hypot(player.x-oldX,player.z-oldZ);
+    walked+=dist;blocked+=!navigation.clear(player.x,player.z);
+    navigate(now);populateWorld(dt);
+    deadTime=Math.max(0,deadTime-dt);
+    assignAttackers(horde,player,velocity.x,velocity.z,navigation.clear);
+    separateCrowd(horde,player,navigation,dt,safeWorld);
+    for(const a of horde){
+      animateWalker(a,dt);
+      if(a.hp<=0)continue;
+      if(a.spawnZone){(spawned[a.spawnZone]??=new Set()).add(a.kind)}
+      const p=a.mesh.position,dx=p.x-player.x,dz=p.z-player.z,d=hypot(dx,dz);
+      if(d<24&&-dx*Math.sin(yaw)-dz*Math.cos(yaw)>d*.55&&navigation.clear(player.x,player.z,p.x,p.z)){
+        (seen[zoneAt(player.x,player.z)?.id]??=new Set()).add(a.kind);
+      }
+    }
+    updateAcid(dt);
+    dog.update(dt,player,navigation,horde,null,sound,yaw,dist/dt);
+    dogMax=Math.max(dogMax,hypot(dog.root.position.x-player.x,dog.root.position.z-player.z));
+    dogVisible&&=dog.root.visible;
+  }
+  camera.rotation.set(0,yaw,0);street.updateVisibility(player,u.quality.value,true);ctx.render(time,0);
+  Math.random=randomBefore;return {start,end:{x:player.x,z:player.z},ticks,walked,blocked,hp,zone:zoneAt(player.x,player.z)?.id,dogMax,dogVisible,
+    seen:Object.fromEntries(Object.entries(seen).map(([k,v])=>[k,[...v]])),
+    spawned:Object.fromEntries(Object.entries(spawned).map(([k,v])=>[k,[...v]]))};
+};
+window.__speciesProof=(kind)=>{
+  for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
+  const a=horde.find(a=>a.kind===kind);
+  __weatherFrame(12,'clear',false,0);
+  encounters.enter(zoneAt(0,-30)?.id);spawnWait=600;
+  player.set(0,1.53,-30);yaw=Math.PI;pitch=-.09;camera.rotation.set(pitch,yaw,0);
+  spawn(a,0,-26.7);a.navPlaced=true;a.recover=30;a.alertLeft=9;
+  a.mesh.rotation.y=Math.PI;
+  a.pose(time,.7,0,0,0,{dt:.05,speed:.8,stride:.7,turn:0});
+  const label=document.getElementById('testSpecies')||document.body.appendChild(document.createElement('div'));
+  label.id='testSpecies';label.style='position:fixed;z-index:100;left:50%;top:9px;transform:translateX(-50%);color:#fff2d9;background:#10191e;padding:6px 12px;font:700 13px system-ui;letter-spacing:.12em;pointer-events:none';
+  label.textContent='TEST · '+(kind==='tank'?'BRUTE':kind.toUpperCase());
+  $('dogWarn').hidden=true;$('attackWarn').hidden=true;$('weaponGuide').hidden=true;$('trafficLoot').hidden=true;$('zonePopup').hidden=true;
+  ctx.render(time,0);window.__freeze=true;
+  return {kind:a.kind,crawl:a.crawl,hp:a.hp,visible:a.mesh.visible};
+};
+window.__dogProof=()=>{
+  camera.lookAt(dog.root.position.clone().setY(.42));
+  $('weaponGuide').hidden=true;$('dogWarn').hidden=true;$('attackWarn').hidden=true;ctx.render(time,0);window.__freeze=true;
+};
+window.__motionProof=(kind)=>{
+  for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
+  if(!running)__hotfixReset();
+  encounters.enter(zoneAt(0,-30)?.id);spawnWait=600;
+  player.set(0,1.53,-30);yaw=Math.PI;pitch=-1.23;
+  const fast=kind==='sprint',j=kind==='jump';
+  gait.reset();lowerBody.reset();jump.reset();let motion;
+  for(let i=0;i<16;i++){
+    const dt=.035;
+    gait.step(dt,0,-1,yaw,fast,false,false);
+    const x=player.x,z=player.z;unstuck.step(navigation,player,velocity.x*dt,velocity.z*dt,dt);
+    const speed=hypot(x-player.x,z-player.z)/dt,strideLength=.96+speed*.095;
+    const landing=jump.step(dt,j&&i===4);
+    player.y=1.53+landing.height-landing.compression;step+=speed*dt*2*Math.PI/strideLength;
+    motion={dt,speed,strideLength,...landing};
+    lowerBody(player,yaw,pitch,step,Math.min(1,speed/3.55),0,motion);
+  }
+  if(kind==='rod'){
+    setStoryWeapon('iron-rod');pitch=-.07;melee.reset();melee.step(.013,true,'iron-rod',()=>{},()=>{});
+    swing=melee.step(.105,false,'iron-rod',()=>{},()=>{});
+  }else setStoryWeapon(null);
+  camera.rotation.set(pitch,yaw,0);camera.updateMatrixWorld(true);
+  equipment.update(player,collected,equipped,time,swing,weaponHints,{dt:.08,stride:1,step,lean:0,progress:melee.progress,active:melee.active});
+  $('dogWarn').hidden=true;$('attackWarn').hidden=true;$('weaponGuide').hidden=true;$('trafficLoot').hidden=true;
+  const label=document.getElementById('testSpecies');
+  if(label)label.textContent='TEST · '+kind.toUpperCase();
+  ctx.render(time,0);window.__freeze=true;
+  return motion;
+};
 window.__pixelProbe=kind=>{
   const gl=ctx.renderer.getContext();
   const pixels=()=>{ctx.render(time,0);const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
@@ -226,7 +326,7 @@ def verify_report(page):
     assert page.evaluate("""document.fonts.check('14px "DZ Malayalam"','വീട്ടിലെത്തി')""")
     state=page.evaluate("__reportState()")
     assert state["result"]["type"]=="death" and state["result"]["reason"]=="Runner attack",state
-    assert state["result"]["byType"]=={"walker":2,"runner":1,"tank":1,"boss":0},state
+    assert state["result"]["byType"]=={"walker":2,"runner":1,"tank":1,"boss":0,"spitter":0,"screamer":0,"crawler":0},state
     assert state["result"]["accuracy"]==63 and state["result"]["headshots"]==2,state
     assert state["result"]["goals"]==["Iron rod","Vettukathi","Rifle"],state
     assert int(state["best"])==state["result"]["score"],state
@@ -276,7 +376,7 @@ def verify_report(page):
     page.locator("#report-primary").tap()
     page.wait_for_function("__reportState().running")
     retry=page.evaluate("__reportState()")
-    assert retry["hp"]==100 and retry["attempt"]["kills"]=={"walker":0,"runner":0,"tank":0,"boss":0},retry
+    assert retry["hp"]==100 and retry["attempt"]["kills"]=={"walker":0,"runner":0,"tank":0,"boss":0,"spitter":0,"screamer":0,"crawler":0},retry
     assert abs(retry["x"]-state["checkpoint"]["x"])<.1 and abs(retry["z"]-state["checkpoint"]["z"])<.1,retry
     assert retry["best"]==state["best"],retry
     assert page.evaluate("__reportScenario('home')")
@@ -357,7 +457,7 @@ def run():
             context=browser.new_context(viewport=viewport,is_mobile=True,has_touch=True,device_scale_factor=1,service_workers="block")
             page=context.new_page(); errors=[]; bad=[]; logs=[]
             page.add_init_script(script="("+HOOK+")("+json.dumps(dict(legacy=legacy,fail=fail))+")")
-            page.route("**/street/main.js*",lambda r:r.fulfill(content_type="text/javascript",body=(ROOT/"street/main.js").read_text()+PROBE))
+            page.route("**/street/main.js*",lambda r:r.fulfill(content_type="text/javascript",body=(ROOT/"street/main.js").read_text().replace("function frame(now){","function frame(now){if(window.__freeze){last=now;requestAnimationFrame(frame);return}")+PROBE))
             page.on("pageerror",lambda e:errors.append(str(e)))
             page.on("response",lambda r:bad.append([r.status,r.url]) if r.status>=400 else None)
             page.on("requestfailed",lambda r:bad.append([r.failure,r.url]))
@@ -391,6 +491,32 @@ def run():
             zombie=page.evaluate("__pixelProbe('zombie')")
             assert world["different"]>50 and not world["error"],(tag,world)
             assert zombie["different"]>10 and not zombie["error"],(tag,zombie)
+            if not legacy and not fail:
+                route=page.evaluate("__speciesRoute()")
+                print("ROUTE",route,flush=True)
+                assert route["zone"]=="town" and route["walked"]>39 and not route["blocked"] and route["dogVisible"],route
+                assert {"walker","runner","tank"} <= set(route["spawned"].get("town",[])),route
+                assert route["dogMax"]<9,route
+                page.locator("#whistle").tap()
+                page.wait_for_function("document.getElementById('dogWarn').textContent.includes('COMING')",timeout=12000)
+                page.evaluate("__hotfixReset()")
+                dest=os.environ.get("DZ_ANIMATION_SHOTS")
+                if dest:
+                    Path(dest).mkdir(parents=True,exist_ok=True)
+                    page.evaluate("__dogProof()")
+                    page.screenshot(path=str(Path(dest)/"dz49-kuttan.jpg"),type="jpeg",quality=83,timeout=30000)
+                    page.evaluate("window.__freeze=false")
+                    for kind in ["walker","runner","tank","spitter","screamer","crawler"]:
+                        info=page.evaluate(f"__speciesProof('{kind}')")
+                        assert info["visible"] and info["kind"]==kind,info
+                        page.screenshot(path=str(Path(dest)/f"dz49-{kind}.jpg"),type="jpeg",quality=83,timeout=30000)
+                    for kind in ["walk","sprint","jump","rod"]:
+                        motion=page.evaluate(f"__motionProof('{kind}')")
+                        if kind=="jump": assert motion["height"]>0,motion
+                        page.screenshot(path=str(Path(dest)/f"dz49-{kind}-pose.jpg"),type="jpeg",quality=83,timeout=30000)
+                    page.evaluate("window.__freeze=false;document.getElementById('testSpecies')?.remove()")
+            if os.environ.get('DZ_FOCUS_ANIMATION') and not legacy and not fail:
+                browser.close();return
             night=page.evaluate("__weatherFrame(23,'clear')")
             day=page.evaluate("__weatherFrame(12,'clear')")
             rain=page.evaluate("__weatherFrame(12,'heavy')")

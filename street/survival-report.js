@@ -1,14 +1,14 @@
 // Local, per-attempt results for Open World Story. Never writes ranked scores.
 import {safeWorld,WORLD_ZONES} from './world-layout.js?v=dz1';
 export const BEST_KEY='dz-story-best-score-v1';
-const TYPES=['walker','runner','tank','boss'];
-const TYPE_NAMES={walker:'Walker',runner:'Runner',tank:'Brute',boss:'Boss'};
+const TYPES=['walker','runner','tank','boss','spitter','screamer','crawler'];
+const TYPE_NAMES={walker:'Walker',runner:'Runner',tank:'Brute',boss:'Boss',spitter:'Spitter',screamer:'Screamer',crawler:'Crawler'};
 const GOALS={'iron-rod':'Iron rod','vettukathi':'Vettukathi',rifle:'Rifle',shotgun:'Shotgun',home:'Reach home'};
 const ENDINGS={veedu:'Veedu',achante:'Achante Vazhi',vaiki:'Vaiki Poyi'};
 const integer=n=>Number.isFinite(n)?Math.max(0,Math.min(1e9,Math.floor(n))):0;
 const number=n=>Number.isFinite(n)?Math.max(0,n):0;
 export function newAttempt(){
-  return {seconds:0,distance:0,visited:new Set(),goals:new Set(),kills:{walker:0,runner:0,tank:0,boss:0},cause:null};
+  return {seconds:0,distance:0,visited:new Set(),goals:new Set(),kills:Object.fromEntries(TYPES.map(k=>[k,0])),cause:null};
 }
 export function recordVisit(attempt,zone){if(WORLD_ZONES.some(z=>z.id===zone))attempt.visited.add(zone)}
 export function recordGoal(attempt,goal){if(Object.prototype.hasOwnProperty.call(GOALS,goal))attempt.goals.add(goal)}
@@ -70,7 +70,7 @@ export function resultText(r){
   return ['DEAD ZONE — '+r.title, r.name+' · '+r.reason+' · '+r.location,
     r.score+' points | '+r.rank+' | Best: '+r.best,
     'Survived '+durationLabel(r.seconds)+' | Walked '+distanceLabel(r.distance),
-    'Kills '+r.kills+' (Walker '+r.byType.walker+', Runner '+r.byType.runner+', Brute '+r.byType.tank+', Boss '+r.byType.boss+')',
+    'Kills '+r.kills+' (Walker '+r.byType.walker+', Runner '+r.byType.runner+', Brute '+r.byType.tank+', Boss '+r.byType.boss+', Spitter '+r.byType.spitter+', Screamer '+r.byType.screamer+', Crawler '+r.byType.crawler+')',
     'Headshot kills '+r.headshots+' | Hit accuracy '+(r.accuracy===null?'—':r.accuracy+'%')+' ('+r.hits+'/'+r.attacks+' attacks)',
     'Areas '+r.visits.length+' | Guide objectives '+r.goals.length+'/'+r.goalTotal,
     'Play: https://sharonmathew023-blip.github.io/Game/'].join('\n');
@@ -103,6 +103,7 @@ export function drawSurvivalCard(ctx,r,W=900,H=1200){
     text(label,x,y,20,muted);text(value,x,y+46,39,cream,800,370);
   });
   text('WALKER  '+r.byType.walker+'     RUNNER  '+r.byType.runner+'     BRUTE  '+r.byType.tank+'     BOSS  '+r.byType.boss,60,1044,24,accent);
+  text('SPITTER  '+r.byType.spitter+'     SCREAMER  '+r.byType.screamer+'     CRAWLER  '+r.byType.crawler,60,1080,23,accent);
   text('Personal best · Stored on this device',60,1110,23,muted);
   text('sharonmathew023-blip.github.io/Game/',60,1147,21,cream);
 }
