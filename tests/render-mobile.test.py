@@ -1,0 +1,144 @@
+"""Render actual scene objects, not just scene-graph counts.
+
+Chromium/ANGLE exercises WebGL 2 and forced WebGL 1. A reported 16-unit cap
+and active-uniform inspection check the minimum WebGL 2 fragment budget.
+"""
+import functools
+import http.server
+import json
+import os
+from pathlib import Path
+import threading
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+HOOK = r"""({legacy,fail})=>{
+  window.gpuAudit={programs:[],contexts:[]};
+  const original=HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext=function(type,...args){
+    if(legacy&&type==='webgl2')return null;
+    const gl=original.call(this,type,...args);
+    if(!gl||!['webgl2','webgl','experimental-webgl'].includes(type)||gl.__checked)return gl;
+    gl.__checked=true;
+    const get=gl.getParameter.bind(gl);
+    window.gpuAudit.contexts.push({type,fragment:get(gl.MAX_TEXTURE_IMAGE_UNITS),vertex:get(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)});
+    if(!legacy)gl.getParameter=n=>n===gl.MAX_TEXTURE_IMAGE_UNITS?16:get(n);
+    const source=gl.shaderSource.bind(gl);
+    gl.shaderSource=(shader,text)=>source(shader,fail&&text.includes('uniform highp sampler2DArray procSurface')?text+'\n intentional_compile_error':text);
+    const link=gl.linkProgram.bind(gl);
+    gl.linkProgram=program=>{
+      link(program);
+      const ok=gl.getProgramParameter(program,gl.LINK_STATUS);
+      const ss=gl.getAttachedShaders(program);
+      const frag=ss.find(s=>gl.getShaderParameter(s,gl.SHADER_TYPE)===gl.FRAGMENT_SHADER);
+      const text=gl.getShaderSource(frag);
+      let fragmentSamplers=0;
+      if(ok)for(let i=0;i<gl.getProgramParameter(program,gl.ACTIVE_UNIFORMS);i++){
+        const u=gl.getActiveUniform(program,i);
+        if([gl.SAMPLER_2D,gl.SAMPLER_CUBE,gl.SAMPLER_2D_ARRAY,gl.SAMPLER_2D_SHADOW].includes(u.type)&&
+           new RegExp('\\b'+u.name.replace(/\[0\]$/,'')+'\\b').test(text))fragmentSamplers+=u.size;
+      }
+      window.gpuAudit.programs.push({ok,fragmentSamplers,surface:text.includes('varying vec3 wp,wn,local'),
+        full:text.includes('sampler2DArray procSurface'),logs:ss.map(s=>gl.getShaderInfoLog(s))});
+    };
+    return gl;
+  };
+}"""
+# Instrument the local test copy only. Read actual framebuffer pixels immediately
+# after drawing, while the default drawing buffer is still valid.
+PROBE = r"""
+window.__pixelProbe=kind=>{
+  const gl=ctx.renderer.getContext();
+  const pixels=()=>{ctx.render(time,0);const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
+    gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,p);return p};
+  const savedPosition=camera.position.clone(),savedRotation=camera.quaternion.clone(),savedQuality=u.quality.value;
+  const selected=[];
+  if(kind==='film'){
+    film.draw(14);
+    ctx.scene.traverse(o=>{if(o.isMesh&&o.material===ctx.world&&o.visible)selected.push(o)});
+  }else if(kind==='map'){
+    ctx.quality(1);
+    for(const o of street.hard)if(o.isMesh&&o.material===ctx.world&&o.visible)selected.push(o);
+  }else if(kind==='zombie'){
+    const actor=horde[0];
+    camera.position.copy(actor.mesh.position).add(new T.Vector3(0,1.35,-3));
+    camera.lookAt(actor.mesh.position.clone().add(new T.Vector3(0,1,0)));
+    selected.push(actor.mesh);
+  }
+  const first=pixels();
+  for(const o of selected)o.visible=false;
+  const second=pixels();
+  for(const o of selected)o.visible=true;
+  camera.position.copy(savedPosition);camera.quaternion.copy(savedRotation);
+  if(savedQuality!==u.quality.value)ctx.quality(savedQuality);
+  let different=0;
+  for(let i=0;i<first.length;i+=4)if(Math.abs(first[i]-second[i])+Math.abs(first[i+1]-second[i+1])+Math.abs(first[i+2]-second[i+2])>18)different++;
+  return {different,pixels:first.length/4,objects:selected.length,error:gl.getError()};
+};
+"""
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+def run():
+    server=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=str(ROOT)))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    url=f"http://127.0.0.1:{server.server_port}/"
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=os.environ.get("HUD_CHROME") or None,
+            args=["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
+        for legacy,fail in [(False,False),(True,False),(False,True)]:
+            tag=f"WebGL {'1' if legacy else '2'}"+(" injected shader failure" if fail else "")
+            viewport={"width":390,"height":844} if legacy else {"width":844,"height":390}
+            context=browser.new_context(viewport=viewport,is_mobile=True,has_touch=True,device_scale_factor=1,service_workers="block")
+            page=context.new_page(); errors=[]; bad=[]; logs=[]
+            page.add_init_script(script="("+HOOK+")("+json.dumps(dict(legacy=legacy,fail=fail))+")")
+            page.route("**/street/main.js*",lambda r:r.fulfill(content_type="text/javascript",body=(ROOT/"street/main.js").read_text()+PROBE))
+            page.on("pageerror",lambda e:errors.append(str(e)))
+            page.on("response",lambda r:bad.append([r.status,r.url]) if r.status>=400 else None)
+            page.on("requestfailed",lambda r:bad.append([r.failure,r.url]))
+            page.on("console",lambda m:logs.append(m.text[:300]) if m.type=="error" else None)
+            cdp=context.new_cdp_session(page)
+            cdp.send("Network.enable")
+            cdp.send("Network.emulateNetworkConditions",dict(offline=False,latency=80,downloadThroughput=500000,uploadThroughput=100000))
+            page.goto(url,wait_until="domcontentloaded")
+            page.wait_for_function("document.body.classList.contains('ready')",timeout=90000)
+            # Empty name must leave the menu accessible. Then test both keyboard
+            # submission and the same native form through tapping Start.
+            page.locator("#start").tap()
+            assert page.locator("#nameErr").is_visible(),tag
+            page.locator("#heroName").fill("Anu" if legacy else "Sharon")
+            page.locator("[data-sex=female]").tap()
+            if legacy:page.locator("#start").tap()
+            else:page.locator("#heroName").press("Enter")
+            page.wait_for_function("document.body.classList.contains('cinema')",timeout=15000)
+            # Intentional failure can leave a GL error from the rejected program.
+            # Drain it before the frame probes (the real game has already recovered).
+            page.evaluate("()=>{const g=document.querySelector('canvas').getContext('webgl2')||document.querySelector('canvas').getContext('webgl');for(let i=0;i<16&&g.getError();i++){}}")
+            film=page.evaluate("__pixelProbe('film')")
+            assert film["different"]>50 and not film["error"],(tag,film)
+            page.locator("#skipFilm").tap()
+            page.wait_for_function("document.body.classList.contains('playing')",timeout=15000)
+            world=page.evaluate("__pixelProbe('map')")
+            zombie=page.evaluate("__pixelProbe('zombie')")
+            assert world["different"]>50 and not world["error"],(tag,world)
+            assert zombie["different"]>10 and not zombie["error"],(tag,zombie)
+            audit=page.evaluate("window.gpuAudit")
+            surfaces=[s for s in audit["programs"] if s["surface"]]
+            graphics=page.evaluate("__dzGraphics()")
+            assert surfaces,tag
+            assert graphics["compatibility"]==(legacy or fail),(tag,graphics)
+            assert all(s["fragmentSamplers"]<=16 for s in surfaces),(tag,surfaces)
+            if not fail:
+                assert all(s["ok"] for s in audit["programs"]),(tag,audit)
+                assert not graphics["shaderErrors"] and not logs,(tag,graphics,logs)
+            if not legacy and not fail:
+                assert max(s["fragmentSamplers"] for s in surfaces)==7,(tag,surfaces)
+            assert not errors and not bad,(tag,errors,bad)
+            print("PASS",tag,"pixel differences",film["different"],world["different"],zombie["different"],
+                  "surface samplers",max(s["fragmentSamplers"] for s in surfaces),flush=True)
+            context.close()
+        browser.close()
+    server.shutdown()
+if __name__=="__main__":
+    run()

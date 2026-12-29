@@ -500,7 +500,7 @@ code{font-family:monospace}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz43</div>
+<div id="buildVer" aria-label="Build version">v dz44</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -540,18 +540,18 @@ code{font-family:monospace}
 
 
       <div id="areaNote"></div>
-      <div id="identity">
+      <form id="identity" novalidate>
         <label for="heroName">YOUR NAME</label>
-        <input id="heroName" maxlength="24" autocomplete="given-name" placeholder="Enter your name" required>
+        <input id="heroName" maxlength="24" autocomplete="given-name" placeholder="Enter your name" enterkeyhint="go" inputmode="text" required>
         <div id="nameErr" role="alert" hidden></div>
-        <div id="heroChoice"><button data-sex="male" aria-pressed="true">MALE</button><button data-sex="female" aria-pressed="false">FEMALE</button></div>
-      </div>
+        <div id="heroChoice"><button type="button" data-sex="male" aria-pressed="true">MALE</button><button type="button" data-sex="female" aria-pressed="false">FEMALE</button></div>
+      </form>
     </div>
     <div class="menu-entry">
       <h1>DEAD ZONE</h1>
       <p class="desktop">WASD move · Shift sprint · C crouch · F phone light · P pause</p>
       <p class="mobile">Use the stick to move. Drag anywhere to look around.</p>
-      <button id="start" disabled><span id="action">BEGIN STORY</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
+      <button id="start" type="submit" form="identity" disabled><span id="action">BEGIN STORY</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
 
     </div>
     <div id="menuTools">
@@ -821,8 +821,8 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz43',{updateViaCache:'none'}).then(reg=>{
-        reg.update().catch(()=>{});
+      navigator.serviceWorker.register('sw.js?v=dz44',{updateViaCache:'none'}).then(reg=>{
+        reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
     addEventListener('load',register);
@@ -834,5 +834,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz43"></script>
+<script type="module" src="street/main.js?v=dz44"></script>
 </body></html>

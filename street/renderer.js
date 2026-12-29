@@ -1,15 +1,31 @@
 import * as T from '../vendor/three.module.min.js';
 import { field, weathering, v, min, max, clamp, sin, cos, setMaxAnisotropy } from './geometry.js?v=dz6';
-import * as shader from './shaders.js?v=dz8';
-import {createProceduralTextures} from './textures.js?v=dz2';
+import * as shader from './shaders.js?v=dz9';
+import {createProceduralArray} from './textures.js?v=dz3';
 import {qualityProfile} from './quality.js?v=dz1';
 
 const u=value=>({value});
 export function rendererFor(canvas) {
-  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
-  if(!gl)throw Error('WebGL 2 is unavailable. Open in a browser with hardware acceleration enabled.');
+  const options={alpha:false,antialias:false,powerPreference:'high-performance'};
+  const gl2=canvas.getContext('webgl2',options);
+  const gl=gl2||canvas.getContext('webgl',options)||canvas.getContext('experimental-webgl',options);
+  if(!gl)throw Error('WebGL is unavailable. Open in a browser with hardware acceleration enabled.');
+  if(!gl2&&(!gl.getExtension('ANGLE_instanced_arrays')||!gl.getExtension('OES_element_index_uint')||
+     !gl.getExtension('OES_texture_float')||!gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)))
+    throw Error('This WebGL 1 device lacks required geometry support. Try an updated browser.');
+  // The high-quality surface uses 7 fragment samplers including both shadow maps.
+  let compatibility=!gl2||gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<7;
+  const diagnostics={webgl:gl2?2:1,fragmentUnits:gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS),
+    compatibility,shaderErrors:[],reason:compatibility?'WebGL compatibility mode':''};
+  let shaderFailed=false;
+
   const renderer=new T.WebGLRenderer({canvas,context:gl});
-  renderer.shadowMap.enabled=true;
+  renderer.debug.onShaderError=(gpu,program,vertex,fragment)=>{
+    const message=[gpu.getProgramInfoLog(program),gpu.getShaderInfoLog(vertex),gpu.getShaderInfoLog(fragment)].filter(Boolean).join(' | ');
+    diagnostics.shaderErrors.push(message||'Shader link failed');shaderFailed=true;
+    console.error('Dead Zone shader error',message);
+  };
+  renderer.shadowMap.enabled=!compatibility;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.autoClear=false;
   const scene=new T.Scene(), gunScene=new T.Scene(), camera=new T.PerspectiveCamera(62,1,.036,155);
@@ -26,47 +42,28 @@ export function rendererFor(canvas) {
     quad.material=mat;
     renderer.render(quad,ortho);
   }
-  const hdr=!!gl.getExtension('EXT_color_buffer_float');
+  const hdr=!!gl2&&!compatibility&&!!gl.getExtension('EXT_color_buffer_float');
   const makeTarget=(depthBuffer=false,w=1,h=1)=>new T.WebGLRenderTarget(w,h,{
     type:hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer
   });
   const env=makeTarget(false,1536,768);
   const seed=u(field()), bake=pass(shader.skyBake,{field:seed});
-  drawPass(env,bake);
+  if(!compatibility)drawPass(env,bake);
   bake.dispose();
   env.texture.wrapS=T.RepeatWrapping;
   const target=makeTarget(true), mist=makeTarget(), bright=makeTarget(), blur=makeTarget();
-  target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
-  // The shader samples the photos in the same display space as vertex paint.
-  // Procedural textures replace the flat photo samples. Build them once at
-  // startup; anisotropy follows the GPU capability with a safe fallback.
+  if(!compatibility)target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
+  // Pack the procedural maps into one sampler. The unused photo samplers
+  // are no longer loaded; anisotropy follows the device capability.
   let maxAniso=1;
   try{maxAniso=renderer.capabilities.getMaxAnisotropy?.()||1}catch{}
   setMaxAnisotropy(maxAniso);
-  const proc=createProceduralTextures(T,maxAniso);
-  const flat=new T.DataTexture(new Uint8Array([128,128,128,255]),1,1);
-  flat.needsUpdate=true;
-  const procUniform=name=>u(proc[name]||flat);
-  const loader=new T.TextureLoader();
-  function photo(name){
-    const fallback=new T.DataTexture(new Uint8Array([116,116,116,255]),1,1);
-    fallback.needsUpdate=true;
-    const map=u(fallback);
-    loader.load(new URL('../assets/'+name+'.webp',import.meta.url).href,tex=>{
-      tex.wrapS=tex.wrapT=T.RepeatWrapping;
-      map.value=tex;fallback.dispose();
-    },undefined,()=>console.warn('Photo unavailable',name));
-    return map;
-  }
+  const proc=compatibility?null:createProceduralArray(T,maxAniso);
   const uniforms={
-    roadPhoto:photo('road'),wallPhoto:photo('wall'),lightning:u(0),torch:u(false),quality:u(1),
-    procRoad:procUniform('road'),procMud:procUniform('mud'),procGrass:procUniform('grass'),procPaddy:procUniform('paddy'),
-    procLaterite:procUniform('laterite'),procPlaster:procUniform('plaster'),procRoof:procUniform('rooftile'),
-    procShutter:procUniform('shutter'),procPaint:procUniform('paint'),procCloth:procUniform('cloth'),
-    procConcrete:procUniform('concrete'),procGlass:procUniform('glass'),
+    procSurface:u(proc),lightning:u(0),torch:u(false),quality:u(1),
     bloomStrength:u(.81),simpleGrade:u(0),
     time:u(0),field:seed,sky:u(env.texture),
-    concrete:u(weathering(false)),asphalt:u(weathering(true)),
+    concrete:u(compatibility?null:weathering(false)),asphalt:u(compatibility?null:weathering(true)),
     lamps:u([v(-2.59,5.35,-9),v(3.63,5.56,-13.6)]),
     head:u([v(),v()]),beamDir:u(v()),tails:u([v(),v()]),barrel:u(v(4.25,1.1,-6.35)),
     power:u(new T.Vector2(1,1)),flash:u(0),flashPoint:u(v()),
@@ -77,11 +74,19 @@ export function rendererFor(canvas) {
     turn:u(new T.Vector2()),wound:u(0),fog:u(1),rain:u(1)
   };
   function surface(viewModel){
-    return new T.ShaderMaterial({
-      lights:true,
-      uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),...uniforms,viewModel:u(viewModel)},
-      vertexShader:shader.surfaceVertex,fragmentShader:shader.surfaceFragment
+    const material=new T.ShaderMaterial({
+      lights:!compatibility,
+      uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),...uniforms,viewModel:u(viewModel),legacyBoneSize:u(4)},
+      vertexShader:gl2?shader.surfaceVertex:shader.legacySurfaceVertex,fragmentShader:compatibility?shader.safeSurfaceFragment:shader.surfaceFragment
     });
+    if(!gl2)material.onBeforeRender=(_r,_s,_c,_g,object)=>{
+      if(!object.isSkinnedMesh)return;
+      const skeleton=object.skeleton;
+      if(!skeleton.boneTexture)skeleton.computeBoneTexture();
+      material.uniforms.legacyBoneSize.value=skeleton.boneTexture.image.width;
+      material.uniformsNeedUpdate=true;
+    };
+    return material;
   }
   const world=surface(false),weapon=surface(true);
   const sky=new T.Mesh(new T.BoxGeometry(2,2,2),new T.ShaderMaterial({
@@ -89,6 +94,16 @@ export function rendererFor(canvas) {
     depthWrite:false,side:T.BackSide
   }));
   sky.frustumCulled=false; sky.renderOrder=-10; scene.add(sky);
+  function activateCompatibility(reason){
+    compatibility=true;diagnostics.compatibility=true;diagnostics.reason=reason;
+    renderer.shadowMap.enabled=false;
+    for(const mat of [world,weapon]){
+      mat.lights=false;mat.fragmentShader=shader.safeSurfaceFragment;mat.needsUpdate=true;
+    }
+    sky.visible=false;scene.background=new T.Color(0x17292c);
+    for(const light of lights)light.castShadow=false;
+    console.info('Dead Zone compatibility renderer',reason);
+  }
   const mobile=matchMedia('(pointer:coarse)').matches;
   const lights=uniforms.lamps.value.map(pos=>{
     const s=new T.SpotLight(0xc3ffec,1,14,1.061,.5);
@@ -112,7 +127,7 @@ export function rendererFor(canvas) {
   const blurY=pass(shader.blur,{image:u(bright.texture),axis:u(new T.Vector2()),extract:u(false)});
   const finalPass=pass(shader.finish,uniforms);
   const detail=[];
-  let maxPixels,goal,frame=0;
+  let maxPixels,goal,frame=0,checkedTarget=false,checkedDraw=false;
   function quality(level){
     level=Math.max(0,Math.min(2,Number(level)|0));
     uniforms.quality.value=level;
@@ -122,10 +137,10 @@ export function rendererFor(canvas) {
     maxPixels=[395000,mobile?690000:1120000,mobile?1120000:2073600][level];
     goal=maxPixels;
     // Low uses blob contact shades only; Medium/High use real shadow maps.
-    renderer.shadowMap.enabled=profile.shadowMap>0;
+    renderer.shadowMap.enabled=!compatibility&&profile.shadowMap>0;
     for(const light of lights){
       const shadow=light.shadow;
-      light.castShadow=profile.shadowMap>0;
+      light.castShadow=!compatibility&&profile.shadowMap>0;
       shadow.mapSize.setScalar(profile.shadowMap||256);
       if(shadow.camera){shadow.camera.far=profile.shadow==='wide'?24:14;shadow.camera.updateProjectionMatrix()}
       shadow.map?.dispose();shadow.map=null;
@@ -143,7 +158,9 @@ export function rendererFor(canvas) {
     camera.fov=62+clamp(1.28-w/h,0,.94)*22;
     gunCamera.fov=58+clamp(1.1-w/h)*21;
     camera.updateProjectionMatrix(); gunCamera.updateProjectionMatrix();
+    if(compatibility)return;
     target.setSize(width,height);
+    checkedTarget=checkedDraw=false;
     const scale=uniforms.quality.value===0?5:3;
     for(const t of [mist,bright,blur])t.setSize(Math.ceil(width/scale),Math.ceil(height/scale));
     uniforms.pixel.value.set(1/width,1/height);
@@ -153,7 +170,21 @@ export function rendererFor(canvas) {
   addEventListener('resize',size);
   const camRot=new T.Matrix4(), dir=v();
   let samples=0,sum=0;
+  if(compatibility)activateCompatibility(diagnostics.reason);
+  if(shaderFailed&&!compatibility)activateCompatibility('Sky shader failed');
   quality(mobile?1:2);
+  function direct(){
+    renderer.setRenderTarget(null);renderer.clear();
+    renderer.render(scene,camera);
+    renderer.clearDepth();
+    gunCamera.position.copy(camera.position);gunCamera.quaternion.copy(camera.quaternion);
+    renderer.render(gunScene,gunCamera);
+  }
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();diagnostics.contextLost=true;});
+  canvas.addEventListener('webglcontextrestored',()=>{
+    diagnostics.contextLost=false;activateCompatibility('Graphics context restored');size();
+  });
+
   function render(time,realDt) {
     // Adapt after a sustained sample. Ignore start-up and background tab throttling.
     if(realDt>0&&realDt<.23&&time>1.5){
@@ -176,8 +207,15 @@ export function rendererFor(canvas) {
     const tan=1/camera.projectionMatrix.elements[5];
     uniforms.frustum.value.set(tan*camera.aspect,tan);
     uniforms.flashPoint.value.copy(camera.position).addScaledVector(camera.getWorldDirection(dir),.83);
+    if(compatibility){direct();return}
     // Both passes share a colour target. Reserve the first slice of depth for the arms.
     renderer.setRenderTarget(target);
+    if(!checkedTarget){
+      checkedTarget=true;
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+        activateCompatibility('Incomplete HDR framebuffer');direct();return;
+      }
+    }
     renderer.clear();
     if(renderer.shadowMap.enabled&&frame++%[4,2,1][uniforms.quality.value]===0)renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);
@@ -192,6 +230,17 @@ export function rendererFor(canvas) {
     drawPass(bright,blurX);
     drawPass(blur,blurY);
     drawPass(null,finalPass);
+    // Three reports link errors without throwing. Recover in the same frame.
+    if(shaderFailed){activateCompatibility('Full shader failed to link');direct();return}
+    if(!checkedDraw){
+      checkedDraw=true;
+      const error=gl.getError();
+      if(error!==gl.NO_ERROR&&!gl.isContextLost()){
+        diagnostics.drawError=error;
+        activateCompatibility('GPU draw error '+error);direct();
+      }
+    }
+
   }
-  return {renderer,render,quality,detail,scene,gunScene,camera,gunCamera,world,weapon,uniforms,lights,setLamps};
+  return {renderer,render,quality,detail,scene,gunScene,camera,gunCamera,world,weapon,uniforms,lights,setLamps,diagnostics};
 }

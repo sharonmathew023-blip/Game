@@ -1,7 +1,7 @@
 import {opening,objective,start as stand} from './opening.js?v=dz3';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
-import {rendererFor} from './renderer.js?v=dz9';
+import {rendererFor} from './renderer.js?v=dz10';
 import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz10';
 import {createNavigation} from './navigation.js?v=dz2';
 import {zoneAt} from './open-world.js?v=dz3';
@@ -37,6 +37,15 @@ const statusEl=$('status');
 function loading(percent){statusEl.textContent='LOADING '+percent+'%';return new Promise(r=>requestAnimationFrame(()=>r()))}
 await loading(8);
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx;
+window.__dzGraphics=()=>({...ctx.diagnostics});
+const buildLabel=$('buildVer'),buildText=buildLabel.textContent;
+function renderFrame(t,dt){
+  ctx.render(t,dt);
+  if(ctx.diagnostics.compatibility&&buildLabel.textContent===buildText){
+    buildLabel.textContent=buildText+' · COMPAT';
+    buildLabel.title=ctx.diagnostics.reason;
+  }
+}
 await loading(20);
 const areas={};
 areas.openworld=buildArea(ctx,'openworld');await loading(35);
@@ -365,7 +374,7 @@ weaponBtn.onpointerdown=e=>{if(e.pointerType!=='mouse'){e.preventDefault();cycle
 weaponBtn.onclick=e=>{weaponBtn.blur();if(!e.pointerType||e.pointerType==='mouse')cycleGun()};
 window.addEventListener('keydown',e=>{if(e.code==='KeyQ'&&!e.repeat&&running&&hp)cycleGun()});
 const skinMaterial=(base,tint)=>{
-  if(!base||typeof base.clone!=='function')return null;
+  if(!base?.color||typeof base.clone!=='function')return null;
   let copy=null;
   try{copy=base.clone()}catch(error){return null}
   if(!copy||!copy.color||typeof copy.color.setHex!=='function')return null;
@@ -1038,10 +1047,12 @@ function play(on,mouse=false){
     try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
 }
-$('start').onclick=e=>{e.currentTarget.blur();begin()};
+$('identity').addEventListener('submit',e=>{e.preventDefault();if(!$('start').disabled)begin()});
 $('heroName').addEventListener('input',()=>{const err=$('nameErr');if(err){err.hidden=true;err.textContent=''}$('heroName').setAttribute('aria-invalid','false')});
 $('heroName').addEventListener('keydown',e=>{
-  if(e.key==='Enter'||e.code==='Enter'||e.keyCode===13){e.preventDefault();if(!$('start').disabled)begin()}
+  if(!e.isComposing&&(e.key==='Enter'||e.code==='Enter'||e.keyCode===13)){
+    e.preventDefault();if(!$('start').disabled){const form=$('identity');if(form.requestSubmit)form.requestSubmit();else begin()}
+  }
 });
 $('retry').onclick=e=>{
   if($('retry').disabled)return;
@@ -1374,7 +1385,7 @@ function frame(now){
     if(!document.hidden)filmTime+=Math.max(0,elapsed);
     weather(raw,camera.position);film.draw(filmTime);
     window.__dzStats=()=>{const stats=countScene(ctx.scene,street,horde);return {...stats,ok:entityHealth(stats)}};
-    ctx.render(time,elapsed);requestAnimationFrame(frame);return;
+    renderFrame(time,elapsed);requestAnimationFrame(frame);return;
   }
   if(running&&!levelDone)runTime+=real;
   if(!running&&started&&hp<=0&&retryLock>0){
@@ -1510,7 +1521,7 @@ function frame(now){
     hud();drawRadar(now);
   }
   window.__dzStats=()=>{const stats=countScene(ctx.scene,street,horde);return {...stats,ok:entityHealth(stats)}};
-  ctx.render(time,elapsed);
+  renderFrame(time,elapsed);
   requestAnimationFrame(frame);
 }
 await loading(94);

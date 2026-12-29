@@ -14,7 +14,7 @@ list and the registration.
 
 Survive a storm on a ruined city street. Track walkers, runners and tanks by sound. Fire in short bursts and collect the amber-marked ammo boxes. Hold and drag **FIRE** on your phone to track targets while shooting. Kills unlock eight automatic upgrades per run. See [controls and upgrades](street/README.md).
 
-Dead Zone uses the local copy of Three.js and needs a WebGL 2 browser. Classic still loads its dependencies from CDNs.
+Dead Zone uses local Three.js. WebGL 2 enables full graphics. A compatible WebGL 1 device, or a WebGL 2 device that rejects the full shader, uses the simpler compatibility renderer automatically. Classic still loads its dependencies from CDNs. See [the mobile rendering audit](docs/mobile-render-audit.md).
 
 ## Classic
 
