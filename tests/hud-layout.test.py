@@ -107,6 +107,22 @@ def verify(page, width, height, safe, mobile):
                  document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2)))
             .map(([id])=>id)""", rects)
         assert not covered, (tag, "blocked touch targets", covered)
+    for armed in ("melee","gun"):
+        page.evaluate("""kind=>{
+          document.body.classList.add('armed');
+          document.body.classList.toggle('gun-armed',kind==='gun');
+          document.getElementById('weaponGuide').hidden=false;
+          document.getElementById('weaponDistance').textContent='VETTUKATHI · 110 m';
+        }""",armed)
+        ids=CONTROLS+["fire","aim","reload","weaponGuide"]
+        active=page.evaluate("""ids=>Object.fromEntries(ids.flatMap(id=>{
+          const r=document.getElementById(id).getBoundingClientRect();
+          return r.width&&r.height?[[id,{left:r.left,top:r.top,right:r.right,bottom:r.bottom}]]:[]
+        }))""",ids)
+        for (name,a),(other,b) in itertools.combinations(active.items(),2):
+            assert not overlaps(a,b),(tag,armed,name,other,a,b)
+        if mobile: assert "fire" in active,(tag,armed)
+    page.evaluate("document.body.classList.remove('armed','gun-armed');document.getElementById('weaponGuide').hidden=true")
     print("PASS", tag, "mobile" if mobile else "desktop", flush=True)
 
 

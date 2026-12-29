@@ -52,23 +52,37 @@ window.__pixelProbe=kind=>{
   const pixels=()=>{ctx.render(time,0);const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
     gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,p);return p};
   const savedPosition=camera.position.clone(),savedRotation=camera.quaternion.clone(),savedQuality=u.quality.value;
-  const selected=[];
+  const selected=[];let zombiePose=null;
   if(kind==='film'){
     film.draw(14);
     ctx.scene.traverse(o=>{if(o.isMesh&&o.material===ctx.world&&o.visible)selected.push(o)});
+  }else if(kind==='dog'){
+    film.draw(14);const dog=ctx.scene.getObjectByName('Infected street dog');
+    if(!dog||!dog.visible)return {different:0,error:0};selected.push(dog);
   }else if(kind==='map'){
     ctx.quality(1);
     for(const o of street.hard)if(o.isMesh&&o.material===ctx.world&&o.visible)selected.push(o);
   }else if(kind==='zombie'){
-    const actor=horde[0];
-    camera.position.copy(actor.mesh.position).add(new T.Vector3(0,1.35,-3));
-    camera.lookAt(actor.mesh.position.clone().add(new T.Vector3(0,1,0)));
+    const actor=horde.find(a=>a.hp>0&&a.mesh.visible);
+    if(!actor)return {different:0,error:0};
+    // Local spawns can be behind terminal walls. Choose a clear camera
+    // line rather than sampling the back of a solid building.
+    const p=actor.mesh.position;
+    zombiePose=[actor,p.clone()];
+    let found=false;
+    for(let i=0;i<12;i++){
+      const x=p.x+Math.sin(i*Math.PI/6)*3,z=p.z+Math.cos(i*Math.PI/6)*3;
+      if(navigation.clear(x,z,p.x,p.z)){camera.position.set(x,1.35,z);found=true;break}
+    }
+    if(!found){p.set(0,0,-149);camera.position.set(0,1.35,-152)}
+    camera.lookAt(p.clone().add(new T.Vector3(0,1,0)));
     selected.push(actor.mesh);
   }
   const first=pixels();
   for(const o of selected)o.visible=false;
   const second=pixels();
   for(const o of selected)o.visible=true;
+  if(zombiePose)zombiePose[0].mesh.position.copy(zombiePose[1]);
   camera.position.copy(savedPosition);camera.quaternion.copy(savedRotation);
   if(savedQuality!==u.quality.value)ctx.quality(savedQuality);
   let different=0;
@@ -117,8 +131,12 @@ def run():
             page.evaluate("()=>{const g=document.querySelector('canvas').getContext('webgl2')||document.querySelector('canvas').getContext('webgl');for(let i=0;i<16&&g.getError();i++){}}")
             film=page.evaluate("__pixelProbe('film')")
             assert film["different"]>50 and not film["error"],(tag,film)
+            dog=page.evaluate("__pixelProbe('dog')")
+            assert dog["different"]>10 and not dog["error"],(tag,dog)
             page.locator("#skipFilm").tap()
             page.wait_for_function("document.body.classList.contains('playing')",timeout=15000)
+            page.wait_for_function("window.__dzStats?.().hordeVisible>=1",timeout=30000)
+            assert page.evaluate("!!document.querySelector('#weaponGuide').offsetWidth"),tag
             world=page.evaluate("__pixelProbe('map')")
             zombie=page.evaluate("__pixelProbe('zombie')")
             assert world["different"]>50 and not world["error"],(tag,world)

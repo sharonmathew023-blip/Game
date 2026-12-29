@@ -2,7 +2,7 @@
 // A 25 cm grid leaves room for a 52 cm-wide agent in narrow doors and lanes.
 const RIGHT=1,LEFT=2,DOWN=4,UP=8,DR=16,UL=32,DL=64,UR=128;
 
-export function createNavigation(bounds,obstacles,{step=.25,clearance=.26,refreshMs=180}={}){
+export function createNavigation(bounds,obstacles,{step=.25,clearance=.26,refreshMs=180,goalSteps=Infinity}={}){
   const {xMin,xMax,zMin,zMax}=bounds;
   if(![xMin,xMax,zMin,zMax,step].every(Number.isFinite)||xMax<=xMin||zMax<=zMin||step<=0)
     throw new Error('Invalid navigation bounds');
@@ -182,7 +182,7 @@ export function createNavigation(bounds,obstacles,{step=.25,clearance=.26,refres
     if(clear(p.x,p.z,x,p.z))p.x=x;
     if(clear(p.x,p.z,p.x,z))p.z=z;
   }
-  const field=createField();
+  const field=createField(goalSteps);
   return {cols,rows,total,blocked,links,cell,xAt,zAt,clear,place,move,
     update:field.update,target:field.target,resetGoal:field.resetGoal,distance:field.distance,
     forkGoal:maxSteps=>createField(maxSteps),

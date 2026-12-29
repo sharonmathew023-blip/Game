@@ -1,10 +1,10 @@
-import {opening,objective,start as stand} from './opening.js?v=dz3';
+import {opening,objective,start as stand} from './opening.js?v=dz4';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
 import {rendererFor} from './renderer.js?v=dz10';
-import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz10';
-import {createNavigation} from './navigation.js?v=dz2';
-import {zoneAt} from './open-world.js?v=dz3';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz11';
+import {createNavigation} from './navigation.js?v=dz3';
+import {zoneAt} from './open-world.js?v=dz4';
 import {LOOT} from './traffic.js?v=dz3';
 import {zombie,loadModels} from './models.js?v=dz7';
 import {ragdolls} from './ragdolls.js?v=dz1';
@@ -15,8 +15,11 @@ import {storm} from './storm.js?v=dz8';
 import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
 import {spread,refillMagazine} from './ballistics.js';
-import {entry,profiles} from './spawns.js?v=dz3';
-import {streetAudio} from './audio.js?v=dz13';
+import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer} from './spawns.js?v=dz4';
+import {safeWorld} from './world-layout.js?v=dz1';
+import {companion} from './companion.js?v=dz1';
+import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz1';
+import {streetAudio} from './audio.js?v=dz14';
 import {controls} from './controls.js?v=dz5';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
@@ -27,7 +30,7 @@ import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,p
 import {settingsFrom,saveSettings} from './settings.js?v=dz4';
 import {qualityProfile,nextAdaptiveLevel,isLowFps} from './quality.js?v=dz1';
 import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
-import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz1';
+import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz2';
 import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './hints.js?v=dz1';
 import {countScene,entityHealth} from './scene-check.js?v=dz1';
 import {validateHeroName} from './name-entry.js?v=dz1';
@@ -96,11 +99,12 @@ const models=await loadModels();
 await loading(64);
 const bodies=ragdolls(ctx.scene);
 const BOSS_INDEX=8;
-const horde=['walker','walker','runner','walker','tank','walker','runner','walker','boss'].map((kind,i)=>{
+const horde=['walker','walker','runner','walker','tank','walker','runner','walker','boss','walker','runner','tank','walker','runner','walker'].map((kind,i)=>{
   const source=kind==='boss'?'tank':kind;
   return models[source]?zombie(ctx,street,i,kind,models[source]):Object.assign(infected(ctx,street,i),{kind});
 });
 
+const dog=companion(ctx),equipment=storyKit(ctx);
 await loading(80);
 const savedSettings=settingsFrom(localStorage);
 let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity,radarEnabled=savedSettings.radar;
@@ -157,6 +161,7 @@ saveProfile(localStorage,profile);
 let best={wave:profile.bestWave,kills:profile.bestKills};
 let mode='openworld',levelId=1,chosen=null,stars=profile.stars,levelDone=false;
 let film=null,filmTime=0,hero={name:'',sex:'male'},checkpoint=null;
+let collected=[],equipped=null,spawnWait=0,noise=0,swing=0;
 const saveKey='dz-story-opening-1';
 try{
   const data=JSON.parse(localStorage.getItem(saveKey));
@@ -165,7 +170,7 @@ try{
   }
 }catch{}
 function saveStory(){
-  checkpoint={...hero,x:player.x,z:player.z,yaw};
+  checkpoint={...hero,x:player.x,z:player.z,yaw,collected:[...collected],equipped,ammo,reserve};
   try{localStorage.setItem(saveKey,JSON.stringify(checkpoint))}catch{}
 }
 let worldZone=null,zoneTimer=0,petrolCans=0;
@@ -259,7 +264,7 @@ function renderHintCard(){
 }
 function showHintCard(){
   if(!weaponHints||mapState.open||film)return;
-  hintCard=nextHint({weaponHints},hintDismissed);
+  hintCard=null; // Live weapon distance replaces the old, static hint card.
   if(!hintCard){$('hintCard').hidden=true;return}
   renderHintCard();
 }
@@ -268,7 +273,7 @@ $('hintDismiss').onclick=e=>{
   if(hintCard){hintDismissed=dismissHint(localStorage,hintCard.id,hintDismissed);sound.click(1.1)}
   hintCard=null;$('hintCard').hidden=true;
 };
-$('hintMapBtn').onclick=e=>{e.currentTarget.blur();if(hintCard)openMap(hintCard)};
+$('hintMapBtn').onclick=e=>{e.currentTarget.blur();$('hintCard').hidden=true};
 function renderMap(){
   const canvasEl=$('mapCanvas'),g=canvasEl.getContext('2d');
   if(!g)return;
@@ -524,6 +529,7 @@ function beginWave(n){
 // session item for a later survival mechanic; it never alters campaign progress.
 function interactTraffic(){
   if(!running||shopOpen||!street.traffic)return;
+  const next=nextWeapon(collected);if(pickupInReach(player,next,ensureNavigation().clear)){collectWeapon(next);return}
   const item=street.traffic.nearestLoot(player,ensureNavigation().clear);
   if(!item)return;
   if((item.type==='ammo'&&reserve>=144)||(item.type==='bandage'&&hp>=100)||(item.type==='battery'&&battery>=100)){
@@ -548,8 +554,9 @@ function updateTraffic(real){
   if(shopOpen){btn.hidden=warning.hidden=true;return}
   warning.hidden=!status;if(status)updateLabel('trafficWarning',status);
   const item=traffic.nearestLoot(player,ensureNavigation().clear);
-  btn.hidden=!item;
-  if(item)updateLabel('trafficLootLabel',LOOT[item.type].label);
+  const next=nextWeapon(collected),near=pickupInReach(player,next,ensureNavigation().clear);
+  btn.hidden=!item&&!near;
+  if(near)updateLabel('trafficLootLabel',next.name);else if(item)updateLabel('trafficLootLabel',LOOT[item.type].label);
 }
 function reset(){
   street.traffic?.reset();petrolCans=0;
@@ -580,13 +587,15 @@ function reset(){
   u.wound.value=u.flash.value=0;
   for(const w of Object.values(weapons))w.reset();
   sound.reset();fx.reset();
-  // Fixed story encounters, no wave timer or gun unlocks.
-  const encounters=[[0,-144],[-4,-107],[3,-72],[1,-35],[-2,-92]];
-  for(const [i,a] of horde.entries()){
-    const spot=encounters[i];
-    if(spot)spawn(a,...spot);
-    else{a.hp=0;a.mesh.visible=a.shade.visible=false}
-  }
+  // A menu preview actor is never part of the playable population.
+  for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
+  if(!started&&!checkpoint)spawn(horde[0],0,-144);
+  spawnWait=.25;noise=swing=0;
+  const legacy=checkpoint&&!Array.isArray(checkpoint.collected)&&Math.hypot(player.x-stand.x,player.z-stand.z)>22;
+  collected=Array.isArray(checkpoint?.collected)?checkpoint.collected.filter(id=>STORY_WEAPONS.some(w=>w.id===id)):legacy?['iron-rod']:[];
+  equipped=collected.includes(checkpoint?.equipped)?checkpoint.equipped:legacy?'iron-rod':null;
+  setStoryWeapon(equipped,true);
+  dog.reset(player,ensureNavigation());equipment.root.visible=false;
   street.updateVisibility(player,u.quality.value,true);
 
 }
@@ -999,10 +1008,14 @@ $('friendAdd').onclick=async e=>{
 function play(on,mouse=false){
   if(film||on&&levelDone)return;
   if(on&&(!started||!hp)){reset()}
+  if(on&&!started){for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}spawnWait=.15}
   running=on;started=true;
+  if(on){dog.root.visible=true;equipment.root.visible=true}
+  else {$('dogWarn').hidden=true;$('weaponGuide').hidden=true}
   document.body.classList.toggle('started',started);
   $('settings').hidden=true;$('levels').hidden=true;$('complete').hidden=true;
   if(on)saveStory();
+  else if(hp>0)saveStory();
   if(on)showHintCard();else $('hintCard').hidden=true;
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
@@ -1061,7 +1074,7 @@ $('retry').onclick=e=>{
   play(true);
 };
 function refill(){
-  if(mode==='openworld')return;
+  if(mode==='openworld'&&!GUNS[equipped])return;
   if(running&&reserve>0&&ammo<stats.mag&&!reload){reload=stats.reloadTime;sound.click(.72)}
 }
 
@@ -1084,11 +1097,12 @@ function registerKill(a,head){
   score+=points;
   addFloat('+'+points,at.setY(a.kind==='boss'?2.75:a.kind==='tank'?1.95:1.68),head?'#ffb45d':'#fff6e4');
   sound.thud();
+  if(mode==='openworld')spawnWait=max(spawnWait,4.5);
   kills++;if(a.kind==='boss')bossKills++;
   kit.points++;
   recordBest();
   const fresh=GUN_ORDER.find(id=>unlockedGun(id,wave,kills)&&!unlockedGun(id,wave,kills-1));
-  if(fresh){
+  if(fresh&&mode!=='openworld'){
     $('reward').textContent=GUNS[fresh].name+' unlocked';
     $('effect').textContent='Tap the gun button to switch';
     notice=2.5;
@@ -1098,7 +1112,7 @@ function registerKill(a,head){
     if(breakTimer<0&&waveCleared())slowTimer=.5;
   }
   fx.stamp(a.mesh.position.clone().setY(.025),v(0,1,0),true,1.6);
-  const upgrade=award(kit,kills);
+  const upgrade=mode==='openworld'?null:award(kit,kills);
   if(upgrade){
     stats=gunStats(gunId,kit);
     if(upgrade.stats.capacity){ammo=stats.mag;reload=0}
@@ -1217,7 +1231,7 @@ function destroyBarrel(barrel){
 // its solid geometry changes; spread large floods across multiple frames.
 function ensureNavigation(){
   if(navDirty||navArea!==street){
-    navigation=createNavigation(street.bounds,[...street.obstacles,...(street.navObstacles||[])]);
+    navigation=createNavigation(street.bounds,[...street.obstacles,...(street.navObstacles||[])],{step:.4,goalSteps:115});
     navArea=street;navDirty=false;
     for(const alarm of street.traffic?.active||[])alarm.field=null;
     for(const a of horde)if(a.navPlaced===false)a.navPlaced=null;
@@ -1239,9 +1253,76 @@ function navigate(now){
     a.navPlaced=navigation.place(a.mesh.position);
   }
 }
+function populateWorld(dt){
+  let alive=horde.filter(a=>a.hp>0);
+  const target=worldPopulation(zoneAt(player.x,player.z)?.id,u.quality.value);
+  const cap=[6,10,14][u.quality.value]??10;
+  for(const a of alive){
+    const p=a.mesh.position,d=hypot(p.x-player.x,p.z-player.z);
+    if(d>40||safeWorld(p.x,p.z)||(alive.length>cap&&hiddenFromPlayer(p.x,p.z,player,yaw,navigation.clear))){
+      a.hp=0;a.mesh.visible=a.shade.visible=false;alive=alive.filter(b=>b!==a);
+    }
+  }
+  if(alive.length>cap){
+    alive.sort((a,b)=>hypot(b.mesh.position.x-player.x,b.mesh.position.z-player.z)-hypot(a.mesh.position.x-player.x,a.mesh.position.z-player.z));
+    while(alive.length>cap){const a=alive.shift();a.hp=0;a.mesh.visible=a.shade.visible=false}
+  }
+  spawnWait-=dt;
+  if(spawnWait>0||alive.length>=target||safeWorld(player.x,player.z))return;
+  const spot=localEntry(player,yaw,street.bounds,navigation,horde,safeWorld);
+  if(!spot){spawnWait=.65;return}
+  const kind=Math.random()<(noise>0?.46:.24)?'runner':Math.random()<.22?'tank':'walker';
+  const actor=horde.find(a=>a.hp<=0&&a.kind===kind)||horde.find(a=>a.hp<=0&&a.kind!=='boss');
+  if(actor){spawn(actor,...spot);spawnWait=alive.length<2?.5:alive.length<target-1?1.2:3.8+Math.random()*3}
+}
+function setStoryWeapon(id,restore=false){
+  equipped=id;const w=STORY_WEAPONS.find(a=>a.id===id),firearm=!!GUNS[id];
+  document.body.classList.toggle('armed',!!w);document.body.classList.toggle('gun-armed',firearm);
+  ctx.gunScene.visible=!!w;
+  for(const g of Object.values(weapons))g.gun.visible=false;
+  if(firearm){
+    selectGun(id,true);
+    ammo=restore&&Number.isFinite(checkpoint?.ammo)?clamp(checkpoint.ammo,0,stats.mag):w.ammo;
+    reserve=restore&&Number.isFinite(checkpoint?.reserve)?clamp(checkpoint.reserve,0,144):Math.min(144,w.reserve+(reserve||0));
+  }else {ammo=0;reserve=restore&&Number.isFinite(checkpoint?.reserve)?clamp(checkpoint.reserve,0,144):reserve||0}
+  reload=fireDelay=0;
+  updateLabel('belongings',w?w.name:'BAG · PHONE');
+  updateLabel('fireLabel',firearm?'FIRE':'HIT');
+}
+function collectWeapon(w){
+  if(!w||collected.includes(w.id))return;
+  collected.push(w.id);setStoryWeapon(w.id);
+  $('reward').textContent=w.name+' FOUND';$('effect').textContent='Equipped · keep moving';notice=2.6;sound.click(1.4);
+  saveStory();$('trafficLoot').hidden=true;
+}
+function updateWeaponGuide(){
+  const w=nextWeapon(collected),el=$('weaponGuide');
+  el.hidden=!weaponHints||!w;
+  if(!w)return;
+  const dx=w.x-player.x,dz=w.z-player.z,c=Math.cos(yaw),s=Math.sin(yaw);
+  const a=Math.atan2(dx*c-dz*s,-(dx*s+dz*c));
+  $('weaponDirection').style.transform='rotate('+a+'rad)';
+  updateLabel('weaponDistance',w.name+' · '+formatDistance(hypot(dx,dz)));
+}
+function meleeHit(){
+  fireDelay=.65;swing=1;noise=1.4;shots++;sound.smack();
+  const def=STORY_WEAPONS.find(w=>w.id===equipped);
+  let victim=null,nearest=2.4;
+  for(const a of horde){
+    if(a.hp<=0)continue;
+    const p=a.mesh.position,dx=p.x-player.x,dz=p.z-player.z,d=hypot(dx,dz);
+    if(d<nearest&&(-dx*Math.sin(yaw)-dz*Math.cos(yaw))>d*.45&&navigation.clear(player.x,player.z,p.x,p.z)){
+      victim=a;nearest=d;
+    }
+  }
+  if(!victim)return;
+  victim.hp=max(0,victim.hp-def.damage);victim.flinch=1;hit=.2;hitType=victim.hp?'hit':'kill';hitShots++;
+  fx.burst(victim.mesh.position.clone().setY(1),true);
+  if(!victim.hp){spawnWait=max(spawnWait,5);ray.ray.direction.set(-Math.sin(yaw),0,-Math.cos(yaw));registerKill(victim,false)}
+}
 function animateWalker(a,dt){
   const p=a.mesh.position;
-  if(a.hp>0&&hypot(p.x-player.x,p.z-player.z)>23)return;
+  if(a.hp>0&&hypot(p.x-player.x,p.z-player.z)>40)return;
   if(a.hp<=0){
     a.fall+=dt;
     return;
@@ -1263,16 +1344,17 @@ function animateWalker(a,dt){
   const goal=car?.point||player,goalDirect=car?navigation.clear(p.x,p.z,goal.x,goal.z):direct;
   const goalDistance=car?hypot(goal.x-p.x,goal.z-p.z):d;
   if(car&&goalDistance<=1.05)a.mesh.rotation.y=Math.atan2(car.x-p.x,car.z-p.z);
-  if(running&&a.navPlaced&&(goalDistance>1.05||!goalDirect)){
+  if(running&&a.navPlaced&&!safeWorld(player.x,player.z)&&(goalDistance>1.05||!goalDirect)){
     const target=car?(car.field?.target(p,goal,goalDirect)||(goalDirect?goal:null)||navigation.target(p,player,direct)):navigation.target(p,player,direct);
     if(target){
       const dx=target.x-p.x,dz=target.z-p.z,l=hypot(dx,dz);
       if(l>.001){
-        const pace=min(l,(a.crawl?.45:a.speed)*dt*(1+.32*sin(a.phase))*(1-a.flinch));
+        const pace=min(l,(a.crawl?.45:a.speed*(a.kind==='runner'&&noise>0?1.3:1))*dt*(1+.32*sin(a.phase))*(1-a.flinch));
         const vx=dx/l,vz=dz/l;
         a.mesh.rotation.y=Math.atan2(dx,dz);
         const beforeX=p.x,beforeZ=p.z;
         navigation.move(p,vx*pace,vz*pace);
+        if(safeWorld(p.x,p.z)){p.x=beforeX;p.z=beforeZ}
         moving=hypot(p.x-beforeX,p.z-beforeZ)>.0001;
         // Keep the familiar crowd spacing, but sweep each displacement too.
         // Never push an infected backwards through a narrow doorway.
@@ -1282,13 +1364,13 @@ function animateWalker(a,dt){
           if(sep>=.74)continue;
           let sx=(p.x-q.x)*(.74-sep)*dt*6/sep,sz=(p.z-q.z)*(.74-sep)*dt*6/sep;
           const back=min(0,sx*vx+sz*vz);sx-=back*vx;sz-=back*vz;
-          navigation.move(p,sx,sz,false);
+          const ox=p.x,oz=p.z;navigation.move(p,sx,sz,false);if(safeWorld(p.x,p.z)){p.x=ox;p.z=oz}
         }
       }
     }
-  }else if(running&&direct&&d<=1.35&&!a.cool&&!deadTime){
+  }else if(running&&!safeWorld(player.x,player.z)&&direct&&d<=1.35&&!a.cool&&!deadTime){
     fromX=p.x;fromZ=p.z;damageTimer=1.05;
-    const before=hp;hp=takeDamage(kit,hp,Math.round((a.crawl?7:profiles[a.kind].damage)*a.bite));hpLost+=before-hp;a.cool=1.35;deadTime=.58;sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);
+    const before=hp;hp=takeDamage(kit,hp,Math.round((a.crawl?7:profiles[a.kind].damage)*a.bite));hpLost+=before-hp;a.cool=a.kind==='tank'?2.15:1.35;deadTime=.58;if(a.kind==='tank')navigation.move(player,x/d*.65,z/d*.65);sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);
   }
   a.pose(time,moving?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
 }
@@ -1320,8 +1402,8 @@ function drawRadar(now){
     const dx=a.mesh.position.x-player.x,dz=a.mesh.position.z-player.z;
     if(dx*dx+dz*dz>range*range)continue;
     const [x,y]=radarOffset(dx,dz,c,s);
-    g.beginPath();g.arc(C+x*R/range,C+y*R/range,a.kind==='boss'?7:5,0,Math.PI*2);
-    g.fillStyle=a.kind==='boss'?'#ffb45d':'#ff725e';g.fill();
+    g.beginPath();g.arc(C+x*R/range,C+y*R/range,a.kind==='boss'||a.kind==='tank'?7:5,0,Math.PI*2);
+    g.fillStyle=a.kind==='boss'||a.kind==='tank'?'#ffb45d':a.kind==='runner'?'#ffdf7e':'#ff725e';g.fill();
   }
   g.beginPath();g.moveTo(C,C-10);g.lineTo(C+7,C+7);g.lineTo(C,C+4);g.lineTo(C-7,C+7);g.closePath();
   g.fillStyle='#f5fffa';g.fill();
@@ -1346,7 +1428,7 @@ function hud(){
   if(waveVisible)updateLabel('wave','WAVE '+wave);
   if(mode==='level'&&chosen)updateLabel('objective','L'+chosen.id+' · WAVE '+min(wave,chosen.waves)+'/'+chosen.waves+' · ★ '+goalText(chosen.two));
   else if(mode==='daily')updateLabel('objective','DAILY · TARGET '+daily.target+' · '+score+'/'+daily.target);
-  else if(mode==='openworld'){updateLabel('next',(worldZone?.name||'KSRTC Bus Stand').toUpperCase()+' · TIME IS SHORT');updateLabel('objective',objective)}
+  else if(mode==='openworld'){updateLabel('next',(worldZone?.name||'KSRTC Bus Stand').toUpperCase()+' · TIME IS SHORT');updateLabel('objective',objective+' · '+formatDistance(objectiveDistance(player,OBJECTIVE)))}
   else updateLabel('objective','ENDLESS · BEST WAVE '+(best.wave||'—'));
   if(hintCard&&!$('hintCard').hidden)updateLabel('hintDist',formatDistance(hintDistance(player,hintCard)));
   updateLabel('hp',hp);
@@ -1393,8 +1475,8 @@ function frame(now){
     if(retryLock<=0)$('retry').disabled=false;
   }
   const active=running?dt:0;
-  const {dx,dy,x,z,sprint,crouch}=input.sample(active,true);
-  const fire=false,zoom=false;
+  const {dx,dy,x,z,sprint,crouch,fire:held,aim:aimHeld}=input.sample(active,true);
+  const fire=running&&!!equipped&&held,zoom=running&&!!GUNS[equipped]&&aimHeld;
   // Resolve the current look direction before raycasting even during a burst.
   aim+=((zoom?1:0)-aim)*(1-Math.exp(-dt*16));
   const sens=1-.5*aim;
@@ -1471,6 +1553,14 @@ function frame(now){
       }
     }
     navigate(now);
+    if(mode==='openworld'){
+      noise=Math.max(0,noise-active);
+      if(sprint&&speed>1.5)noise=2;
+      populateWorld(active);
+      const next=nextWeapon(collected);
+      $('dogWarn').hidden=!dog.update(active,player,navigation,horde,next||OBJECTIVE,sound,yaw);
+      if(pickupInReach(player,next,navigation.clear,.95))collectWeapon(next);
+    }
     for(const crate of street.supplies){
       if(!crate.visible){crate.userData.wait-=active;crate.visible=crate.userData.wait<=0;continue}
       if((reserve>=144&&battery>70&&hp>85)||Math.hypot(player.x-crate.position.x,player.z-crate.position.z)>1.28)continue;
@@ -1484,10 +1574,16 @@ function frame(now){
   for(const a of horde)animateWalker(a,running?dt:dt*.36);
   if(!hp&&running)play(false);
   const radius=spread(aim,speed,stance,heat);
-  if(mode!=='openworld'&&running&&fire&&ammo>0&&!reload&&fireDelay<=0){
+  if(running&&fire&&GUNS[equipped]&&ammo>0&&!reload&&fireDelay<=0){
+    noise=5;
     for(const a of horde)a.mesh.updateMatrixWorld();
     shoot(radius);
   }
+  if(running&&fire&&!GUNS[equipped]&&equipped&&fireDelay<=0)meleeHit();
+  swing=Math.max(0,swing-active*2.4);
+  ctx.gunScene.visible=started&&!!equipped;
+  equipment.update(player,collected,equipped,time,swing,weaponHints);
+  if(running)updateWeaponGuide();
   bodies.update(active);
   for(const w of Object.values(weapons))w.physics(active,sound);
   gun.move(time,step,reduceMotion?0:stride,clamp(fireDelay/stats.interval),reload/stats.reloadTime,aim,

@@ -2,8 +2,9 @@
 // of war and touch picking. Drawing uses a plain 2D canvas, separate from the
 // enemy radar and without any WebGL pass.
 
-export const MAP_BOUNDS={xMin:-32,xMax:32,zMin:-170,zMax:10};
-export const CANAL_Z=-32;
+import {WORLD_BOUNDS,CANAL_Z,PAVED_ROADS,SIDE_PATHS,NEW_PLACES} from './world-layout.js?v=dz1';
+export const MAP_BOUNDS=WORLD_BOUNDS;
+export {CANAL_Z};
 export const FOG_CELL=6;
 export const OBJECTIVE={id:'hero-veedu',x:-12.4,z:-39.6,name:'Hero Veedu',ml:'ഹീറോ വീട്'};
 
@@ -22,21 +23,11 @@ export const MAP_PLACES=[
   {id:'east-shortcut',name:'East Shortcut',ml:'കിഴക്കൻ ഇടവഴി',x:21,z:-79,type:'road'},
   {id:'main-bridge',name:'Thodu Bridge',ml:'തോട് പാലം',x:0,z:CANAL_Z,type:'bridge'},
   {id:'west-bridge',name:'Thodu Bridge',ml:'തോട് പാലം',x:-21,z:CANAL_Z,type:'bridge'},
-  {id:'east-bridge',name:'Thodu Bridge',ml:'തോട് പാലം',x:21,z:CANAL_Z,type:'bridge'}
+  {id:'east-bridge',name:'Thodu Bridge',ml:'തോട് പാലം',x:21,z:CANAL_Z,type:'bridge'},
+  ...NEW_PLACES
 ];
 
-export const MAP_ROADS=[
-  {x:0,z:-80,w:7.6,d:180,type:'main'},
-  {x:0,z:-83,w:61,d:6.4,type:'lane'},
-  {x:0,z:-132,w:50,d:5.8,type:'lane'},
-  {x:0,z:-147,w:48,d:27,type:'yard'},
-  {x:-21,z:-79,w:2.8,d:146,type:'lane'},
-  {x:21,z:-79,w:2.8,d:146,type:'lane'},
-  ...[-12,-25,-48,-61,-110,-145].map(z=>({x:0,z,w:44,d:2.7,type:'lane'})),
-  {x:-21,z:CANAL_Z,w:3.4,d:4.4,type:'bridge'},
-  {x:0,z:CANAL_Z,w:7.6,d:4.4,type:'bridge'},
-  {x:21,z:CANAL_Z,w:3.4,d:4.4,type:'bridge'}
-];
+export const MAP_ROADS=[...SIDE_PATHS,...PAVED_ROADS];
 
 export const MAP_LEGEND=[
   {ml:'പ്രധാന റോഡ്',en:'Main road',color:'#c9c3ad'},
@@ -137,13 +128,20 @@ export function applyFogCode(fog,code){
 export function loadFog(storage){
   const fog=createFog();
   try{
-    const code=storage.getItem('dz-map-fog');
+    const code=storage.getItem('dz-map-fog-v2');
     if(code)applyFogCode(fog,code);
+    else {
+      const old=applyFogCode(createFog({xMin:-32,xMax:32,zMin:-170,zMax:10}),storage.getItem('dz-map-fog'));
+      for(let i=0;i<old.visited.length;i++)if(old.visited[i]){
+        const x=old.bounds.xMin+(i%old.cols+.5)*FOG_CELL,z=old.bounds.zMin+(Math.floor(i/old.cols)+.5)*FOG_CELL;
+        markVisited(fog,x,z,FOG_CELL);
+      }
+    }
   }catch{}
   return fog;
 }
 export function saveFog(storage,fog){
-  try{storage.setItem('dz-map-fog',fogCode(fog))}catch{}
+  try{storage.setItem('dz-map-fog-v2',fogCode(fog))}catch{}
 }
 export function resetFog(fog){
   fog.visited.fill(0);
@@ -159,7 +157,7 @@ export function drawMap(g,width,height,state){
   g.fillStyle='#0a1513';g.fillRect(0,0,width,height);
   g.fillStyle='#12211b';g.fillRect(t.pad,t.pad,width-t.pad*2,height-t.pad*2);
   // River (thodu).
-  const cy=t.y(CANAL_Z),th=Math.max(5,(6.8)*t.sz);
+  const cy=t.y(CANAL_Z),th=Math.max(5,(3.4)*t.sz);
   g.fillStyle='#1d4d48';g.fillRect(t.pad,cy-th/2,width-t.pad*2,th);
   g.strokeStyle='#3c7f72';g.lineWidth=1;g.strokeRect(t.pad+.5,cy-th/2+.5,width-t.pad*2-1,th-1);
   // Roads.
@@ -169,12 +167,12 @@ export function drawMap(g,width,height,state){
     g.fillRect(x,y,w,h);
     if(r.type==='main'){
       g.strokeStyle='rgba(230,226,200,.5)';g.lineWidth=1;g.setLineDash([5,5]);
-      g.beginPath();g.moveTo(t.x(0),t.y(-166));g.lineTo(t.x(0),t.y(6));g.stroke();g.setLineDash([]);
+      g.beginPath();g.moveTo(t.x(0),t.y(MAP_BOUNDS.zMin+4));g.lineTo(t.x(0),t.y(MAP_BOUNDS.zMax-4));g.stroke();g.setLineDash([]);
     }
   }
   // Building blocks as subtle blocks.
   g.fillStyle='#1d2d27';
-  for(const b of [[-13,-17,10,12],[13,-17,10,12],[-13,-43,10,12],[13,-43,10,12],[-9,-66,5,8],[9,-66,5,8],[-9,-75,5,8],[9,-75,5,8],[-9,-96,5,8],[9,-96,5,8],[-9,-106,5,8],[9,-106,5,8],[-8.3,-6,4,6],[15.8,-165,6,4]]){
+  for(const b of [[-13,-17,10,12],[13,-17,10,12],[-13,-43,10,12],[13,-43,10,12],[-9,-66,5,8],[9,-66,5,8],[-9,-75,5,8],[9,-75,5,8],[-9,-96,5,8],[9,-96,5,8],[-9,-106,5,8],[9,-106,5,8],[-34,-48,8,11],[34,-109,5.5,4.5],[-13,22,8,8],[13,22,8,8],[-8.3,-6,4,6],[15.8,-165,6,4]]){
     g.fillRect(t.x(b[0]-b[2]/2),t.y(b[1]-b[3]/2),b[2]*t.sx,b[3]*t.sz);
   }
   // Fog of war: unvisited cells stay dim.

@@ -476,20 +476,20 @@ test('blocked spawns are corrected once and destroyed barrels do not block a fre
   assert.equal(nav.clear(0,0),false);
 });
 
-test('open world has exact 64 × 180 metre bounds and seamless zone detection',async()=>{
+test('open world has exact 96 × 260 metre bounds and seamless zone detection',async()=>{
   const {OPEN_WORLD,OPEN_WORLD_ZONES,zoneAt,surfaceGrip}=await import('../street/open-world.js');
   const b=OPEN_WORLD.bounds;
-  assert.equal(b.xMax-b.xMin,64);
-  assert.equal(b.zMax-b.zMin,180);
-  assert.deepEqual(OPEN_WORLD_ZONES.map(z=>z.id),['village','town','busstand']);
+  assert.equal(b.xMax-b.xMin,96);
+  assert.equal(b.zMax-b.zMin,260);
+  assert.equal(OPEN_WORLD_ZONES.length,8);
   assert.equal(zoneAt(0,0).id,'village');
   assert.equal(zoneAt(-28,-54.99).id,'village');
   assert.equal(zoneAt(19,-55).id,'town');
   assert.equal(zoneAt(0,-114.99).id,'town');
   assert.equal(zoneAt(0,-115).id,'busstand');
   assert.equal(zoneAt(32,-170).id,'busstand');
-  assert.equal(zoneAt(-32.01,0),null);
-  assert.equal(zoneAt(0,-170.01),null);
+  assert.equal(zoneAt(-48.01,0),null);
+  assert.equal(zoneAt(0,-190.01),null);
   assert.equal(surfaceGrip(0,-51),1);
   assert.ok(surfaceGrip(-21,-51)<1,'unpaved side path must slow movement');
   const {AREA_ORDER}=await import('../street/kerala.js');
@@ -507,8 +507,8 @@ test('built open world connects village to terminal, both side paths and compoun
     const {buildArea}=await import('../street/kerala.js');
     const ctx={scene:new Scene(),world:new MeshBasicMaterial(),uniforms:{barrel:{value:new Vector3()},lamps:{value:[new Vector3(),new Vector3()]}},detail:[]};
     const map=buildArea(ctx,'openworld');
-    assert.equal(map.sectors.length,9);
-    assert.equal(map.supplies.length,7);assert.equal(map.barrels.length,3);
+    assert.equal(map.sectors.length,13);
+    assert.equal(map.supplies.length,12);assert.equal(map.barrels.length,3);
     assert.ok(map.instanceTrees>=40);
     assert.ok(map.vehicles.filter(v=>v.kind==='bus').length>=3);
     const names=map.features.map(f=>f.id);
@@ -516,7 +516,7 @@ test('built open world connects village to terminal, both side paths and compoun
       assert.ok(names.includes(name),name+' is missing');
     const nav=createNavigation(map.bounds,map.obstacles);
     flood(nav,{x:0,z:0});
-    assert.equal(nav.total,185297);
+    assert.equal(nav.total,400785);
     assert.equal(nav.clear(0,0,0,-160),false,'traffic jam must break the direct main road');
     assert.ok(nav.distance(0,-165)>0,'reachable terminal interior');
     for(const x of [-21,21]){
@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v19'/);
+  assert.match(sw,/const VERSION='dz-v20'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1031,11 +1031,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz44',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz45',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz44'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz45'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1116,7 +1116,7 @@ test('map shows places, roads, bridges and a Malayalam and English legend',async
   for(const id of ['busstand','town','village','hero-veedu','chayakkada','pharmacy','main-road','west-shortcut','east-shortcut','main-bridge','west-bridge','east-bridge'])
     assert.ok(ids.includes(id),id+' missing from map');
   assert.ok(M.MAP_ROADS.some(r=>r.type==='main'));
-  assert.ok(M.MAP_ROADS.filter(r=>r.type==='bridge').length===3);
+  assert.ok(M.MAP_ROADS.filter(r=>r.type==='bridge').length===5);
   assert.ok(M.MAP_ROADS.filter(r=>r.type==='lane').length>=8);
   const malayalam=/[\u0D00-\u0D7F]/;
   for(const item of M.MAP_LEGEND){
@@ -1233,9 +1233,9 @@ test('weapon hint toggles and dismissals save for guest players',async()=>{
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   for(const id of ['hintCard','hintIcon','hintTitle','hintPlace','hintTip','hintDist','hintMapBtn','hintDismiss','hints-toggle','markers-toggle'])assert.match(html,new RegExp('id="'+id+'"'),id);
-  assert.match(html,/Map il kaanuka/);
+  assert.match(html,/id="weaponDistance"/);
   assert.match(main,/dismissHint\(localStorage/);
-  assert.match(main,/openMap\(hintCard\)/);
+  assert.match(main,/function updateWeaponGuide/);
   assert.match(main,/weaponHints,mapMarkers/);
   assert.match(main,/if\(on\)showHintCard\(\)/);
   assert.match(html,/#hintCard\{[^}]*pointer-events:auto/);
@@ -1262,10 +1262,12 @@ test('model LOD switches at 25 m and open-world sectors show the right version',
   let nearDetail=0,farSimple=0;
   for(const s of map.sectors){
     if(!s.lodTrees)continue;
-    const distance=Math.max(0,s.lo-0,0-s.hi);
+    const zDistance=Math.max(0,s.lo-0,0-s.hi);
     for(const tree of s.lodTrees){
+      const distance=Math.hypot(zDistance,Math.max(0,tree.xMin,-tree.xMax));
       if(distance<=25){assert.equal(tree.detail.visible,true);assert.equal(tree.simple.visible,false)}
-      else if(s.base.visible){assert.equal(tree.detail.visible,false);assert.equal(tree.simple.visible,true);farSimple++}
+      else if(distance<=61){assert.equal(tree.detail.visible,false);assert.equal(tree.simple.visible,true);farSimple++}
+      else {assert.equal(tree.detail.visible,false);assert.equal(tree.simple.visible,false)}
       if(tree.detail.visible)nearDetail++;
     }
   }
@@ -1454,7 +1456,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz44</,'menu must show build version v dz44');
+  assert.match(html,/id="buildVer"[^>]*>v dz45</,'menu must show build version v dz45');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -1497,4 +1499,44 @@ test('surface texture layers fit mobile sampler limits and preserve every materi
   assert.match(surfaceFragment,/uniform highp sampler2DArray procSurface/);
   assert.doesNotMatch(surfaceFragment,/uniform sampler2D procRoad/);
   assert.doesNotMatch(safeSurfaceFragment,/sampler|texture2D|#include <shadowmap/);
+});
+
+test('expanded road loop, new zones and weapon locations are reachable',async()=>{
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});
+  const {zoneAt}=await import('../street/open-world.js');
+  const {STORY_WEAPONS}=await import('../street/story-kit.js');
+  const {safeWorld}=await import('../street/world-layout.js');
+  flood(nav,{x:0,z:-154});
+  for(const [x,z,id] of [[-40,-48,'school'],[40,-115,'petrol'],[0,-72,'pharmacy'],[0,52,'paddy'],[0,22,'junction']]){
+    assert.equal(zoneAt(x,z).id,id);
+    assert.ok(nav.distance(x,z)>=0,id+' unreachable');
+  }
+  for(const x of [-40,40]){
+    assert.ok(nav.clear(x,-176,x,52),'outer road '+x+' interrupted');
+    assert.ok(nav.distance(x,52)>0);
+  }
+  for(const w of STORY_WEAPONS)assert.ok(nav.clear(w.x,w.z)&&nav.distance(w.x,w.z)>=0,w.id+' unreachable');
+  assert.ok(safeWorld(-12.4,-39.6));
+});
+
+test('local spawn populations respect quality, visibility, collision and safe home',async()=>{
+  const {localEntry,worldPopulation,hiddenFromPlayer}=await import('../street/spawns.js');
+  const {safeWorld}=await import('../street/world-layout.js');
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});
+  for(const [zone,count] of [['busstand',5],['town',9],['village',6],['pharmacy',5]]){
+    assert.equal(worldPopulation(zone,2),count);assert.equal(worldPopulation(zone,1),count);
+    assert.ok(worldPopulation(zone,0)<=6);
+  }
+  let n=42;const rng=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+  for(const player of [{x:0,z:-154},{x:21,z:-88},{x:0,z:-20},{x:0,z:-72},{x:-40,z:-48}]){
+    flood(nav,player,260);
+    const horde=[];
+    for(let i=0;i<5;i++){
+      const spot=localEntry(player,Math.PI,map.bounds,nav,horde,safeWorld,rng);
+      assert.ok(spot,'no valid spawn near '+JSON.stringify(player));
+      const [x,z]=spot;
+      assert.ok(nav.clear(x,z)&&!safeWorld(x,z)&&hiddenFromPlayer(x,z,player,Math.PI,nav.clear));
+      horde.push({hp:1,mesh:{position:{x,z}}});
+    }
+  }
 });

@@ -42,3 +42,26 @@ export function entry(serial,player,yaw,obstacles,horde,random=Math.random,bound
   }
   return [random()*3-1.5,mid-random()*4,'street'];
 }
+
+// Local population rather than fixed encounters. No spawn in the camera's
+// forward half-plane unless solid geometry actually obstructs the sightline.
+export function worldPopulation(zone,quality){
+  const desired={busstand:5,town:9,village:6,pharmacy:5,school:6,petrol:5,paddy:6,junction:6}[zone]||5;
+  return Math.min(desired,[6,10,14][Math.max(0,Math.min(2,quality|0))]);
+}
+export function hiddenFromPlayer(x,z,player,yaw,clear){
+  const dx=x-player.x,dz=z-player.z,d=Math.hypot(dx,dz);
+  return d>0&&(dx*Math.sin(yaw)+dz*Math.cos(yaw)>=-d*.08||!clear(player.x,player.z,x,z));
+}
+export function localEntry(player,yaw,bounds,nav,horde,safe,random=Math.random){
+  for(let i=0;i<36;i++){
+    const angle=random()*Math.PI*2,d=10+random()*8,x=player.x+Math.sin(angle)*d,z=player.z+Math.cos(angle)*d;
+    if(x<bounds.xMin+1||x>bounds.xMax-1||z<bounds.zMin+1||z>bounds.zMax-1||safe(x,z)||!nav.clear(x,z))continue;
+    // Stay outside even the wide landscape view, not just behind a thin collider.
+    if((x-player.x)*Math.sin(yaw)+(z-player.z)*Math.cos(yaw)<-d*.08)continue;
+    if(nav.distance(x,z)<0&&!nav.clear(x,z,player.x,player.z))continue;
+    if(horde.some(a=>a.hp>0&&Math.hypot(x-a.mesh.position.x,z-a.mesh.position.z)<2))continue;
+    return [x,z,'local'];
+  }
+  return null;
+}
