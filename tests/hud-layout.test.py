@@ -14,8 +14,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTROLS = ["radar", "fire", "aim", "sprint", "crouch", "stick", "weapon",
-            "reload", "audio", "torch", "pause", "tally", "shopBtn", "trafficLoot"]
+CONTROLS = ["radar","sprint","crouch","stick","audio","torch","pause","tally","belongings","trafficLoot"]
 MOBILE_SIZES = [
     (360, 640, (0, 0, 0, 0)),
     (390, 844, (0, 47, 0, 34)),
@@ -93,21 +92,17 @@ def verify(page, width, height, safe, mobile):
         assert a["right"] <= width-right+.1 and a["bottom"] <= height-bottom+.1, (tag, name, a)
     if mobile:
         assert rects["radar"]["top"] >= rects["pause"]["bottom"]+4, tag
-        assert rects["radar"]["bottom"] <= rects["fire"]["top"]-4, tag
         assert rects["radar"]["width"] <= 72.1, tag
         assert page.locator("#radar").evaluate("el=>getComputedStyle(el).pointerEvents") == "none", tag
         assert rects["sprint"]["bottom"] <= rects["stick"]["top"]-4, tag
         assert rects["crouch"]["bottom"] <= rects["stick"]["top"]-4, tag
         assert rects["tally"]["bottom"] <= rects["sprint"]["top"]-4, tag
-        assert rects["weapon"]["bottom"] <= rects["reload"]["top"]-4, tag
-        assert rects["fire"]["width"] > rects["aim"]["width"] > rects["sprint"]["width"], tag
-        reticle = page.locator("#reticle").bounding_box()
-        weapon = rects["weapon"]
-        assert not overlaps(weapon, dict(left=reticle["x"],top=reticle["y"],
-                 right=reticle["x"]+reticle["width"],bottom=reticle["y"]+reticle["height"])), tag
+    for control in ("fire","aim","weapon","reload","shopBtn","reticle"):
+        assert not page.locator("#"+control).is_visible(), (tag,control)
+    if mobile:
         # Real hit testing also catches invisible overlay layers stealing taps.
         covered = page.evaluate("""rects=>Object.entries(rects)
-            .filter(([id])=>id!=='radar'&&id!=='tally')
+            .filter(([id])=>id!=='radar'&&id!=='tally'&&id!=='belongings')
             .filter(([id,r])=>!document.getElementById(id).contains(
                  document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2)))
             .map(([id])=>id)""", rects)

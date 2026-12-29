@@ -45,6 +45,9 @@ export function streetAudio(camera,horde,button){
     }
     clips={
       shot,echo,
+      brake:sample(1.2,(t,n,l,m)=>(m*.9+Math.sin(tau*(1200*t-260*t*t))*.26)*Math.sin(t*2.61)),
+      buzz:sample(.76,t=>Math.sin(t*940)*(.4+.4*Math.sin(t*19))),
+      cry:sample(1.65,(t,n,l,m)=>(Math.sin(tau*(620*t-104*t*t)+2*Math.sin(t*29))+.32*m)*Math.sin(t*1.9)*.37),
       click:sample(.11,(t,n,l,m)=>(m*1.7+Math.sin(t*4630)*.54)*Math.exp(-56*t)),
       shell:sample(.43,(t,n)=>(.42*Math.sin(t*24210)+.25*Math.sin(t*16350)+.2*Math.sin(t*11300))*Math.exp(-14*t)+n*Math.exp(-120*t)),
       walk:sample(.29,(t,n,l,m)=>3*l*Math.exp(-18*t)+.28*m*Math.exp(-13*t)+.38*Math.sin(t*377)*Math.exp(-25*t)),
@@ -177,6 +180,7 @@ export function streetAudio(camera,horde,button){
     shotgun(){if(ac)one(clips.shotgun,.9,.95+Math.random()*.08)},
     sniper(){if(ac)one(clips.sniper,.9,.96+Math.random()*.06)},
     shell(){if(ac&&clink<=0){clink=.075;one(clips.shell,.16,.9+Math.random()*.3)}},
+    storyCue(key){if(ac&&clips[key])one(clips[key],.42)},
     trafficAlarm(distance){if(ac)one(clips.alarm,.45*Math.max(0,1-distance/24))},
     trafficBang(distance){if(ac)one(clips.bang,.48*Math.max(0,1-distance/5))},
     glass(){if(ac)one(clips.glass,.5)},
