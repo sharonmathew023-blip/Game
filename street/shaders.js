@@ -118,7 +118,7 @@ export const surfaceFragment=fields+shared+skyLookup+`
 varying vec3 wp,wn,local;
 varying vec4 tint;
 uniform sampler2D concrete,asphalt,wallPhoto,roadPhoto;
-uniform sampler2D procRoad,procMud,procGrass,procPaddy,procLaterite,procPlaster,procRoof,procShutter,procPaint,procCloth;
+uniform sampler2D procRoad,procMud,procGrass,procPaddy,procLaterite,procPlaster,procRoof,procShutter,procPaint,procCloth,procConcrete,procGlass;
 uniform bool torch;
 uniform vec3 flashPoint;
 uniform float flash;
@@ -188,6 +188,8 @@ void main(){
     float green=smoothstep(.05,.2,tint.g-tint.r);
     vec3 groundT=mix(roadT,mudT,brown);
     groundT=mix(groundT,grassT,green);
+    // Stained concrete slabs across the bus stand yard.
+    if(wp.z<-112.)groundT=mix(groundT,texture2D(procConcrete,wp.xz*.34).rgb,.62);
     c*=.5+groundT*1.42;
     float puddle=noise(wp.xz*vec2(.6,.76))+b.a*.76+.28*noise(wp.xz*3.2);
     wet=1.-smoothstep(.82,1.26,puddle);
@@ -226,6 +228,7 @@ void main(){
     gloss=1.-rough;
   }else if(k==4){
     gloss=1.; rough=.15;
+    c*=.72+.44*texture2D(procGlass,u*.9).rgb;
   }else if(k==5||k==6){
     float gash=1.-smoothstep(.18,.38,tex.b+.27*(noise(u*17.)-.54));
     c*=.51+.71*tex.z;
@@ -384,7 +387,7 @@ void main(){
 
 export const finish=depth+`
 uniform sampler2D haze,bloom;
-uniform float time,wound;
+uniform float time,wound,bloomStrength,simpleGrade;
 uniform vec2 turn;
 float occlusion(float z){
   vec2 stepR=vec2(.032)*clamp(4./z,.13,2.)/frustum;
@@ -421,16 +424,25 @@ void main(){
     vec4 fog=texture2D(haze,tex);
     c=c*fog.a+fog.rgb;
   }
-  c+=texture2D(bloom,tex).rgb*.81;
-  // Soft shoulder. Grade in display space with split-toning and fine grain.
-  c=min(c,vec3(.68))+vec3(.32)*(1.-exp(-max(c-.68,0.)*3.125));
-  float l=dot(c,vec3(.2126,.7152,.0722));
-  float hot=smoothstep(.27,.96,l);
-  c=mix(vec3(l),c,.862);
-  c=(c-.24)*1.189+.204;
-  c+=mix(vec3(-.012,.016,.021),vec3(.068,.017,-.043),hot);
-  c*=1.-.67*dot(radial,radial);
-  c+=(hash(gl_FragCoord.xy+fract(time)*382.)-.5)*.028;
+  c+=texture2D(bloom,tex).rgb*bloomStrength;
+  if(simpleGrade>.5){
+    // Low quality: cheap colour correction only, no grain, vignette or grading.
+    c=min(c,vec3(.74));
+    float sl=dot(c,vec3(.2126,.7152,.0722));
+    c=mix(vec3(sl),c,.88);
+    c=(c-.22)*1.16+.2;
+    c+=vec3(.012,.021,.009);
+  }else{
+    // Soft shoulder. Grade in display space with split-toning and fine grain.
+    c=min(c,vec3(.68))+vec3(.32)*(1.-exp(-max(c-.68,0.)*3.125));
+    float l=dot(c,vec3(.2126,.7152,.0722));
+    float hot=smoothstep(.27,.96,l);
+    c=mix(vec3(l),c,.862);
+    c=(c-.24)*1.189+.204;
+    c+=mix(vec3(-.012,.016,.021),vec3(.068,.017,-.043),hot);
+    c*=1.-.67*dot(radial,radial);
+    c+=(hash(gl_FragCoord.xy+fract(time)*382.)-.5)*.028;
+  }
   c=mix(c,vec3(.68,.028,.006),wound*smoothstep(.006,.37,dot(radial,radial))*.91);
   gl_FragColor=vec4(c,1.);
 }`;

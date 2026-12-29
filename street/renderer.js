@@ -1,7 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import { field, weathering, v, min, max, clamp, sin, cos, setMaxAnisotropy } from './geometry.js?v=dz6';
-import * as shader from './shaders.js?v=dz6';
-import {createProceduralTextures} from './textures.js?v=dz1';
+import * as shader from './shaders.js?v=dz7';
+import {createProceduralTextures} from './textures.js?v=dz2';
+import {qualityProfile} from './quality.js?v=dz1';
 
 const u=value=>({value});
 export function rendererFor(canvas) {
@@ -62,6 +63,8 @@ export function rendererFor(canvas) {
     procRoad:procUniform('road'),procMud:procUniform('mud'),procGrass:procUniform('grass'),procPaddy:procUniform('paddy'),
     procLaterite:procUniform('laterite'),procPlaster:procUniform('plaster'),procRoof:procUniform('rooftile'),
     procShutter:procUniform('shutter'),procPaint:procUniform('paint'),procCloth:procUniform('cloth'),
+    procConcrete:procUniform('concrete'),procGlass:procUniform('glass'),
+    bloomStrength:u(.81),simpleGrade:u(0),
     time:u(0),field:seed,sky:u(env.texture),
     concrete:u(weathering(false)),asphalt:u(weathering(true)),
     lamps:u([v(-2.59,5.35,-9),v(3.63,5.56,-13.6)]),
@@ -111,12 +114,20 @@ export function rendererFor(canvas) {
   const detail=[];
   let maxPixels,goal,frame=0;
   function quality(level){
+    level=Math.max(0,Math.min(2,Number(level)|0));
     uniforms.quality.value=level;
+    const profile=qualityProfile(level);
+    uniforms.bloomStrength.value=profile.bloom;
+    uniforms.simpleGrade.value=profile.grade==='simple'?1:0;
     maxPixels=[395000,mobile?690000:1120000,mobile?1120000:2073600][level];
     goal=maxPixels;
+    // Low uses blob contact shades only; Medium/High use real shadow maps.
+    renderer.shadowMap.enabled=profile.shadowMap>0;
     for(const light of lights){
       const shadow=light.shadow;
-      shadow.mapSize.setScalar([256,512,1024][level]);
+      light.castShadow=profile.shadowMap>0;
+      shadow.mapSize.setScalar(profile.shadowMap||256);
+      if(shadow.camera){shadow.camera.far=profile.shadow==='wide'?24:14;shadow.camera.updateProjectionMatrix()}
       shadow.map?.dispose();shadow.map=null;
     }
     renderer.shadowMap.autoUpdate=false;
@@ -168,7 +179,7 @@ export function rendererFor(canvas) {
     // Both passes share a colour target. Reserve the first slice of depth for the arms.
     renderer.setRenderTarget(target);
     renderer.clear();
-    if(frame++%[4,2,1][uniforms.quality.value]===0)renderer.shadowMap.needsUpdate=true;
+    if(renderer.shadowMap.enabled&&frame++%[4,2,1][uniforms.quality.value]===0)renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);
     gunCamera.position.copy(camera.position); gunCamera.quaternion.copy(camera.quaternion);
     gl.depthRange(0,.53);

@@ -185,7 +185,7 @@ export function streetAudio(camera,horde,button){
     trafficBang(distance){if(ac)one(clips.bang,.48*Math.max(0,1-distance/5))},
     glass(){if(ac)one(clips.glass,.5)},
     click(rate=1){if(ac)one(clips.click,.54,rate)},
-    storm(){thunder=.45},
+    storm(){thunder=.55+Math.random()*.9},
     hurt(){if(ac)one(clips.hurt,.7,.9+Math.random()*.2)},
     smack(){if(ac)one(clips.smack,.6,.85+Math.random()*.3)},
     ding(){if(ac)one(clips.ding,.62)},

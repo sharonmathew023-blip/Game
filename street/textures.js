@@ -3,7 +3,7 @@
 // can check them without a browser canvas.
 
 export const TEXTURE_SIZE=256;
-export const TEXTURE_NAMES=['road','mud','grass','paddy','laterite','plaster','rooftile','shutter','paint','cloth'];
+export const TEXTURE_NAMES=['road','mud','grass','paddy','laterite','plaster','rooftile','shutter','paint','cloth','concrete','glass'];
 
 const TAU=Math.PI*2;
 export function frac(x){return x-Math.floor(x)}
@@ -161,6 +161,24 @@ export const GENERATORS={
     const weave=(warp*.5+.5)*.5+(weft*.5+.5)*.5;
     let base=180+(weave-.5)*22+(fold-.5)*42;
     return [clamp255(base*1.0),clamp255(base*.98),clamp255(base*.94),255];
+  },
+  concrete(u,v){
+    // Stained bus stand floor slabs with expansion joints and grit.
+    const n=fbm(u,v,8,901,4),fine=fbm(u,v,36,911,3),stain=fbm(u,v,3,921,4);
+    const joint=Math.min(frac(u*2),1-frac(u*2))<.018||Math.min(frac(v*2),1-frac(v*2))<.018;
+    let base=128+(n-.5)*30+(fine-.5)*18-Math.max(0,stain-.56)*52;
+    if(joint)base*=.55;
+    return [clamp255(base*1.02),clamp255(base*1.0),clamp255(base*.94),255];
+  },
+  glass(u,v){
+    // Dirty glass with spider cracks from one impact point.
+    const grime=fbm(u,v,9,951,3),fine=fbm(u,v,40,961,2);
+    let base=150+(grime-.5)*34+(fine-.5)*14;
+    const cx=.62,cy=.38,dx=u-cx,dy=v-cy,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx);
+    const spoke=Math.abs(Math.sin(ang*9+valueNoise(u*6,v*6,6,7)*.8))<.08&&dist<.42;
+    const ring=Math.abs(dist-.16)<.012||Math.abs(dist-.28)<.01;
+    if(spoke||ring)base+=64;
+    return [clamp255(base*.86),clamp255(base*1.0),clamp255(base*1.03),255];
   }
 };
 

@@ -1,22 +1,22 @@
 import {opening,objective,start as stand} from './opening.js?v=dz3';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
-import {rendererFor} from './renderer.js?v=dz7';
+import {rendererFor} from './renderer.js?v=dz8';
 import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz10';
 import {createNavigation} from './navigation.js?v=dz2';
 import {zoneAt} from './open-world.js?v=dz3';
-import {LOOT} from './traffic.js?v=dz2';
+import {LOOT} from './traffic.js?v=dz3';
 import {zombie,loadModels} from './models.js?v=dz7';
 import {ragdolls} from './ragdolls.js?v=dz1';
 import {infected} from './infected.js?v=dz6';
 import {hitZones,trace} from './hits.js?v=dz1';
 import {movement,legs} from './body.js?v=dz2';
-import {storm} from './storm.js?v=dz7';
+import {storm} from './storm.js?v=dz8';
 import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js?v=dz3';
-import {streetAudio} from './audio.js?v=dz12';
+import {streetAudio} from './audio.js?v=dz13';
 import {controls} from './controls.js?v=dz5';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
@@ -24,7 +24,8 @@ import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz4';
 import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz2';
 import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles,unlockedAreas,firstLevelOfArea} from './progress.js?v=dz3';
 import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,pullProfile,pushProfile,submitScore,fetchTop,fetchFriends,addFriend,removeFriend,friendBoard} from './cloud.js?v=dz2';
-import {settingsFrom,saveSettings} from './settings.js?v=dz3';
+import {settingsFrom,saveSettings} from './settings.js?v=dz4';
+import {qualityProfile,nextAdaptiveLevel,isLowFps} from './quality.js?v=dz1';
 import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
 import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz1';
 import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './hints.js?v=dz1';
@@ -48,6 +49,31 @@ function applyArea(id){
   u.barrel.value.set(a.fire[0],a.fire[1],a.fire[2]);
 }
 applyArea(area);
+// Emissive night windows and lamps: pharmacy fridge glow, bus stand tube light,
+// warm house and chayakkada windows. Additive sprites stay cheap on every GPU.
+{
+  const c=document.createElement('canvas');c.width=c.height=64;
+  const g=c.getContext('2d'),grad=g.createRadialGradient(32,32,0,32,32,32);
+  grad.addColorStop(0,'rgba(255,255,255,1)');grad.addColorStop(.35,'rgba(255,255,255,.45)');grad.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=grad;g.fillRect(0,0,64,64);
+  const tex=new T.CanvasTexture(c),root=areas.openworld.root;
+  const glow=(x,y,z,w,h,color,opacity,sx=1,sy=1)=>{
+    const s=new T.Sprite(new T.SpriteMaterial({map:tex,color,transparent:true,opacity,blending:T.AdditiveBlending,depthWrite:false}));
+    s.position.set(x,y,z);s.scale.set(w,h,1);root.add(s);return s;
+  };
+  // Pharmacy fridge: cool cyan-green glow on the shop front.
+  glow(8.6,1.9,-73,2.4,1.7,0x62ffe0,.55);
+  glow(8.4,1.0,-72.2,1.1,1.2,0x7dffd0,.4);
+  // Bus stand: long cool tube lights under the roof.
+  for(const x of [-4,0,4])glow(x,4.15,-156,4.4,1.1,0xcdf7ff,.62,1.6,.55);
+  // Warm windows and lamps: hero veedu, chayakkada, workshop and hotel.
+  glow(-7.1,2.05,-40,2.1,1.5,0xffb463,.5);
+  glow(-8.3,2.1,-6.2,1.9,1.4,0xffb463,.46);
+  glow(-9.2,2.05,-94,2.1,1.5,0xffc27a,.42);
+  glow(1.4,2.2,-104.5,1.9,1.35,0xffa85a,.4);
+  // Red car alarm glow is handled by traffic halo; add one faint alarm bounce here.
+  glow(2.2,1.0,-69.4,1.5,1.1,0xff3b1e,.22);
+}
 await loading(38);
 const weapons=armory(ctx), fx=effects(ctx);
 weapons.smg=weapons.rifle;weapons.dmr=weapons.sniper;weapons.lmg=weapons.rifle;
@@ -68,6 +94,8 @@ await loading(80);
 const savedSettings=settingsFrom(localStorage);
 let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity,radarEnabled=savedSettings.radar;
 let weaponHints=savedSettings.weaponHints,mapMarkers=savedSettings.mapMarkers;
+let lightningFlash=savedSettings.lightningFlash,reduceMotion=savedSettings.reduceMotion;
+let torchOn=false,lowFpsStreak=0;
 let hintDismissed=loadDismissed(localStorage),hintCard=null;
 const mapState=createMapState(),fog=loadFog(localStorage);
 let mapHint=null,mapSelected=null,fogTimer=0,fogSaved=0;
@@ -77,7 +105,7 @@ const sound=streetAudio(camera,horde,$("audio"));
 sound.setVolume(volume);
 sound.setAmbience(KERALA[area].mods.frog??1);
 await loading(88);
-const weather=storm(ctx,sound);
+const weather=storm(ctx,sound,{flash:()=>lightningFlash});
 const floatBox=$('floaters'),floaters=[];
 for(let i=0;i<12;i++){
   const el=document.createElement('span');el.className='floater';floatBox.appendChild(el);
@@ -143,7 +171,7 @@ const input=controls({
 
 function light(on){
   if(on&&battery<=0)on=false;
-  u.torch.value=on;
+  torchOn=on;u.torch.value=on;
   $('torch').setAttribute('aria-pressed',String(on));
 }
 const presets=[...document.querySelectorAll('#qualityPick button')];
@@ -160,7 +188,8 @@ preset(u.quality.value);
 try{preset(parseInt(localStorage.getItem('dz-quality'),10))}catch{}
 const volumeInput=$('volume'),volumeVal=$('volume-val'),sensInput=$('sens'),sensVal=$('sens-val'),radarToggle=$('radar-toggle');
 const hintsToggle=$('hints-toggle'),markersToggle=$('markers-toggle');
-function persistSettings(){saveSettings(localStorage,{volume,sensitivity,radar:radarEnabled,weaponHints,mapMarkers})}
+const lightningToggle=$('lightning-toggle'),motionToggle=$('motion-toggle');
+function persistSettings(){saveSettings(localStorage,{volume,sensitivity,radar:radarEnabled,weaponHints,mapMarkers,lightningFlash,reduceMotion})}
 function syncRadar(){
   radarToggle.textContent=radarEnabled?'ON':'OFF';
   radarToggle.setAttribute('aria-pressed',String(radarEnabled));
@@ -170,6 +199,8 @@ function syncRadar(){
 function syncToggles(){
   hintsToggle.textContent=weaponHints?'ON':'OFF';hintsToggle.setAttribute('aria-pressed',String(weaponHints));
   markersToggle.textContent=mapMarkers?'ON':'OFF';markersToggle.setAttribute('aria-pressed',String(mapMarkers));
+  if(lightningToggle){lightningToggle.textContent=lightningFlash?'ON':'OFF';lightningToggle.setAttribute('aria-pressed',String(lightningFlash))}
+  if(motionToggle){motionToggle.textContent=reduceMotion?'ON':'OFF';motionToggle.setAttribute('aria-pressed',String(reduceMotion))}
   if(!mapMarkers){mapHint=null;$('mapInfo').textContent=''}
   if(!weaponHints){hintCard=null;$('hintCard').hidden=true}
   if(mapState.open)renderMap();
@@ -177,6 +208,8 @@ function syncToggles(){
 radarToggle.onclick=()=>{radarEnabled=!radarEnabled;syncRadar();persistSettings()};
 hintsToggle.onclick=()=>{weaponHints=!weaponHints;syncToggles();persistSettings();if(weaponHints&&running)showHintCard()};
 markersToggle.onclick=()=>{mapMarkers=!mapMarkers;syncToggles();persistSettings()};
+lightningToggle.onclick=()=>{lightningFlash=!lightningFlash;if(!lightningFlash)u.lightning.value=0;syncToggles();persistSettings()};
+motionToggle.onclick=()=>{reduceMotion=!reduceMotion;syncToggles();persistSettings()};
 function syncSettings(){
   volumeInput.value=String(Math.round(volume*100));volumeVal.textContent=Math.round(volume*100)+'%';
   sensInput.value=String(Math.round(sensitivity*100));sensVal.textContent=sensitivity.toFixed(1)+'x';
@@ -482,13 +515,14 @@ function interactTraffic(){
   if(!running||shopOpen||!street.traffic)return;
   const item=street.traffic.nearestLoot(player,ensureNavigation().clear);
   if(!item)return;
-  if((item.type==='ammo'&&reserve>=144)||(item.type==='bandage'&&hp>=100)){
-    $('reward').textContent=item.type==='ammo'?'RESERVE FULL':'HEALTH FULL';$('effect').textContent='Leave supplies for later';notice=1.5;return;
+  if((item.type==='ammo'&&reserve>=144)||(item.type==='bandage'&&hp>=100)||(item.type==='battery'&&battery>=100)){
+    $('reward').textContent=item.type==='ammo'?'RESERVE FULL':item.type==='bandage'?'HEALTH FULL':'TORCH FULL';$('effect').textContent='Leave supplies for later';notice=1.5;return;
   }
   const type=street.traffic.collect(item);if(!type)return;
   let message;
   if(type==='ammo'){const gain=Math.min(LOOT.ammo.amount,144-reserve);reserve+=gain;message='+'+gain+' reserve rounds';if(!ammo)refill()}
   else if(type==='bandage'){const gain=Math.min(LOOT.bandage.amount,100-hp);hp+=gain;message='+'+gain+' HP'}
+  else if(type==='battery'){battery=100;message='Torch battery full'}
   else{petrolCans++;message='Carried petrol cans: '+petrolCans}
   $('reward').textContent='VEHICLE LOOT';$('effect').textContent=message;notice=1.8;
   $('trafficLoot').hidden=true;sound.click(1.4);
@@ -526,7 +560,7 @@ function reset(){
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   kit=loadout();hp=100;ammoState={};
   selectGun(mode==='level'&&chosen?LEVEL_GUNS[(chosen.id-1)%6]:'rifle',true);
-  battery=100;light(true);ctx.gunScene.visible=false;ammo=reserve=0;yaw=checkpoint?.yaw??Math.PI;
+  battery=100;light(true);lowFpsStreak=0;ctx.gunScene.visible=false;ammo=reserve=0;yaw=checkpoint?.yaw??Math.PI;
   headshots=notice=headshotPop=shakeAmt=slowTimer=0;pitch=-.035;
   score=shots=hitShots=hpLost=runTime=0;levelDone=false;bossKills=0;lastRun=null;
   wave=1;breakTimer=-1;waveBanner=2.2;shopOpen=false;
@@ -1362,7 +1396,7 @@ function frame(now){
   const speed=active?min(6,hypot(player.x-prevX,player.z-prevZ)/active):0;
   const stride=min(1,speed/3.55);
   step+=active*speed*2.54;
-  player.y=1.53-.51*stance+.024*stride*sin(step);
+  player.y=1.53-.51*stance+(reduceMotion?0:.024*stride*sin(step));
   damageTimer=max(0,damageTimer-active);
   lowerBody(player,yaw,pitch,step,stride,stance);
   u.wound.value=max(0,u.wound.value-dt*2.5);
@@ -1370,7 +1404,7 @@ function frame(now){
   heat=max(0,heat-active*.92);
   kick*=Math.exp(-active*4.6);drift*=Math.exp(-active*5);
   shakeAmt*=Math.exp(-active*9);
-  const tremble=shakeOn?shakeAmt:0;
+  const tremble=shakeOn&&!reduceMotion?shakeAmt:0;
   camera.rotation.set(pitch+kick+.039*u.wound.value+sin(time*67)*.014*tremble,
     yaw+drift+sin(time*83+1.7)*.011*tremble,
     .033*u.wound.value+sin(time*71+3.1)*.008*tremble);
@@ -1391,8 +1425,15 @@ function frame(now){
     if(!reload){[ammo,reserve]=refillMagazine(ammo,reserve,stats.mag);sound.click(.92)}
   }
   if(running){
-    battery=clamp(battery+active*(u.torch.value?-1.1:.4),0,100);
-    if(u.torch.value&&!battery)light(false);
+    battery=clamp(battery+active*(torchOn?-1.1:.4),0,100);
+    if(torchOn&&!battery)light(false);
+    // Torch flickers and dims when an infected is very close.
+    let torchVisible=torchOn,close=99;
+    if(torchOn){
+      for(const a of horde)if(a.hp>0){const d=hypot(a.mesh.position.x-player.x,a.mesh.position.z-player.z);if(d<close)close=d}
+      if(close<3.2)torchVisible=Math.sin(time*47+Math.sin(time*19)*3.1)>.12;
+    }
+    u.torch.value=torchVisible;
     if(mode!=='openworld'&&breakTimer>=0){
       if(!shopOpen)breakTimer-=real;
       if(breakTimer<=0)beginWave(wave+1);
@@ -1424,8 +1465,8 @@ function frame(now){
   }
   bodies.update(active);
   for(const w of Object.values(weapons))w.physics(active,sound);
-  gun.move(time,step,stride,clamp(fireDelay/stats.interval),reload/stats.reloadTime,aim,
-    clamp(dx*.056,-.02,.02),clamp(dy*.056,-.02,.02));
+  gun.move(time,step,reduceMotion?0:stride,clamp(fireDelay/stats.interval),reload/stats.reloadTime,aim,
+    clamp(dx*.056*(reduceMotion?.35:1),-.02,.02),clamp(dy*.056*(reduceMotion?.35:1),-.02,.02));
   sound.update(active,speed,hp,stance>.5);
   fx.update(dt,time);weather(dt,area==='openworld'?player:null);
   street.updateVisibility?.(player,u.quality.value);
@@ -1441,7 +1482,12 @@ function frame(now){
     if(elapsed>0&&elapsed<1){
       fpsTime+=elapsed;fpsCount++;
       if(fpsTime>=1){
-        updateLabel('fps',Math.round(fpsCount/fpsTime)+' FPS');fpsCount=fpsTime=0;
+        const fps=Math.round(fpsCount/fpsTime);
+        updateLabel('fps',fps+' FPS');fpsCount=fpsTime=0;
+        // Adaptive quality: step one effect level down if FPS stays low.
+        lowFpsStreak=isLowFps(fps)?lowFpsStreak+1:0;
+        const next=nextAdaptiveLevel(u.quality.value,fps,lowFpsStreak);
+        if(next!==u.quality.value){lowFpsStreak=0;preset(next)}
       }
     }
     $('stamina').style.transform='scaleX('+stamina+')';
