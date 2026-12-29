@@ -1,6 +1,6 @@
 // Cache the whole offline shell. Bump VERSION after any content change so the
 // new copy replaces the old one on the next visit.
-const VERSION='dz-v15';
+const VERSION='dz-v16';
 const PREFIX='dead-zone-shell-';
 const SHELL=PREFIX+VERSION;
 const ASSETS=[
@@ -42,6 +42,7 @@ const ASSETS=[
   './street/hints.js',
   './street/lod.js',
   './street/quality.js',
+  './street/scene-check.js',
   './vendor/three.module.min.js'
 ];
 const OPTIONAL=[

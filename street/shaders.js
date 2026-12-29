@@ -222,7 +222,7 @@ void main(){
       float sat=max(tint.r,max(tint.g,tint.b))-min(tint.r,min(tint.g,tint.b));
       float grey=1.-smoothstep(.04,.1,sat);
       vec3 shut=texture2D(procShutter,u*vec2(.7,.55)).rgb;
-      c*=mix(1.,.52+shut*.72,grey*.85);
+      c*=mix(vec3(1.),.52+shut*.72,grey*.85);
     }
     norm=normalize(N+((a.x-.5)*T+(a.y-.5)*B)*(k==3?.72:.21));
     gloss=1.-rough;

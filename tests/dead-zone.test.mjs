@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v15'/);
+  assert.match(sw,/const VERSION='dz-v16'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1035,7 +1035,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz40'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz41'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1390,4 +1390,35 @@ test('lightning flash and reduce motion toggles save for guest players',async()=
     assert.ok(stats.variance>20,name+' looks flat');
     assert.ok(stats.mean>10&&stats.mean<245,name+' brightness out of range');
   }
+});
+
+test('surface shader compiles and scene entity counter rejects zero or hidden meshes',async()=>{
+  const shader=await readFile(new URL('../street/shaders.js',import.meta.url),'utf8');
+  assert.ok(shader.includes('c*=mix(vec3(1.),.52+shut*.72,grey*.85);'),'valid vec3 mix is required');
+  assert.ok(!shader.includes('c*=mix(1.,.52+shut*.72,grey*.85);'),'invalid float/vec3 mix breaks the world shader');
+  const C=await import('../street/scene-check.js');
+  const mk=(visible=true)=>({isMesh:true,visible,children:[],parent:null});
+  const root={visible:true,parent:null,children:[],traverse(fn){fn(this);for(const c of this.children)fn(c)}};
+  const shown=mk(true),hidden=mk(false),inst={isMesh:false,isInstancedMesh:true,visible:true};
+  root.children=[shown,hidden,inst];
+  const horde=[{hp:3,mesh:{visible:true,parent:null}},{hp:0,mesh:{visible:true,parent:null}},{hp:2,mesh:{visible:false,parent:null}}];
+  const street={sectors:[{base:{children:[shown,hidden]}}],hard:[{},{}]};
+  const stats=C.countScene(root,street,horde);
+  assert.equal(stats.meshes,3);
+  assert.equal(stats.visible,2,'hidden meshes must not count');
+  assert.equal(stats.instanced,1);
+  assert.equal(stats.hordeVisible,1,'dead or hidden zombies must not count');
+  assert.equal(stats.sectorMeshes,1);
+  assert.equal(C.entityHealth({...stats,visible:50}),true);
+  assert.equal(C.entityHealth({visible:0,sectorMeshes:0,hordeVisible:0,hard:0}),false,'zero entities must fail');
+  assert.equal(C.entityHealth({...stats,hordeVisible:0}),false,'hidden zombies must fail');
+  assert.equal(C.entityHealth({...stats,sectorMeshes:0}),false,'hidden sector meshes must fail');
+  const parentHidden={visible:false,parent:null,children:[],traverse(fn){fn(this);for(const c of this.children)fn(c)}};
+  parentHidden.children=[{isMesh:true,visible:true,parent:parentHidden}];
+  assert.equal(C.isShown(parentHidden.children[0]),false,'parent hidden hides child');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(main,/window\.__dzStats=/);
+  assert.match(main,/countScene\(ctx\.scene,street,horde\)/);
+  const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+  assert.match(sw,/street\/scene-check\.js/);
 });
