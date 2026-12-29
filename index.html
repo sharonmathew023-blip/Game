@@ -821,7 +821,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz43',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }

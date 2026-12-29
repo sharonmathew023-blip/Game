@@ -81,7 +81,8 @@ self.addEventListener('activate',event=>{
     for(const page of pages){try{page.postMessage({type:'DZ_SW_ACTIVATED',version:VERSION})}catch{}}
     // Pages controlled by an older worker reload once to drop old files.
     const hadOld=keys.some(k=>k.startsWith(PREFIX)&&k!==SHELL);
-    if(hadOld)for(const page of pages){try{await page.navigate(page.url)}catch{}}
+    // Do not await navigation: activate must finish or the navigation stalls.
+    if(hadOld)for(const page of pages){try{page.navigate(page.url).catch(()=>{})}catch{}}
   })());
 });
 
