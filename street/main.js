@@ -118,6 +118,7 @@ let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity,radarEnabl
 let weaponHints=savedSettings.weaponHints,mapMarkers=savedSettings.mapMarkers;
 let lightningFlash=savedSettings.lightningFlash,reduceMotion=savedSettings.reduceMotion;
 let timeMode=savedSettings.timeMode,weatherEffects=savedSettings.weatherEffects;
+let fsLandscape=(()=>{try{const v=localStorage.getItem('dz-fullscreen-landscape');if(v==='0'||v==='1')return v==='1'}catch{}return /Android/i.test(navigator.userAgent)})();
 let torchOn=false,lowFpsStreak=0;
 let hintDismissed=loadDismissed(localStorage),hintCard=null;
 const mapState=createMapState(),fog=loadFog(localStorage);
@@ -241,6 +242,7 @@ try{preset(parseInt(localStorage.getItem('dz-quality'),10))}catch{}
 const volumeInput=$('volume'),volumeVal=$('volume-val'),sensInput=$('sens'),sensVal=$('sens-val'),radarToggle=$('radar-toggle');
 const hintsToggle=$('hints-toggle'),markersToggle=$('markers-toggle');
 const lightningToggle=$('lightning-toggle'),motionToggle=$('motion-toggle');
+const fsLandscapeToggle=$('fsLandscape-toggle');
 const timeModeInput=$('time-mode'),weatherToggle=$('weather-toggle');
 function persistSettings(){saveSettings(localStorage,{volume,sensitivity,radar:radarEnabled,weaponHints,mapMarkers,lightningFlash,reduceMotion,timeMode,weatherEffects})}
 function syncRadar(){
@@ -266,6 +268,11 @@ hintsToggle.onclick=()=>{weaponHints=!weaponHints;syncToggles();persistSettings(
 markersToggle.onclick=()=>{mapMarkers=!mapMarkers;syncToggles();persistSettings()};
 lightningToggle.onclick=()=>{lightningFlash=!lightningFlash;if(!lightningFlash)u.lightning.value=0;syncToggles();persistSettings()};
 motionToggle.onclick=()=>{reduceMotion=!reduceMotion;syncToggles();persistSettings()};
+if(fsLandscapeToggle){
+  const syncFs=()=>{fsLandscapeToggle.textContent=fsLandscape?'ON':'OFF';fsLandscapeToggle.setAttribute('aria-pressed',String(fsLandscape))};
+  fsLandscapeToggle.onclick=()=>{fsLandscape=!fsLandscape;try{localStorage.setItem('dz-fullscreen-landscape',fsLandscape?'1':'0')}catch{};syncFs()};
+  syncFs();
+}
 timeModeInput.onchange=()=>{timeMode=cleanTimeMode(timeModeInput.value);refreshClimate(performance.now(),true);syncToggles();persistSettings()};
 weatherToggle.onclick=()=>{weatherEffects=!weatherEffects;if(!weatherEffects)u.lightning.value=0;refreshClimate(performance.now(),true);syncToggles();persistSettings()};
 function syncSettings(){
@@ -362,7 +369,22 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyM'&&started&&!film&&!reportOpen){mapState.open?closeMap():openMap()}
   else if(e.code==='Escape'&&mapState.open)closeMap();
 });
-window.addEventListener('resize',()=>{if(mapState.open)renderMap()});
+function syncOrientationUI(){
+  const touch='ontouchstart' in window || navigator.maxTouchPoints>0;
+  const portrait=window.innerWidth<=window.innerHeight;
+  document.body.classList.toggle('portrait-touch', touch && portrait && document.body.classList.contains('playing'));
+}
+window.addEventListener('resize',()=>{if(mapState.open)renderMap();syncOrientationUI()});
+window.addEventListener('orientationchange',syncOrientationUI);
+syncOrientationUI();
+try{history.pushState(null,'',location.href)}catch{}
+window.addEventListener('popstate',()=>{
+  if(document.fullscreenElement||document.webkitFullscreenElement){
+    const exit=document.exitFullscreen||document.webkitExitFullscreen;
+    if(exit)try{exit.call(document)}catch{}
+    try{history.pushState(null,'',location.href)}catch{}
+  }
+});
 
 function openSettings(){
   if(running)return;
@@ -1139,6 +1161,7 @@ function play(on,mouse=false){
   if(on)showHintCard();else $('hintCard').hidden=true;
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
+  syncOrientationUI();
   if(on)radarNext=0;
   $('pause').hidden=!on;
   document.body.classList.toggle('dead',!on&&hp<=0);
@@ -1179,6 +1202,17 @@ function play(on,mouse=false){
   }
 }
 $('identity').addEventListener('submit',e=>{e.preventDefault();if(!$('start').disabled)begin()});
+$('start').addEventListener('click',()=>{
+  if(!fsLandscape)return;
+  try{
+    const root=document.documentElement;
+    const enter=root.requestFullscreen||root.webkitRequestFullscreen;
+    if(enter){const p=enter.call(root);if(p&&typeof p.then==='function')p.catch(()=>{})}
+  }catch{}
+  try{
+    const o=screen.orientation;if(o&&typeof o.lock==='function'){const p=o.lock('landscape');if(p&&typeof p.then==='function')p.catch(()=>{})}
+  }catch{}
+});
 $('heroName').addEventListener('input',()=>{const err=$('nameErr');if(err){err.hidden=true;err.textContent=''}$('heroName').setAttribute('aria-invalid','false')});
 $('heroName').addEventListener('keydown',e=>{
   if(!e.isComposing&&(e.key==='Enter'||e.code==='Enter'||e.keyCode===13)){

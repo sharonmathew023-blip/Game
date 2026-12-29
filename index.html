@@ -590,10 +590,16 @@ body.reporting header,body.reporting section,body.reporting #hintCard{display:no
   .report-shell{grid-template-columns:1fr}
 }
 
+#rotateOverlay{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;background:#020606f2;backdrop-filter:blur(4px)}
+body.playing.portrait-touch #rotateOverlay{display:flex}
+.rotate-card{text-align:center;color:#fff6e4;display:flex;flex-direction:column;align-items:center;gap:12px}
+.rotate-logo{font:900 clamp(28px,8vw,48px) Arial,sans-serif;letter-spacing:.12em;color:var(--gold)}
+.rotate-icon{font-size:clamp(40px,12vw,72px);animation:rotateSpin 1.6s ease-in-out infinite}
+@keyframes rotateSpin{0%{transform:rotate(0)}50%{transform:rotate(90deg)}100%{transform:rotate(90deg)}}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz51</div>
+<div id="buildVer" aria-label="Build version">v dz52</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -698,6 +704,7 @@ body.reporting header,body.reporting section,body.reporting #hintCard{display:no
       <div class="setting"><label for="markers-toggle">MAP MARKERS · മാപ്പ് മാർക്കറുകൾ</label><button id="markers-toggle" type="button" aria-label="Map markers" aria-pressed="true">ON</button></div>
       <div class="setting"><label for="lightning-toggle">LIGHTNING FLASH · മിന്നൽ</label><button id="lightning-toggle" type="button" aria-label="Lightning flash" aria-pressed="true">ON</button></div>
       <div class="setting"><label for="motion-toggle">REDUCE MOTION · ചലനം കുറയ്ക്കുക</label><button id="motion-toggle" type="button" aria-label="Reduce motion" aria-pressed="false">OFF</button></div>
+      <div class="setting"><label for="fsLandscape-toggle">FULLSCREEN LANDSCAPE</label><button id="fsLandscape-toggle" type="button" aria-label="Fullscreen landscape" aria-pressed="true">ON</button></div>
       <div class="setting"><label for="time-mode">LIGHTING (FREE ROAM)</label><select id="time-mode" aria-label="Time mode"><option value="story">Story time</option><option value="realtime">Real time</option><option value="day">Always day</option><option value="night">Always night</option></select></div>
       <div class="setting"><label for="weather-toggle">WEATHER EFFECTS</label><button id="weather-toggle" type="button" aria-label="Weather effects" aria-pressed="true">ON</button></div>
       <div class="setting"><label>LOCAL CONDITIONS</label><span id="climateStatus">SUNSET · 01:30</span></div>
@@ -896,6 +903,7 @@ body.reporting header,body.reporting section,body.reporting #hintCard{display:no
     </button>
   </footer>
 </aside>
+<div id="rotateOverlay" aria-hidden="true"><div class="rotate-card"><div class="rotate-logo">DEAD ZONE</div><div class="rotate-icon">↻</div><p>Rotate your phone to landscape to play</p></div></div>
 <script>
 // Older mobile browsers without dynamic viewport units need the visible
 // height when their toolbars resize. This only runs on viewport changes.
@@ -973,7 +981,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz51',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz52',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -986,5 +994,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz51"></script>
+<script type="module" src="street/main.js?v=dz52"></script>
 </body></html>
