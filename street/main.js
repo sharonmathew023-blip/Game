@@ -1,3 +1,4 @@
+import {opening,objective,start as stand} from './opening.js?v=dz1';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz5';
 import {rendererFor} from './renderer.js?v=dz6';
@@ -15,7 +16,7 @@ import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js?v=dz3';
-import {streetAudio} from './audio.js?v=dz11';
+import {streetAudio} from './audio.js?v=dz12';
 import {controls} from './controls.js?v=dz5';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
@@ -33,8 +34,8 @@ await loading(8);
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx;
 await loading(20);
 const areas={};
-for(const id of AREA_ORDER){areas[id]=buildArea(ctx,id);await loading(22+AREA_ORDER.indexOf(id)*6)}
-let area='village',street=areas.village,classicArea='village';
+areas.openworld=buildArea(ctx,'openworld');await loading(35);
+let area='openworld',street=areas.openworld,classicArea='village';
 let navigation=null,navArea=null,navDirty=true;
 function applyArea(id){
   const a=areas[id];
@@ -109,7 +110,19 @@ const SLOW_SCALE=.3;
 const profile=profileFrom(localStorage);
 saveProfile(localStorage,profile);
 let best={wave:profile.bestWave,kills:profile.bestKills};
-let mode='level',levelId=1,chosen=levelFor(1),stars=profile.stars,levelDone=false;
+let mode='openworld',levelId=1,chosen=null,stars=profile.stars,levelDone=false;
+let film=null,filmTime=0,hero={name:'',sex:'male'},checkpoint=null;
+const saveKey='dz-story-opening-1';
+try{
+  const data=JSON.parse(localStorage.getItem(saveKey));
+  if(data?.name&&typeof data.name==='string'&&['male','female'].includes(data.sex)&&Number.isFinite(data.x)&&Number.isFinite(data.z)){
+    checkpoint=data;hero={name:data.name,sex:data.sex};
+  }
+}catch{}
+function saveStory(){
+  checkpoint={...hero,x:player.x,z:player.z,yaw};
+  try{localStorage.setItem(saveKey,JSON.stringify(checkpoint))}catch{}
+}
 let worldZone=null,zoneTimer=0,petrolCans=0;
 let cloudUser=null,boardMode='endless',friendsOnly=false,friends=[];
 let daily=dailyChallenge(todayKey()),bossKills=0,lastRun=null;
@@ -118,7 +131,7 @@ let score=0,shots=0,hitShots=0,hpLost=0,runTime=0;
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
   sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
-  playing:()=>running,toggle:mouse=>play(!running,mouse),refill,
+  playing:()=>running,toggle:mouse=>{if(started&&hp>0&&!film)play(!running,mouse)},refill,
   sensitivity:()=>sensitivity
 });
 
@@ -210,6 +223,7 @@ function selectGun(id,force=false){
   if(running)hud();
 }
 function cycleGun(){
+  if(mode==='openworld')return;
   if(!running||!hp)return;
   const list=GUN_ORDER.filter(id=>unlockedGun(id,wave,kills));
   if(list.length<2)return;
@@ -398,7 +412,7 @@ function updateTraffic(real){
 function reset(){
   street.traffic?.reset();petrolCans=0;
   $('trafficLoot').hidden=$('trafficWarning').hidden=true;
-  player.set(0,1.53,0);
+  player.set(checkpoint?.x??stand.x,1.53,checkpoint?.z??stand.z);
   worldZone=null;zoneTimer=0;$('zonePopup').hidden=true;
   yaw=step=kills=reload=hit=fireDelay=aim=deadTime=0;
   serial=0;bodies.reset();
@@ -415,7 +429,7 @@ function reset(){
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   kit=loadout();hp=100;ammoState={};
   selectGun(mode==='level'&&chosen?LEVEL_GUNS[(chosen.id-1)%6]:'rifle',true);
-  battery=100;light(true);
+  battery=100;light(true);ctx.gunScene.visible=false;ammo=reserve=0;yaw=checkpoint?.yaw??Math.PI;
   headshots=notice=headshotPop=shakeAmt=slowTimer=0;pitch=-.035;
   score=shots=hitShots=hpLost=runTime=0;levelDone=false;bossKills=0;lastRun=null;
   wave=1;breakTimer=-1;waveBanner=2.2;shopOpen=false;
@@ -424,12 +438,15 @@ function reset(){
   u.wound.value=u.flash.value=0;
   for(const w of Object.values(weapons))w.reset();
   sound.reset();fx.reset();
-  const starts=[[-1.05,-4.35],[1.27,-6.9],[0,-9.6],[-1.52,-12],[1.95,-14],[.74,-16],[-.68,-19],[1,-23]];
-  for(let i=0;i<horde.length;i++){
-    const a=horde[i];
-    if(i<waveCount(wave))spawn(a,...starts[i]);
-    else{a.hp=0;a.fall=0;a.down=0;a.mesh.visible=a.shade.visible=false}
+  // Fixed story encounters, no wave timer or gun unlocks.
+  const encounters=[[0,-144],[-4,-107],[3,-72],[1,-35],[-2,-92]];
+  for(const [i,a] of horde.entries()){
+    const spot=encounters[i];
+    if(spot)spawn(a,...spot);
+    else{a.hp=0;a.mesh.visible=a.shade.visible=false}
   }
+  street.updateVisibility(player,u.quality.value,true);
+
 }
 reset();
 const areaButtons=[...document.querySelectorAll('#areaPick button')];
@@ -490,85 +507,38 @@ function buildLevelList(){
 function openLevels(){renderLevels();$('levels').hidden=false}
 function closeLevels(){$('levels').hidden=true}
 function updateMenu(){
-  document.body.classList.toggle('mode-level',mode==='level');
-  document.body.classList.toggle('mode-daily',mode==='daily');
-  document.body.classList.toggle('mode-openworld',mode==='openworld');
-  modeButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode)));
-  $('levelPickBtn').hidden=!(mode==='level'&&chosen);
-  $('levelPickBtn').textContent=chosen?'LEVELS · '+chosen.id+'/'+TOTAL_LEVELS:'';
-  if(mode==='level'&&chosen){
-    $('action').textContent='START LEVEL '+chosen.id+' · '+chosen.name.toUpperCase();
-    $('status').textContent=KERALA[area].name.toUpperCase()+'   /   LEVEL '+chosen.id+' OF '+TOTAL_LEVELS;
-    $('areaNote').textContent='WAVE GOAL: '+goalText(chosen.two).toUpperCase()+'  ·  '+goalText(chosen.three).toUpperCase();
-  }else if(mode==='daily'){
-    $('action').textContent='START DAILY · '+KERALA[daily.area].name.toUpperCase();
-    $('status').textContent='DAILY CHALLENGE   /   '+daily.date;
-    $('areaNote').textContent='SCORE '+daily.target+' PTS IN ONE RUN · +'+(daily.bonus||DAILY_BONUS)+' XP BONUS';
-  }else if(mode==='openworld'){
-    $('action').textContent='ENTER OPEN WORLD';
-    $('status').textContent='KERALA · OPEN WORLD';
-    $('areaNote').textContent='VILLAGE → TOWN → KSRTC BUS STAND · 64 × 180 M · UNRANKED';
-  }else{
-    $('action').textContent='ENTER '+areaLabel();
-    $('status').textContent='NIGHTFALL   /   '+areaLabel();
-    $('areaNote').textContent=KERALA[area].note;
-  }
-  const rank=rankFor(profile.xp);
-  $('rankLine').textContent='RANK · '+rank.name.toUpperCase()+' · '+rank.xp+' XP';
-  refreshDaily();
-  showBest();renderLevels();
+  document.body.classList.add('mode-openworld');
+  $('action').textContent=started?'RESUME':checkpoint?'CONTINUE · '+hero.name:'BEGIN STORY';
+  $('status').textContent=started?'PAUSED':'OPEN WORLD STORY';
+  $('areaNote').textContent='Leave inu naattil vannathaanu. Ini veettil ethanam.';
+  $('identity').hidden=!!checkpoint;$('restartStory').hidden=!checkpoint;
 }
-function refreshDaily(){
-  const key=todayKey();
-  if(daily.date!==key)daily=dailyChallenge(key);
-  if(mode==='daily'&&area!==daily.area&&!started)setArea(daily.area);
-  const done=dailyDone(profile,daily);
-  $('dailyPlay').textContent='DAILY · '+KERALA[daily.area].name.toUpperCase()+' · TARGET '+daily.target+' · BEST '+dailyBest(profile,daily)+(done?' · ✓ DONE':'');
+$('heroName').value=hero.name;
+function choose(sex){
+  hero.sex=sex;
+  for(const b of document.querySelectorAll('[data-sex]'))b.setAttribute('aria-pressed',String(b.dataset.sex===sex));
 }
-function setLevel(id){
-  const next=levelFor(id);
-  if(!next||!levelUnlocked(stars,id))return false;
-  mode='level';levelId=id;chosen=next;
-  if(area!==next.area)setArea(next.area);
-  updateMenu();
-  return true;
+for(const b of document.querySelectorAll('[data-sex]'))b.onclick=()=>choose(b.dataset.sex);
+choose(hero.sex);
+$('restartStory').onclick=()=>{checkpoint=null;updateMenu();$('heroName').focus()};
+function begin(){
+  if(film)return;
+  if(started||checkpoint){play(true);return}
+  const field=$('heroName');hero.name=field.value.trim();
+  if(!hero.name){field.focus();$('status').textContent='ENTER YOUR NAME';return}
+  field.blur();reset();sound.active(true);light(false);
+  for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
+  filmTime=0;last=performance.now();
+  film=opening(ctx,street,horde[0],sound,hero,()=>{
+    film=null;play(true);saveStory();$('zonePopup').textContent='KSRTC BUS STAND';
+  });
+  film.draw(0);
 }
-function startDaily(){
-  refreshDaily();
-  if(!unlockedAreas(profile)[daily.area]){
-    $('status').textContent='CLEAR LEVEL '+(firstLevelOfArea(daily.area)-1)+' TO UNLOCK THE DAILY CHALLENGE';
-    return;
-  }
-  mode='daily';
-  if(area!==daily.area)setArea(daily.area);
-  closeLevels();updateMenu();play(true);
-}
-function setMode(next){
-  if(started&&running)return;
-  if(next==='level'){
-    mode='level';levelId=chosen?chosen.id:1;
-    if(!setLevel(levelId)){levelId=1;setLevel(1)}
-    openLevels();
-  }else if(next==='openworld'){
-    mode='openworld';setArea('openworld');closeLevels();updateMenu();
-  }else{
-    mode='endless';if(area==='openworld')setArea(classicArea);
-    closeLevels();updateMenu();
-  }
-}
-for(const btn of modeButtons)btn.onclick=()=>{btn.blur();setMode(btn.dataset.mode)};
-$('dailyPlay').onclick=e=>{
-  e.currentTarget.blur();
-  if(started&&running)return;
-  startDaily();
-};
-$('levelPickBtn').onclick=e=>{e.currentTarget.blur();openLevels()};
-$('levels-close').onclick=e=>{e.currentTarget.blur();closeLevels()};
-$('levels-done').onclick=e=>{e.currentTarget.blur();closeLevels()};
-for(const btn of areaButtons)btn.onclick=()=>{
-  btn.blur();if(started)return;setArea(btn.dataset.area);updateMenu();
-};
-
+window.addEventListener('keydown',e=>{if(film&&e.code==='Escape')film.finish()});
+document.addEventListener('visibilitychange',()=>{
+  if(film){last=performance.now();if(document.hidden)film.stopVoice();sound.active(!document.hidden)}
+});
+function refreshDaily(){}
 function settleRun(extra={}){
   const run={mode:mode==='daily'?'daily':mode,score,kills,wave,headshots,stars:extra.stars||0,area,duration:runTime,bossKills,levelId:chosen?chosen.id:0};
   const before=rankFor(profile.xp);
@@ -878,12 +848,12 @@ $('friendAdd').onclick=async e=>{
 };
 
 function play(on,mouse=false){
-  if(on&&levelDone)return;
-  if(on&&(!started||!hp)){reset();sound.chenda()}
+  if(film||on&&levelDone)return;
+  if(on&&(!started||!hp)){reset()}
   running=on;started=true;
   document.body.classList.toggle('started',started);
   $('settings').hidden=true;$('levels').hidden=true;$('complete').hidden=true;
-  if(on)recordBest();
+  if(on)saveStory();
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
   if(on)radarNext=0;
@@ -899,7 +869,7 @@ function play(on,mouse=false){
     $('status').textContent=hp?areaLabel()+' PAUSED':'OVERRUN  /  '+kills+' KILLS  /  '+headshots+' HEADSHOTS';
     $('action').textContent=hp?'RESUME':'TRY AGAIN';
     if(hp<=0){
-      recordBest();retryLock=1;
+      retryLock=1;
       $('death-kills').textContent=kills;
       $('death-headshots').textContent=headshots;
       $('death-pct').textContent=(kills?Math.round(headshots/kills*100):0)+'%';
@@ -908,7 +878,7 @@ function play(on,mouse=false){
         // Exploration is not a ranked run; don't award XP, stars or scores.
         $('death-best').textContent='SESSION · '+score+' PTS · '+zoneAt(player.x,player.z)?.name.toUpperCase();
         $('death-rank').textContent='OPEN WORLD · UNRANKED';
-        $('death-note').textContent='Explore again from the village';
+        $('death-note').textContent='Retry from your last checkpoint';
         lastRun=null;
       }else{
       $('death-best').textContent='BEST · '+profile.bestScore+' PTS · WAVE '+(profile.bestWave||'—')+' · '+profile.bestKills+' KILLS';
@@ -927,7 +897,7 @@ function play(on,mouse=false){
     try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
 }
-$('start').onclick=e=>{e.currentTarget.blur();play(true,e.pointerType==='mouse')};
+$('start').onclick=e=>{e.currentTarget.blur();begin()};
 $('retry').onclick=e=>{
   if($('retry').disabled)return;
   e.currentTarget.blur();
@@ -935,6 +905,7 @@ $('retry').onclick=e=>{
   play(true);
 };
 function refill(){
+  if(mode==='openworld')return;
   if(running&&reserve>0&&ammo<stats.mag&&!reload){reload=stats.reloadTime;sound.click(.72)}
 }
 
@@ -1114,6 +1085,7 @@ function navigate(now){
 }
 function animateWalker(a,dt){
   const p=a.mesh.position;
+  if(a.hp>0&&hypot(p.x-player.x,p.z-player.z)>23)return;
   if(a.hp<=0){
     a.fall+=dt;
     return;
@@ -1218,7 +1190,7 @@ function hud(){
   if(waveVisible)updateLabel('wave','WAVE '+wave);
   if(mode==='level'&&chosen)updateLabel('objective','L'+chosen.id+' · WAVE '+min(wave,chosen.waves)+'/'+chosen.waves+' · ★ '+goalText(chosen.two));
   else if(mode==='daily')updateLabel('objective','DAILY · TARGET '+daily.target+' · '+score+'/'+daily.target);
-  else if(mode==='openworld')updateLabel('objective',(worldZone?.name||'VILLAGE').toUpperCase()+' · WAVE '+wave);
+  else if(mode==='openworld'){updateLabel('next',(worldZone?.name||'KSRTC Bus Stand').toUpperCase()+' · TIME IS SHORT');updateLabel('objective',objective)}
   else updateLabel('objective','ENDLESS · BEST WAVE '+(best.wave||'—'));
   updateLabel('hp',hp);
   $('health').style.transform='scaleX('+hp/100+')';
@@ -1234,6 +1206,7 @@ function updateWorldZone(real){
   if(area!=='openworld'||!running){popup.hidden=true;return}
   const zone=zoneAt(player.x,player.z);
   if(zone&&zone!==worldZone){
+    if(worldZone)saveStory();
     worldZone=zone;zoneTimer=2.8;
     popup.textContent=zone.name.toUpperCase();
   }
@@ -1251,13 +1224,19 @@ function frame(now){
   const dt=started&&!running?0:raw*(running&&slow?SLOW_SCALE:1);
   const real=running?raw:0;
   last=now;time+=dt;
+  if(film){
+    if(!document.hidden)filmTime+=Math.max(0,elapsed);
+    weather(raw,camera.position);film.draw(filmTime);
+    ctx.render(time,elapsed);requestAnimationFrame(frame);return;
+  }
   if(running&&!levelDone)runTime+=real;
   if(!running&&started&&hp<=0&&retryLock>0){
     retryLock=max(0,retryLock-raw);
     if(retryLock<=0)$('retry').disabled=false;
   }
   const active=running?dt:0;
-  const {dx,dy,x,z,fire,aim:zoom,sprint,crouch}=input.sample(active,fireDelay<=active||reload>0);
+  const {dx,dy,x,z,sprint,crouch}=input.sample(active,true);
+  const fire=false,zoom=false;
   // Resolve the current look direction before raycasting even during a burst.
   aim+=((zoom?1:0)-aim)*(1-Math.exp(-dt*16));
   const sens=1-.5*aim;
@@ -1298,8 +1277,8 @@ function frame(now){
     .033*u.wound.value+sin(time*71+3.1)*.008*tremble);
   if(!started){
     const t=time*.32;
-    player.set(sin(t*.33)*1.35,1.72+.08*sin(t*.57),1.2+sin(t*.18)*2.2);
-    camera.rotation.set(-.07+sin(t*.24)*.025,.16+sin(t*.19)*.24,0);
+    player.set(sin(t*.33)*1.35,1.72+.08*sin(t*.57),-153+sin(t*.18)*2.2);
+    camera.rotation.set(-.07+sin(t*.24)*.025,Math.PI+.16+sin(t*.19)*.24,0);
   }
   deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);waveBanner=max(0,waveBanner-real);
   $('wave').style.opacity=max(0,min(1,(2.8-waveBanner)/.7,waveBanner/.7));
@@ -1315,10 +1294,10 @@ function frame(now){
   if(running){
     battery=clamp(battery+active*(u.torch.value?-1.1:.4),0,100);
     if(u.torch.value&&!battery)light(false);
-    if(breakTimer>=0){
+    if(mode!=='openworld'&&breakTimer>=0){
       if(!shopOpen)breakTimer-=real;
       if(breakTimer<=0)beginWave(wave+1);
-    }else if(!levelDone){
+    }else if(mode!=='openworld'&&!levelDone){
       let alive=0;
       for(let i=0;i<waveEnemies(wave);i++)if(horde[i].hp>0)alive++;
       if(!alive){
@@ -1340,7 +1319,7 @@ function frame(now){
   for(const a of horde)animateWalker(a,running?dt:dt*.36);
   if(!hp&&running)play(false);
   const radius=spread(aim,speed,stance,heat);
-  if(running&&fire&&ammo>0&&!reload&&fireDelay<=0){
+  if(mode!=='openworld'&&running&&fire&&ammo>0&&!reload&&fireDelay<=0){
     for(const a of horde)a.mesh.updateMatrixWorld();
     shoot(radius);
   }
@@ -1371,7 +1350,7 @@ function frame(now){
 await loading(94);
 frame(last);
 await loading(100);
-buildLevelList();updateMenu();updateAccountUI();refreshDaily();
+updateMenu();updateAccountUI();
 if(cloudConfigured())watchAuth(user=>{if(user)applyCloudSave(user);else{cloudUser=null;updateAccountUI();if(!$('boards').hidden)refreshBoard()}}).catch(error=>console.warn('Cloud auth',error?.message||error));
 $('start').disabled=false;
 document.body.classList.add('ready');

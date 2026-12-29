@@ -640,7 +640,7 @@ test('open world is separate and unranked, with existing menu and offline wiring
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
-  assert.match(html,/data-mode="openworld"[^>]*>OPEN WORLD/);
+  assert.match(html,/BEGIN STORY/);
   assert.match(html,/id="zonePopup"/);
   assert.match(main,/if\(id==='openworld'&&!areas\[id\]\)areas\[id\]=buildArea/);
   assert.match(main,/if\(mode==='openworld'\)\{\s*\/\/ Exploration is not a ranked run/);
@@ -666,7 +666,7 @@ test('four Kerala areas replace the old maps and differ in layout and mood',asyn
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(main,/buildArea\(ctx,id\)/);
   assert.doesNotMatch(main,/from '\.\/city\.js'|from '\.\/subway\.js'/);
-  for(const id of AREA_ORDER)assert.match(html,new RegExp('data-area="'+id+'"'));
+  for(const id of AREA_ORDER)assert.doesNotMatch(html,new RegExp('data-area="'+id+'"'));
   assert.match(main,/street\.barrels/);
   assert.match(main,/street\.mods/);
   assert.match(main,/street\.bounds/);
@@ -775,8 +775,8 @@ test('20 levels, five per area, boss on every fifth level and 1 to 3 stars',asyn
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(main,/finishLevel\(\)/);
   assert.match(main,/mode==='level'/);
-  assert.match(html,/id="modePick"/);
-  assert.match(html,/data-mode="endless"/);
+  assert.doesNotMatch(html,/id="modePick"/);
+  assert.doesNotMatch(html,/data-mode="endless"/);
   assert.match(html,/id="complete-stars"/);
   assert.match(html,/id="levelList"/);
 });
@@ -951,7 +951,7 @@ test('ranks, XP, achievements, gun skins, the daily challenge and the share card
   }
   // main.js wires the new buttons, XP settlement and share dialog
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
-  for(const text of ['settleRun','shareText','showShare','dailyPlay','xpForRun','unlockAchievements','applySkin','submitCloud','death-note']){
+  for(const text of ['settleRun','shareText','showShare','xpForRun','unlockAchievements','applySkin','submitCloud','death-note']){
     assert.ok(main.includes(text),'main.js is missing '+text);
   }
   assert.ok(/function settleRun/.test(main));
@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v8'/);
+  assert.match(sw,/const VERSION='dz-v9'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1035,7 +1035,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz34'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz35'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1058,5 +1058,23 @@ test('both compressed GLBs contain a skin and animated locomotion',async()=>{
         assert.equal(model.accessors[s.input].count,model.accessors[s.output].count);
       }
     }
+  }
+});
+
+test('story opening uses six timed shots and both forms of address', async()=>{
+  const {duration,beat,start,objective}=await import('../street/opening.js');
+  assert.equal(duration,75);
+  assert.deepEqual(start,{x:0,z:-154});
+  for(const [i,t] of [0,12,25,40,55,70,75].entries()){
+    assert.equal(beat(t,'male').scene,i);
+    if(i)assert.equal(beat(t-.01,'female').scene,i-1);
+  }
+  for(const [sex,amma,sister] of [['female','Molu','Chechi'],['male','Monu','Chetta']]){
+    assert.ok(beat(31,sex).caption.includes(amma));
+    assert.ok(beat(45,sex).caption.includes('Purathirangaruthu'));
+    assert.equal(beat(55,sex).message,'');
+    assert.ok(beat(67,sex).message.startsWith(sister));
+    assert.ok(beat(69,sex).message.endsWith('Njan...'));
+    assert.equal(beat(71,sex).caption,objective);
   }
 });
