@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import {Batch, drawn, random, sin, cos, PI, WALL, ROAD, RUST, GLASS, STEEL, LIGHT, NEON, PAINT, BRICK, CLOTH} from './geometry.js?v=dz5';
+import {Batch, drawn, random, sin, cos, PI, WALL, ROAD, RUST, GLASS, STEEL, LIGHT, NEON, PAINT, BRICK, CLOTH} from './geometry.js?v=dz6';
 import {group, plane, iron, dark} from './blocks.js?v=dz5';
-import {OPEN_WORLD,buildOpenWorld} from './open-world.js?v=dz2';
+import {OPEN_WORLD,buildOpenWorld} from './open-world.js?v=dz3';
 
 // Four monsoon areas, each with its own bounds, mood and cover.
 // navObstacles augment existing player collision footprints for infected only.
@@ -180,6 +180,8 @@ function coconut(b,x,z,h,lean,r){
     const t=j/6;
     const cur=[x+lean*t*t,h*t,z+lean*.25*sin(t*3)];
     b.rod(last,cur,.15-.028*t,0x6f5a44,CLOTH,.125-.022*t,7);
+    // Raised rings around the coconut trunk.
+    b.bead(cur[0],cur[1],cur[2],.158-.029*t,.032,.158-.029*t,0x5b4a38,CLOTH);
     last=cur;
   }
   const top=last;
@@ -211,8 +213,14 @@ function banana(b,x,z,h,r){
     const mid=[x+cos(a)*len*.5,h*.72+.28, z+sin(a)*len*.5];
     const tip=[x+cos(a)*len,h*.62-.25-tilt*.3, z+sin(a)*len];
     b.rod(mid,stem,.07,0x4f8a37,CLOTH,.05,5);
+    b.rod(stem,tip,.04,0x3e712c,CLOTH,.012,5);
     b.box(mid[0]+cos(a)*len*.2,mid[1],mid[2]+sin(a)*len*.2,len*.62,.035,.42,0x4a8434,CLOTH,0,-a,tilt*.45);
     b.box(tip[0],tip[1]+.08,tip[2],len*.4,.03,.3,0x5b9a3f,CLOTH,0,-a,tilt*.6);
+    // Split leaf blades and a lighter midrib for close-up detail.
+    for(const side of [-1,1]){
+      const off=side*.19;
+      b.box(mid[0]+cos(a)*len*.3+sin(a)*off,mid[1]-.02,mid[2]+sin(a)*len*.3-cos(a)*off,len*.46,.025,.24,0x528f38,CLOTH,0,-a+side*.22,tilt*.5);
+    }
   }
   b.rod([x,h*.45,z],[x+.06,h*.68,z],.03,0x5a7a3a,CLOTH,.02,5);
 }

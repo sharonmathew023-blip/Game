@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {random,max} from './geometry.js?v=dz5';
+import {random,max} from './geometry.js?v=dz6';
 
 // One GPU batch for falling drops and spray. Each streak spends the last
 // fraction of its cycle bouncing off the pavement under the same XZ point.

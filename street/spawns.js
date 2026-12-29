@@ -1,4 +1,4 @@
-import {clamp} from './geometry.js?v=dz5';
+import {clamp} from './geometry.js?v=dz6';
 
 export const profiles={
   walker:{hp:3,speed:.85,size:1,damage:15},

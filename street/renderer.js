@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { field, weathering, v, min, max, clamp, sin, cos } from './geometry.js?v=dz5';
-import * as shader from './shaders.js?v=dz5';
+import { field, weathering, v, min, max, clamp, sin, cos, setMaxAnisotropy } from './geometry.js?v=dz6';
+import * as shader from './shaders.js?v=dz6';
+import {createProceduralTextures} from './textures.js?v=dz1';
 
 const u=value=>({value});
 export function rendererFor(canvas) {
@@ -36,6 +37,15 @@ export function rendererFor(canvas) {
   const target=makeTarget(true), mist=makeTarget(), bright=makeTarget(), blur=makeTarget();
   target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
   // The shader samples the photos in the same display space as vertex paint.
+  // Procedural textures replace the flat photo samples. Build them once at
+  // startup; anisotropy follows the GPU capability with a safe fallback.
+  let maxAniso=1;
+  try{maxAniso=renderer.capabilities.getMaxAnisotropy?.()||1}catch{}
+  setMaxAnisotropy(maxAniso);
+  const proc=createProceduralTextures(T,maxAniso);
+  const flat=new T.DataTexture(new Uint8Array([128,128,128,255]),1,1);
+  flat.needsUpdate=true;
+  const procUniform=name=>u(proc[name]||flat);
   const loader=new T.TextureLoader();
   function photo(name){
     const fallback=new T.DataTexture(new Uint8Array([116,116,116,255]),1,1);
@@ -49,6 +59,9 @@ export function rendererFor(canvas) {
   }
   const uniforms={
     roadPhoto:photo('road'),wallPhoto:photo('wall'),lightning:u(0),torch:u(false),quality:u(1),
+    procRoad:procUniform('road'),procMud:procUniform('mud'),procGrass:procUniform('grass'),procPaddy:procUniform('paddy'),
+    procLaterite:procUniform('laterite'),procPlaster:procUniform('plaster'),procRoof:procUniform('rooftile'),
+    procShutter:procUniform('shutter'),procPaint:procUniform('paint'),procCloth:procUniform('cloth'),
     time:u(0),field:seed,sky:u(env.texture),
     concrete:u(weathering(false)),asphalt:u(weathering(true)),
     lamps:u([v(-2.59,5.35,-9),v(3.63,5.56,-13.6)]),

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {v,sin,cos,PI,clamp,CLOTH,SKIN,EYE} from './geometry.js?v=dz5';
+import {v,sin,cos,PI,clamp,CLOTH,SKIN,EYE,WALL,RUST} from './geometry.js?v=dz6';
 
 // The two bundled GLBs use one primitive, tightly packed accessors, a single
 // skin and evenly spaced LINEAR channels. Read these directly to share buffers.
@@ -62,22 +62,42 @@ export function outfitFor(kind,index){
   return n===0?0:n===1?3:1;
 }
 
-function variant(model,id){
-  if(!id)return model.geometry;
+// Deterministic hash for skin tone, torn cloth patches and wounds.
+function fleck(x,y,z,seed){
+  let h=Math.imul((x*173|0)+91,374761393)^Math.imul((y*151|0)+37,668265263)^Math.imul((z*197|0)+11,2246822519)^Math.imul(seed+1,3266489917);
+  h=Math.imul(h^(h>>>13),1274126177);
+  return ((h^(h>>>16))>>>0)/4294967295;
+}
+// 0 warm, 1 pale, 2 ashen, 3 dark brown. Keeps undead skin from looking flat.
+const TONES=[[.94,.82,.70],[.86,.88,.80],[.72,.78,.72],[.68,.52,.40]];
+
+function variant(model,id,tone=0){
+  const key=id+':'+tone;
   model.outfits??=new Map();
-  if(model.outfits.has(id))return model.outfits.get(id);
+  if(model.outfits.has(key))return model.outfits.get(key);
   const g=new T.BufferGeometry();
   g.setIndex(model.geometry.index);
   for(const [k,a] of Object.entries(model.geometry.attributes))g.setAttribute(k,a);
   const {position,skinIndex}=g.attributes,paint=g.attributes.paint.clone();
   const set=(i,c)=>paint.setXYZ(i,c[0],c[1],c[2]);
+  const skinTone=TONES[Math.abs(tone|0)%TONES.length];
   for(let i=0;i<paint.count;i++){
-    const joint=skinIndex.getX(i),y=position.getY(i),x=position.getX(i);
-    if(paint.getW(i)===SKIN){
-      paint.setXYZ(i,paint.getX(i)*.86,paint.getY(i)*.81,paint.getZ(i)*.81);
+    const joint=skinIndex.getX(i),y=position.getY(i),x=position.getX(i),z=position.getZ(i),w=paint.getW(i);
+    if(w===EYE){
+      // Glowing eyes: red-orange for most, yellow for the big infected.
+      const glow=Math.abs(tone|0)%3;
+      set(i,glow===0?[1,.18,.08]:glow===1?[1,.42,.1]:[1,.72,.16]);
       continue;
     }
-    if(paint.getW(i)!==CLOTH)continue;
+    if(w===SKIN){
+      // Per-walker skin tone, with darker bruises and a few open wounds.
+      const bruise=fleck(x,y,z,tone*7+3);
+      const dark=fleck(x*.7,y,z*.7,tone*11+1)>.86?.62:1;
+      const wound=bruise>.955?.55:1;
+      set(i,[paint.getX(i)*.88*skinTone[0]*dark*wound,paint.getY(i)*.84*skinTone[1]*dark*wound,paint.getZ(i)*.84*skinTone[2]*dark*wound]);
+      continue;
+    }
+    if(w!==CLOTH)continue;
     const foot=y<.17;
     const arm=(joint===3||joint===4||joint===9||joint===10)&&Math.abs(x)>.19;
     const leg=y<.95||(joint>=6&&joint<=8)||(joint>=12&&joint<=14);
@@ -108,15 +128,32 @@ function variant(model,id){
       else set(i,[.62,.25,.15]);
     }
   }
+  // Torn clothes, dirt and dried blood follow each vertex's body position so
+  // the pattern stays stable while the skinned mesh animates.
+  for(let i=0;i<paint.count;i++){
+    if(paint.getW(i)!==CLOTH)continue;
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+    const torn=fleck(x,y,z,tone*13+5);
+    const blood=fleck(x*.6,y*1.1,z*.6,tone*17+9);
+    if(torn>.82){const k=torn>.93?.46:.72;paint.setXYZ(i,paint.getX(i)*k,paint.getY(i)*k,paint.getZ(i)*k)}
+    if(blood>.955&&y>.5&&y<1.6)paint.setXYZ(i,.34,.07,.05);
+  }
   g.setAttribute('paint',paint);
-  model.outfits.set(id,g);
+  model.outfits.set(key,g);
   return g;
 }
 
 const temp=new T.Quaternion(),rest=new T.Quaternion(),point=v();
+// Thin runner, broad fat infected and boss shapes reuse the same geometry.
+export function bodyScaleFor(kind){
+  if(kind==='runner')return {x:.8,y:1.04,z:.82};
+  if(kind==='tank')return {x:1.24,y:1.0,z:1.2};
+  if(kind==='boss')return {x:1.34,y:1.08,z:1.3};
+  return {x:1,y:1,z:1};
+}
 export function zombie(ctx,street,index,kind,model){
   const {clips,nodes}=model;
-  const geometry=variant(model,outfitFor(kind,index));
+  const geometry=variant(model,outfitFor(kind,index),index);
   const mesh=new T.SkinnedMesh(geometry,ctx.world);
   const bones=nodes.map(node=>{
     const bone=new T.Bone();
@@ -131,7 +168,7 @@ export function zombie(ctx,street,index,kind,model){
   mesh.castShadow=mesh.receiveShadow=true;
   ctx.scene.add(mesh);
   const shade=street.shade(0,0,1.42,1.06);
-  const actor={mesh,head,hips,shade,kind,phase:index*2.4,scale:1};
+  const actor={mesh,head,hips,shade,kind,phase:index*2.4,scale:1,bodyScale:bodyScaleFor(kind)};
   const run=kind==='runner', clip=run?clips.run:clips.walk;
   const count=clip[0].values.length/4,base=hips.position.clone();
   actor.pose=(t,walk,attack,flinch)=>{

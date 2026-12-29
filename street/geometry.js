@@ -79,12 +79,19 @@ export class Batch {
   }
 }
 
+// Capability-reported anisotropy. Unsupported browsers keep the default 1.
+let maxAniso=1;
+export function setMaxAnisotropy(value){
+  const n=Math.floor(Number(value)||1);
+  maxAniso=Math.max(1,Math.min(8,n));
+}
+export function anisotropy(){return maxAniso}
 export function drawn(w,h,draw) {
   const canvas=document.createElement('canvas');
   canvas.width=w; canvas.height=h;
   draw(canvas.getContext('2d'),w,h);
   const t = new T.CanvasTexture(canvas);
-  t.anisotropy=4;
+  try{t.anisotropy=maxAniso}catch{}
   return t;
 }
 
@@ -148,6 +155,6 @@ export function weathering(road) {
   const tex=new T.DataTexture(new Uint8Array(rgba.buffer),512,512);
   tex.wrapS=tex.wrapT=T.RepeatWrapping; tex.generateMipmaps=true;
   tex.minFilter=T.LinearMipMapLinearFilter; tex.magFilter=T.LinearFilter;
-  tex.anisotropy=4; tex.needsUpdate=true;
+  try{tex.anisotropy=maxAniso}catch{} tex.needsUpdate=true;
   return tex;
 }

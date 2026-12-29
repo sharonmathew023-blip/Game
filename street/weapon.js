@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Batch, random, v, sin, cos, clamp, STEEL, EYE, LIGHT, CLOTH, GLASS } from './geometry.js?v=dz5';
+import { Batch, random, v, sin, cos, clamp, STEEL, EYE, LIGHT, CLOTH, GLASS } from './geometry.js?v=dz6';
 
 const rubber=0x15181b, iron=0x32373a, parker=0x434946, wear=0x858276,
   grip=0x262929, bronze=0x6b5f47, copper=0xec6322, wood=0x6e4b2c, woodDark=0x4a311d;

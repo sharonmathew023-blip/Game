@@ -286,9 +286,9 @@ test('settings clamp volume and sensitivity and survive bad storage',()=>{
   const memory={};
   const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
   saveSettings(store,{volume:.35,sensitivity:1.6});
-  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true});
+  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true,weaponHints:true,mapMarkers:true});
   const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
-  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true});
+  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true});
   assert.doesNotThrow(()=>saveSettings(blocked,{volume:.5,sensitivity:2}));
 });
 
@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v11'/);
+  assert.match(sw,/const VERSION='dz-v12'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1035,7 +1035,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz36'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz37'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1083,4 +1083,232 @@ test('story opening uses six timed shots and both forms of address', async()=>{
       }
     }
   }
+});
+
+test('map opens and closes from HUD, pause menu and the M key',async()=>{
+  const M=await import('../street/map.js');
+  const state=M.createMapState();
+  assert.equal(state.open,false);
+  const hint={id:'iron-rod',name:'Iron Rod',x:15.8,z:-164.2};
+  assert.equal(state.openMap(hint),true);
+  assert.equal(state.open,true);
+  assert.equal(state.selected,hint);
+  assert.equal(state.select(M.MAP_PLACES[0]).id,'busstand');
+  assert.equal(state.closeMap(),false);
+  assert.equal(state.open,false);
+  assert.equal(state.selected,null);
+  assert.equal(state.toggle(),true);
+  assert.equal(state.toggle(),false);
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  for(const id of ['map','mapBtn','mapMenuBtn','map-close','mapCanvas','mapInfo','mapObjective','mapLegend','map-title'])assert.match(html,new RegExp('id="'+id+'"'),id);
+  assert.match(main,/function openMap\(/);
+  assert.match(main,/function closeMap\(/);
+  assert.match(main,/e\.code==='KeyM'/);
+  assert.match(main,/e\.code==='Escape'&&mapState\.open/);
+  assert.match(html,/#map-close\{[^}]*min-height:56px/,'close button must be big for touch');
+  assert.match(html,/#map\{[^}]*z-index:9/,'map must sit above the controls');
+});
+
+test('map shows places, roads, bridges and a Malayalam and English legend',async()=>{
+  const M=await import('../street/map.js');
+  const ids=M.MAP_PLACES.map(p=>p.id);
+  for(const id of ['busstand','town','village','hero-veedu','chayakkada','pharmacy','main-road','west-shortcut','east-shortcut','main-bridge','west-bridge','east-bridge'])
+    assert.ok(ids.includes(id),id+' missing from map');
+  assert.ok(M.MAP_ROADS.some(r=>r.type==='main'));
+  assert.ok(M.MAP_ROADS.filter(r=>r.type==='bridge').length===3);
+  assert.ok(M.MAP_ROADS.filter(r=>r.type==='lane').length>=8);
+  const malayalam=/[\u0D00-\u0D7F]/;
+  for(const item of M.MAP_LEGEND){
+    assert.match(item.ml,malayalam,'legend needs Malayalam: '+item.en);
+    assert.ok(/^[A-Za-z ]+$/.test(item.en),'legend needs English: '+item.ml);
+    assert.ok(/^#[0-9a-f]{6}$/i.test(item.color));
+  }
+  for(const p of M.MAP_PLACES){
+    assert.ok(p.x>=M.MAP_BOUNDS.xMin&&p.x<=M.MAP_BOUNDS.xMax,p.id+' x out of bounds');
+    assert.ok(p.z>=M.MAP_BOUNDS.zMin&&p.z<=M.MAP_BOUNDS.zMax,p.id+' z out of bounds');
+  }
+});
+
+test('objective marker distance and map projection are correct',async()=>{
+  const M=await import('../street/map.js');
+  const player={x:0,z:-154};
+  const expected=Math.hypot(0-M.OBJECTIVE.x,-154-M.OBJECTIVE.z);
+  assert.ok(Math.abs(M.objectiveDistance(player)-expected)<1e-9);
+  assert.equal(M.formatDistance(expected),Math.round(expected)+' m');
+  assert.equal(M.formatDistance(1250),'1.3 km');
+  assert.equal(M.formatDistance(0),'0 m');
+  assert.equal(M.distanceTo(3,4,{x:0,z:0}),5);
+  const t=M.mapTransform(300,500);
+  assert.ok(t.y(-170)<t.y(10),'north must be at the top');
+  assert.ok(t.x(-32)<t.x(32),'west must be on the left');
+  assert.ok(Math.abs(t.worldX(t.x(12.5))-12.5)<1e-6);
+  assert.ok(Math.abs(t.worldZ(t.y(-83))-(-83))<1e-6);
+  // Player yaw zero faces -Z, which is up on the map.
+  assert.equal(M.playerArrowAngle(0),0);
+  assert.ok(Math.abs(M.playerArrowAngle(Math.PI/2)+Math.PI/2)<1e-9);
+  // Tap picking finds a marker on screen and tolerates a small finger offset.
+  const px=t.x(M.OBJECTIVE.x),py=t.y(M.OBJECTIVE.z);
+  assert.equal(M.placeAt(px+6,py-4,300,500).id,'hero-veedu');
+  assert.equal(M.placeAt(t.x(0),t.y(-164.8),300,500).id,'busstand');
+  assert.equal(M.placeAt(1,1,300,500),null);
+  const info=M.selectedInfo(M.MAP_PLACES[0],{x:0,z:-154});
+  assert.equal(info.distanceText,'11 m');
+  assert.ok(info.ml.length>2);
+});
+
+test('fog of war starts dim, clears around visits and saves for guests',async()=>{
+  const M=await import('../street/map.js');
+  const fog=M.createFog();
+  assert.equal(M.visitedCount(fog),0);
+  assert.equal(M.isVisited(fog,0,0),false);
+  assert.equal(M.markVisited(fog,0,0,14),true);
+  assert.equal(M.isVisited(fog,0,0),true);
+  assert.equal(M.isVisited(fog,0,-150),false,'far bus stand stays dim');
+  assert.ok(M.visitedCount(fog)>0);
+  assert.equal(M.markVisited(fog,0,0,14),false,'no change on repeat');
+  M.markVisited(fog,0,-164,10);
+  assert.equal(M.isVisited(fog,0,-164),true);
+  const memory={},store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  M.saveFog(store,fog);
+  const loaded=M.loadFog(store);
+  assert.equal(M.isVisited(loaded,0,0),true);
+  assert.equal(M.isVisited(loaded,0,-164),true);
+  assert.equal(M.isVisited(loaded,0,-83),false);
+  M.resetFog(loaded);
+  assert.equal(M.visitedCount(loaded),0);
+  const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
+  assert.doesNotThrow(()=>M.saveFog(blocked,fog));
+  assert.equal(M.visitedCount(M.loadFog(blocked)),0);
+  // Drawing works on a tiny stand-in 2D context.
+  const calls=[];
+  const g=new Proxy({}, {get:(t,k)=>k==='setLineDash'?()=>{}:(...a)=>calls.push(k),set:()=>true});
+  M.drawMap(g,320,640,{player:{x:0,z:-154,yaw:Math.PI},fog,hint:{id:'gun',name:'Gun',x:1.65,z:-91},markers:true,selected:null});
+  assert.ok(calls.includes('fillRect')&&calls.includes('fillText')&&calls.includes('arc'));
+});
+
+test('weapon hint toggles and dismissals save for guest players',async()=>{
+  const H=await import('../street/hints.js');
+  const S=await import('../street/settings.js');
+  const memory={},store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  assert.deepEqual(H.HINTS.map(h=>h.id),['iron-rod','vettukathi','gun','loot']);
+  for(const h of H.HINTS){
+    assert.ok(h.name&&h.ml&&h.place&&h.text&&h.text.trim());
+    assert.ok(h.icon);
+    assert.ok(Number.isFinite(h.x)&&Number.isFinite(h.z));
+  }
+  const malayalam=/[\u0D00-\u0D7F]/;
+  for(const h of H.HINTS)assert.match(h.ml+''+h.mlText,malayalam);
+  assert.ok(H.hintDistance({x:0,z:0},H.HINTS[0])>100);
+  assert.equal(H.hintDistance({x:15.8,z:-164.2},H.HINTS[0]),0);
+  // Defaults on; toggles persist both ways.
+  let settings=S.settingsFrom(store);
+  assert.equal(settings.weaponHints,true);
+  assert.equal(settings.mapMarkers,true);
+  S.saveSettings(store,{volume:.8,sensitivity:1,weaponHints:false,mapMarkers:false});
+  settings=S.settingsFrom(store);
+  assert.equal(settings.weaponHints,false);
+  assert.equal(settings.mapMarkers,false);
+  assert.equal(H.nextHint(settings,[]),null,'off switch hides hint cards');
+  S.saveSettings(store,{volume:.8,sensitivity:1,weaponHints:true,mapMarkers:true});
+  settings=S.settingsFrom(store);
+  assert.equal(H.nextHint(settings,[]).id,'iron-rod');
+  // Dismissing one hint saves it and does not repeat.
+  let dismissed=H.loadDismissed(store);
+  dismissed=H.dismissHint(store,H.HINTS[0].id,dismissed);
+  assert.deepEqual(H.loadDismissed(store),['iron-rod']);
+  assert.equal(H.nextHint(settings,dismissed).id,'vettukathi');
+  assert.equal(H.hintVisible(settings,dismissed,'iron-rod'),false);
+  assert.equal(H.hintVisible(settings,dismissed,'vettukathi'),true);
+  H.dismissHint(store,'vettukathi',dismissed);
+  H.dismissHint(store,'gun',H.loadDismissed(store));
+  assert.equal(H.nextHint(settings,H.loadDismissed(store)).id,'loot');
+  assert.deepEqual(H.resetHints(store),[]);
+  assert.deepEqual(H.loadDismissed(store),[]);
+  memory[H.HINT_STORAGE]='not json';
+  assert.deepEqual(H.loadDismissed(store),[]);
+  const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
+  assert.deepEqual(H.loadDismissed(blocked),[]);
+  assert.doesNotThrow(()=>H.dismissHint(blocked,'gun',[]));
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  for(const id of ['hintCard','hintIcon','hintTitle','hintPlace','hintTip','hintDist','hintMapBtn','hintDismiss','hints-toggle','markers-toggle'])assert.match(html,new RegExp('id="'+id+'"'),id);
+  assert.match(html,/Map il kaanuka/);
+  assert.match(main,/dismissHint\(localStorage/);
+  assert.match(main,/openMap\(hintCard\)/);
+  assert.match(main,/weaponHints,mapMarkers/);
+  assert.match(main,/if\(on\)showHintCard\(\)/);
+  assert.match(html,/#hintCard\{[^}]*pointer-events:auto/);
+});
+
+test('model LOD switches at 25 m and open-world sectors show the right version',async()=>{
+  const L=await import('../street/lod.js');
+  assert.equal(L.LOD_NEAR,25);
+  assert.equal(L.lodLevel(0),'detail');
+  assert.equal(L.lodLevel(24.9),'detail');
+  assert.equal(L.lodLevel(25),'detail');
+  assert.equal(L.lodLevel(25.1),'simple');
+  assert.equal(L.lodLevel(60),'simple');
+  assert.equal(L.lodLevel(Infinity),'simple');
+  assert.deepEqual(L.lodVisibility(10),{detail:true,simple:false});
+  assert.deepEqual(L.lodVisibility(40),{detail:false,simple:true});
+  assert.equal(L.shouldDrawDetail(30),false);
+  assert.equal(L.sectorDistance(0,-10,10),0);
+  assert.equal(L.sectorDistance(0,30,40),30);
+  assert.equal(L.sectorDistance(-30,0,20),30);
+  const map=await trafficTestMap();
+  assert.equal(map.lod.near,25);
+  map.updateVisibility({x:0,z:0},1,true);
+  let nearDetail=0,farSimple=0;
+  for(const s of map.sectors){
+    if(!s.lodTrees)continue;
+    const distance=Math.max(0,s.lo-0,0-s.hi);
+    for(const tree of s.lodTrees){
+      if(distance<=25){assert.equal(tree.detail.visible,true);assert.equal(tree.simple.visible,false)}
+      else if(s.base.visible){assert.equal(tree.detail.visible,false);assert.equal(tree.simple.visible,true);farSimple++}
+      if(tree.detail.visible)nearDetail++;
+    }
+  }
+  assert.ok(nearDetail>0,'close trees use detailed geometry');
+  assert.ok(farSimple>0,'distant trees use simple geometry');
+  const {bodyScaleFor}=await import('../street/models.js');
+  const runner=bodyScaleFor('runner'),tank=bodyScaleFor('tank'),walker=bodyScaleFor('walker');
+  assert.ok(runner.x<1&&runner.z<1,'runner is thin');
+  assert.ok(tank.x>1&&tank.z>1,'fat infected is broad');
+  assert.equal(tank.y,1);
+  assert.deepEqual(walker,{x:1,y:1,z:1});
+});
+
+test('procedural textures cover every surface, tile and stay fast to generate',async()=>{
+  const T=await import('../street/textures.js');
+  for(const name of ['road','mud','grass','paddy','laterite','plaster','rooftile','shutter','paint','cloth'])
+    assert.ok(T.TEXTURE_NAMES.includes(name),name+' texture missing');
+  const size=96;
+  for(const name of T.TEXTURE_NAMES){
+    const data=T.generateTextureData(name,size);
+    assert.equal(data.length,size*size*4,name+' size');
+    const stats=T.textureStats(data);
+    assert.ok(stats.variance>20,name+' looks flat: variance '+stats.variance.toFixed(1));
+    assert.ok(stats.mean>10&&stats.mean<245,name+' brightness out of range');
+    for(let i=3;i<data.length;i+=4)assert.equal(data[i],255,name+' must stay opaque');
+  }
+  // Noise wraps on both axes, so the tile edges meet without a seam.
+  for(const [u,v] of [[.02,.5],[.5,.02],[.97,.5],[.5,.97]]){
+    const a=T.fbm(u,v,4,77),b=T.fbm(u+1,v,4,77),c=T.fbm(u,v+1,4,77);
+    assert.ok(Math.abs(a-b)<1e-6);
+    assert.ok(Math.abs(a-c)<1e-6);
+  }
+  assert.ok(T.valueNoise(0,0,8,3)===T.valueNoise(8,0,8,3));
+  const cost=T.generationCost(128);
+  assert.equal(cost.textures,T.TEXTURE_NAMES.length);
+  assert.ok(cost.ms<2500,'texture generation is too slow: '+cost.ms+'ms');
+  const renderer=await readFile(new URL('../street/renderer.js',import.meta.url),'utf8');
+  assert.match(renderer,/createProceduralTextures/);
+  assert.match(renderer,/procRoad:procUniform\('road'\)/);
+  assert.match(renderer,/getMaxAnisotropy/);
+  const geometry=await readFile(new URL('../street/geometry.js',import.meta.url),'utf8');
+  assert.match(geometry,/try\{t\.anisotropy=maxAniso\}catch\{\}/);
+  const shader=await readFile(new URL('../street/shaders.js',import.meta.url),'utf8');
+  for(const tex of ['procRoad','procMud','procGrass','procLaterite','procPlaster','procRoof','procShutter','procPaint','procCloth'])
+    assert.ok(shader.includes(tex),'shader does not sample '+tex);
 });

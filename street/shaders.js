@@ -118,6 +118,7 @@ export const surfaceFragment=fields+shared+skyLookup+`
 varying vec3 wp,wn,local;
 varying vec4 tint;
 uniform sampler2D concrete,asphalt,wallPhoto,roadPhoto;
+uniform sampler2D procRoad,procMud,procGrass,procPaddy,procLaterite,procPlaster,procRoof,procShutter,procPaint,procCloth;
 uniform bool torch;
 uniform vec3 flashPoint;
 uniform float flash;
@@ -154,7 +155,14 @@ void main(){
   vec4 tex=texture2D(concrete,u*detail);
   vec3 norm=N;
   if(k==1||k==15){
-    c*=.18+texture2D(wallPhoto,u*.275).rgb*1.68;
+    vec3 wallT=texture2D(procPlaster,u*vec2(.42,.34)).rgb;
+    vec3 stoneT=texture2D(procLaterite,u*vec2(.62,.5)).rgb;
+    vec3 tileT=texture2D(procRoof,u*vec2(.9,.62)).rgb;
+    float red=smoothstep(.1,.28,tint.r-max(tint.g,tint.b));
+    float isStone=k==15?1.:0.;
+    wallT=mix(wallT,stoneT,isStone);
+    wallT=mix(wallT,tileT,red*(1.-isStone));
+    c*=.32+wallT*1.28;
     float weather=texture2D(concrete,u*vec2(.107,.032)).z;
     c*=max(.09,tex.z*1.25+weather*.94-.58);
     c*=.79+.28*smoothstep(.08,.65,weather);
@@ -172,7 +180,15 @@ void main(){
   }else if(ground){
     vec4 a=texture2D(asphalt,wp.xz*.275);
     vec4 b=texture2D(asphalt,wp.xz*vec2(.087,.143));
-    c*=.24+texture2D(roadPhoto,wp.xz*.24).rgb*2.19;
+    // Pick a procedural surface from the baked colour: tar, mud or grass.
+    vec3 roadT=texture2D(procRoad,wp.xz*.26).rgb;
+    vec3 mudT=texture2D(procMud,wp.xz*.36).rgb;
+    vec3 grassT=texture2D(procGrass,wp.xz*.5).rgb;
+    float brown=smoothstep(.1,.38,(tint.r-tint.g)*1.9+(tint.r-tint.b)*.85);
+    float green=smoothstep(.05,.2,tint.g-tint.r);
+    vec3 groundT=mix(roadT,mudT,brown);
+    groundT=mix(groundT,grassT,green);
+    c*=.5+groundT*1.42;
     float puddle=noise(wp.xz*vec2(.6,.76))+b.a*.76+.28*noise(wp.xz*3.2);
     wet=1.-smoothstep(.82,1.26,puddle);
     rough=mix(.39+.51*a.a,.07+.12*a.a,wet);
@@ -196,6 +212,16 @@ void main(){
     c=mix(c,vec3(.40,.171,.069)*(.56+a.b*.69),rust*(k==3?.95:.13));
     rough=k==3?.33+.66*rust:.29+.34*a.a;
     c*=.55+.58*a.b+.14*tex.b;
+    if(k==7){
+      // Scratched vehicle paint and worn steel.
+      c*=.68+.48*texture2D(procPaint,u*vec2(.85,.7)).rgb;
+    }else{
+      // Dark neutral metal gets shutter slat shading, rust keeps its grain.
+      float sat=max(tint.r,max(tint.g,tint.b))-min(tint.r,min(tint.g,tint.b));
+      float grey=1.-smoothstep(.04,.1,sat);
+      vec3 shut=texture2D(procShutter,u*vec2(.7,.55)).rgb;
+      c*=mix(1.,.52+shut*.72,grey*.85);
+    }
     norm=normalize(N+((a.x-.5)*T+(a.y-.5)*B)*(k==3?.72:.21));
     gloss=1.-rough;
   }else if(k==4){
@@ -203,6 +229,8 @@ void main(){
   }else if(k==5||k==6){
     float gash=1.-smoothstep(.18,.38,tex.b+.27*(noise(u*17.)-.54));
     c*=.51+.71*tex.z;
+    if(k==6)c*=.78+.34*texture2D(procCloth,u*1.35).r;
+    else c*=.86+.24*texture2D(procPlaster,u*.9).r;
     c=mix(c,vec3(.248,.026,.021),gash*.97);
     norm=normalize(N+((tex.x-.5)*T+(tex.y-.5)*B)*.34);
     gloss=k==5?.23:.034;
@@ -279,7 +307,7 @@ void main(){
   if(k==8)col=c*(wp.z> -10.?power.x:power.y)*2.45;
   if(k==9)col=c*1.9;
   if(k==10)col=c*3.5;
-  if(k==11)col=c*1.56;
+  if(k==11)col=c*2.35;
   if(k==12)col=c*(1.08+1.25*pow(max(0.,sin(time*4.)),9.));
   if(k==13)col=c*2.46*(1.+.19*sin(time*16.));
   // Distant smoke takes on the light of the horizon, leaving windows legible.
