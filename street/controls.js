@@ -1,6 +1,6 @@
 // Pointer ownership lasts until lift or cancellation, even outside a button.
 // Camera deltas are radians, so firing and looking use exactly the same scale.
-export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,torch,light,playing,toggle,refill,sensitivity}){
+export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,jump,whistle,hop,callDog,torch,light,playing,toggle,refill,sensitivity}){
   const sense=()=>typeof sensitivity==='function'?sensitivity():sensitivity??1;
   const keys=new Set(), contacts=new Map();
   let turn=0,tilt=0,strafe=0,forward=0,mouseFire=false,mouseAim=false;
@@ -121,6 +121,8 @@ export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,torch
     if(e.code==='KeyR')refill();
     if(e.code==='KeyC'&&!e.repeat)setGait(false,!low);
     if(e.code==='KeyF'&&!e.repeat)light();
+    if(e.code==='KeyJ'&&!e.repeat)hop?.();
+    if(e.code==='KeyH'&&!e.repeat)callDog?.();
     if(e.code.startsWith('Shift')&&low)setGait(false,false);
     if(e.code==='Space'){e.preventDefault();if(!e.repeat)queued=true}
     keys.add(e.code);
@@ -134,9 +136,9 @@ export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,torch
   // A non-primary touch doesn't necessarily generate a click.
   for(const [button,action] of [
     [pause,suspend],[reload,refill],[sprint,()=>setGait(!rush,false)],
-    [crouch,()=>setGait(false,!low)],[torch,light]
+    [crouch,()=>setGait(false,!low)],[jump,hop],[whistle,callDog],[torch,light]
   ]){
-    if(!button)continue;
+    if(!button||!action)continue;
     let lastTouch=-Infinity;
     button.onpointerdown=e=>{
       // Pause swaps the header buttons. Let the primary tap finish first so

@@ -138,7 +138,7 @@ export function opening(ctx,map,actor,sound,hero,done,options={}){
   }
   function finish(){
     if(ended)return;ended=true;$('skipFilm').onclick=null;stopVoice();root.removeFromParent();for(const g of owned)g.dispose();
-    actor.mesh.visible=false;actor.shade.visible=false;actor.head.rotation.y=0;
+    actor.mesh.visible=false;actor.shade.visible=false;actor.head.rotation.y=0;if(options.companion)options.companion.root.visible=false;
     camera.zoom=1;camera.updateProjectionMatrix();u.lightning.value=0;u.sceneFill.value=0;
     document.body.classList.remove('cinema');$('film').hidden=true;done();
   }
@@ -167,6 +167,7 @@ export function opening(ctx,map,actor,sound,hero,done,options={}){
     previous=t;
     road.visible=i<2;bus.visible=i>=2&&i<=4;outside.visible=i>=2;carried.visible=i===5;
     actor.mesh.visible=i===5;actor.shade.visible=false;
+    if(options.companion){options.companion.root.visible=i===5;if(i===5){options.companion.root.position.set(1.65,0,-150.9);options.companion.root.rotation.y=PI*.8}}
     $('caption').textContent=caption;$('caption').hidden=!caption;
     $('message').hidden=i!==4;$('typed').textContent=message;$('silence').hidden=t<66.5;
     $('filmTitle').hidden=t<71.8;$('blackout').style.opacity=t>=23&&t<25?'1':'0';

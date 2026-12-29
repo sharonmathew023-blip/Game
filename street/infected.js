@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {footPlant,solveLeg} from './motion.js?v=dz1';
 import { Batch, random, v, sin, cos, PI, max, min, clamp, SKIN, CLOTH, STEEL, EYE } from './geometry.js?v=dz6';
 
 const blood=0x610f0a, cut=0x351512, boot=0x231e19, bone=0xbca784;
@@ -12,8 +13,8 @@ const looks=[
 ];
 
 // One batched skinned mesh per walker. The bind pose faces +Z and uses metres.
-export function infected(ctx,street,index) {
-  const k=index%4, skin=skins[k], look=looks[k], top=look.top, leg=look.leg, foot=look.foot;
+export function infected(ctx,street,index,kind='walker') {
+  const k=index%4, skin=kind==='spitter'?0x789c48:kind==='screamer'?0xb2a1ae:skins[k], look=looks[k], top=({runner:0xb83422,spitter:0x83a63c,screamer:0x995a93,crawler:0xb97229})[kind]||look.top, leg=look.leg, foot=look.foot;
   const r=random(624+index*198), b=new Batch(true), bones=[], joints={};
   function joint(name,x,y,z,parent) {
     const bone=new T.Bone();
@@ -134,10 +135,12 @@ export function infected(ctx,street,index) {
   ctx.scene.add(mesh);
   const shade=street.shade(0,0,1.38,1.05);
   const actor={mesh,hips,head,shade,phase:r(0,6.28),scale:r(.94,1.084),variant:k,active:false};
-  actor.pose=(t,walk,attack,flinch,fall)=>{
+  const plant=footPlant([[-.11,.035,0],[.11,.035,.5]],{lift:.10,reach:.35});const rest=new T.Vector3(0,-.44,0);
+  actor.resetMotion=()=>plant.reset();
+  actor.pose=(t,walk,attack,flinch,fall,motion)=>{
     const phase=actor.phase, sway=sin(phase), bob=cos(phase*2);
-    const lunge=attack*attack;
-    hips.position.set(.035*sway,.898+.024*bob-.025*walk-.7*fall,.034*sway-.61*fall);
+    const lunge=attack;
+    hips.position.set(.035*sway,.82+.024*bob-.025*walk-.7*fall,.034*sway-.61*fall);
     hips.rotation.set(-fall*1.57,.133*sway,.05*sway);
     spine.rotation.set(.27+.093*sin(phase+.41)+.266*lunge-.41*flinch,.176*cos(phase),.102*cos(phase)+.068*sin(t*1.66));
     head.rotation.set(-.186+.116*sin(t*1.95+index)+flinch*-.69,.165*cos(t+index),.24*sin(t*1.2+index)+.13*(k%2?1:-1));
@@ -157,6 +160,7 @@ export function infected(ctx,street,index) {
         shoulder.rotation.x=-(1.72+.4*s*sway)*d;
       }
     }
+    if(motion&&!actor.down){plant.update(mesh.position.x,mesh.position.z,mesh.rotation.y,motion.dt,{strideLength:motion.stride,speed:motion.speed});mesh.updateMatrixWorld(true);limbs.forEach(({thigh,shin},i)=>solveLeg(thigh,shin,null,plant.feet[i].point,1,rest))}
     shade.position.x=mesh.position.x;shade.position.z=mesh.position.z-.47*fall;
     shade.material.opacity=.9-fall*.24;
   };

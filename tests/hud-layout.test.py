@@ -14,7 +14,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTROLS = ["radar","sprint","crouch","stick","audio","torch","pause","tally","belongings","trafficLoot"]
+CONTROLS = ["radar","sprint","crouch","jump","stick","audio","whistle","torch","pause","tally","belongings","trafficLoot"]
 MOBILE_SIZES = [
     (360, 640, (0, 0, 0, 0)),
     (390, 844, (0, 47, 0, 34)),
@@ -80,10 +80,10 @@ def verify(page, width, height, safe, mobile):
     playing(page, safe)
     rects = boxes(page)
     tag = f"{width}×{height} safe={safe}"
-    required = set(CONTROLS) if mobile else set(CONTROLS)-{"fire","aim","sprint","crouch","stick"}
+    required = set(CONTROLS) if mobile else set(CONTROLS)-{"fire","aim","sprint","crouch","jump","stick"}
     assert required <= rects.keys(), (tag, "missing", required-rects.keys())
     if not mobile:
-        assert not ({"fire","aim","sprint","crouch","stick"} & rects.keys()), tag
+        assert not ({"fire","aim","sprint","crouch","jump","stick"} & rects.keys()), tag
     for (name, a), (other, b) in itertools.combinations(rects.items(), 2):
         assert not overlaps(a, b), (tag, name, other, a, b)
     for name, a in rects.items():

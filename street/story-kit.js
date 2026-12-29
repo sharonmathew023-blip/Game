@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import {Batch,STEEL,CLOTH} from './geometry.js?v=dz6';
+import {ease} from './motion.js?v=dz1';
+import {Batch,STEEL,CLOTH,SKIN} from './geometry.js?v=dz6';
 export const STORY_WEAPONS=[
   {id:'iron-rod',name:'IRON ROD',x:2.4,z:-149,damage:2},
   {id:'vettukathi',name:'VETTUKATHI',x:-4.2,z:-94,damage:4},
@@ -38,11 +39,16 @@ export function storyKit(ctx){
     return {w,group,holo,tag};
   });
   const melee=new T.Group();ctx.gunScene.add(melee);
-  const hands={};
+  const shoulder=new T.Group(),elbow=new T.Group(),wrist=new T.Group();melee.add(shoulder);shoulder.add(elbow);elbow.add(wrist);
+  shoulder.position.set(.10,-.04,.08);elbow.position.set(0,-.08,-.15);wrist.position.set(0,.08,-.16);
+  new Batch().rod([0,0,0],[0,-.08,-.15],.061,0x4b5042,CLOTH,.061,8).mesh(shoulder,ctx.weapon,false);
+  new Batch().rod([0,0,0],[0,.08,-.16],.049,0x9e8267,SKIN,.043,8).mesh(elbow,ctx.weapon,false);
+  new Batch().oval(0,0,0,.063,.085,.054,0xa58b70,SKIN).mesh(wrist,ctx.weapon,false);
+  const hands={};let rotation=0,lift=0,lag=0;
   for(const w of STORY_WEAPONS.filter(a=>a.damage)){
-    const mesh=new T.Mesh(meshFor(w.id),ctx.weapon);melee.add(mesh);hands[w.id]=mesh;mesh.visible=false;
+    const mesh=new T.Mesh(meshFor(w.id),ctx.weapon);wrist.add(mesh);mesh.position.y=.30;hands[w.id]=mesh;mesh.visible=false;
   }
-  function update(player,collected,equipped,time,swing,markers){
+  function update(player,collected,equipped,time,swing,markers,motion={}){
     const next=nextWeapon(collected);
     for(const a of items){
       const d=Math.hypot(player.x-a.w.x,player.z-a.w.z);
@@ -52,9 +58,18 @@ export function storyKit(ctx){
     }
     melee.visible=!!hands[equipped];
     for(const [id,mesh] of Object.entries(hands))mesh.visible=id===equipped;
-    melee.position.set(.24+.06*Math.sin(swing*Math.PI),-.30,-.67).applyQuaternion(ctx.camera.quaternion).add(ctx.camera.position);
-    melee.rotation.set(-.25-swing*1.55,0,-.22-swing*.7);
+    const {dt=0,stride=0,step=0,lean=0,progress=1,active=false}=motion;
+    const wind=equipped==='iron-rod'?.10/.33:.085/.37;
+    const swingPose=active?(progress<wind*.36?-.35*progress/(wind*.36):progress<wind?-.35+1.55*(progress-wind*.36)/(wind*.64):1.2*Math.pow(Math.max(0,1-(progress-wind)/(1-wind)),1.5)):0;
+    rotation+=(swingPose-rotation)*ease(dt,active?48:13);
+    lift+=(swingPose-lift)*ease(dt,28);lag+=(lift-lag)*ease(dt,20);
+    melee.position.set(.23+.022*Math.sin(step)*stride,-.33+.022*Math.sin(step*2)*stride,-.73).applyQuaternion(ctx.camera.quaternion).add(ctx.camera.position);
+    melee.rotation.set(-.08-.12*rotation,.15*rotation,lean-.12+.34*rotation);
+    shoulder.rotation.set(-.12-.18*lift,-.25*rotation,.30*rotation);
+    elbow.rotation.set(.10-.16*lag,0,.24*rotation);
+    wrist.rotation.set(-.08-.18*swingPose,0,-.13+.55*lag);
     melee.quaternion.premultiply(ctx.camera.quaternion);
+
   }
   return {root,update,melee};
 }

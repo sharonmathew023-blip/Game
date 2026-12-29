@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {footPlant,solveLeg} from './motion.js?v=dz1';
 import {v,sin,cos,PI,clamp,CLOTH,SKIN,EYE,WALL,RUST} from './geometry.js?v=dz6';
 
 // The two bundled GLBs use one primitive, tightly packed accessors, a single
@@ -71,8 +72,8 @@ function fleck(x,y,z,seed){
 // 0 warm, 1 pale, 2 ashen, 3 dark brown. Keeps undead skin from looking flat.
 const TONES=[[.94,.82,.70],[.86,.88,.80],[.72,.78,.72],[.68,.52,.40]];
 
-function variant(model,id,tone=0){
-  const key=id+':'+tone;
+function variant(model,id,tone=0,kind){
+  const key=id+':'+tone+':'+kind;
   model.outfits??=new Map();
   if(model.outfits.has(key))return model.outfits.get(key);
   const g=new T.BufferGeometry();
@@ -85,11 +86,16 @@ function variant(model,id,tone=0){
     const joint=skinIndex.getX(i),y=position.getY(i),x=position.getX(i),z=position.getZ(i),w=paint.getW(i);
     if(w===EYE){
       // Glowing eyes: red-orange for most, yellow for the big infected.
+      if(kind==='spitter'){set(i,[.36,1,.08]);continue}
+      if(kind==='screamer'){set(i,[1,.12,.65]);continue}
       const glow=Math.abs(tone|0)%3;
       set(i,glow===0?[1,.18,.08]:glow===1?[1,.42,.1]:[1,.72,.16]);
       continue;
     }
     if(w===SKIN){
+      if(kind==='runner'&&y>.95&&y<1.45&&Math.abs(x)<.21&&fleck(x,y,z,3)<.68){set(i,[.49,.10,.055]);continue}
+      if(kind==='spitter'){set(i,[.18,.27,.12]);if(y>1.42&&y<1.70&&z>.05)set(i,[.39,.48,.12]);continue}
+      if(kind==='screamer'){set(i,[.41,.34,.40]);if(y>1.48&&y<1.60&&z>.10)set(i,[.12,.035,.09]);continue}
       // Per-walker skin tone, with darker bruises and a few open wounds.
       const bruise=fleck(x,y,z,tone*7+3);
       const dark=fleck(x*.7,y,z*.7,tone*11+1)>.86?.62:1;
@@ -101,7 +107,11 @@ function variant(model,id,tone=0){
     const foot=y<.17;
     const arm=(joint===3||joint===4||joint===9||joint===10)&&Math.abs(x)>.19;
     const leg=y<.95||(joint>=6&&joint<=8)||(joint>=12&&joint<=14);
-    if(id===0){
+    if(kind==='runner'){set(i,foot?[.1,.1,.09]:leg?[.15,.18,.19]:[.76,.15,.09]);}
+    else if(kind==='spitter'){set(i,foot?[.11,.13,.08]:leg?[.21,.28,.12]:[.40,.65,.16]);}
+    else if(kind==='screamer'){set(i,foot?[.12,.09,.12]:leg?[.22,.16,.26]:[.65,.26,.55]);}
+    else if(kind==='crawler'){set(i,foot?[.11,.09,.07]:leg?[.34,.2,.1]:[.7,.37,.10]);}
+    else if(id===0){
       // Cream mundu with a gold kasavu border, teal shirt.
       if(foot)set(i,[.20,.16,.12]);
       else if(leg)set(i,(y>.43&&y<.5)?[.74,.56,.20]:[.87,.83,.72]);
@@ -138,6 +148,18 @@ function variant(model,id,tone=0){
     if(torn>.82){const k=torn>.93?.46:.72;paint.setXYZ(i,paint.getX(i)*k,paint.getY(i)*k,paint.getZ(i)*k)}
     if(blood>.955&&y>.5&&y<1.6)paint.setXYZ(i,.34,.07,.05);
   }
+  if(kind==='spitter'||kind==='screamer'){
+    const shape=position.clone();
+    for(let i=0;i<shape.count;i++){
+      const x=shape.getX(i),y=shape.getY(i),z=shape.getZ(i);
+      if(kind==='spitter'&&y>1.07&&y<1.65&&Math.abs(x)<.27){
+        const swell=Math.sin((y-1.07)/.58*Math.PI);
+        shape.setXYZ(i,x*(1+.40*swell),y,z+.105*swell*Math.max(0,1-Math.abs(x)*2.9));
+      }
+      if(kind==='screamer'&&y>1.49&&y<1.71&&z>.09)shape.setY(i,y-.07*(1-Math.abs(y-1.60)/.11));
+    }
+    g.setAttribute('position',shape);
+  }
   g.setAttribute('paint',paint);
   model.outfits.set(key,g);
   return g;
@@ -147,13 +169,15 @@ const temp=new T.Quaternion(),rest=new T.Quaternion(),point=v();
 // Thin runner, broad fat infected and boss shapes reuse the same geometry.
 export function bodyScaleFor(kind){
   if(kind==='runner')return {x:.8,y:1.04,z:.82};
+  if(kind==='spitter')return {x:.94,y:1.05,z:1.16};
+  if(kind==='screamer')return {x:.79,y:1.13,z:.83};
   if(kind==='tank')return {x:1.24,y:1.0,z:1.2};
   if(kind==='boss')return {x:1.34,y:1.08,z:1.3};
   return {x:1,y:1,z:1};
 }
 export function zombie(ctx,street,index,kind,model){
   const {clips,nodes}=model;
-  const geometry=variant(model,outfitFor(kind,index),index);
+  const geometry=variant(model,outfitFor(kind,index),index,kind);
   const mesh=new T.SkinnedMesh(geometry,ctx.world);
   const bones=nodes.map(node=>{
     const bone=new T.Bone();
@@ -171,7 +195,10 @@ export function zombie(ctx,street,index,kind,model){
   const actor={mesh,head,hips,shade,kind,phase:index*2.4,scale:1,bodyScale:bodyScaleFor(kind)};
   const run=kind==='runner', clip=run?clips.run:clips.walk;
   const count=clip[0].values.length/4,base=hips.position.clone();
-  actor.pose=(t,walk,attack,flinch)=>{
+  const footX=kind==='tank'||kind==='boss'?.25:kind==='runner'?.11:.14;
+  const plant=footPlant([[footX,.045,0],[-footX,.045,.5]],{lift:run?.16:.075,reach:run?.49:.34,stance:run?.53:.66});
+  actor.resetMotion=()=>plant.reset();
+  actor.pose=(t,walk,attack,flinch,fall,motion)=>{
     const phase=actor.phase, sway=sin(phase),crawl=actor.down;
     const f=phase/(2*PI)%1*(count-1),j=Math.floor(f),a=f-j;
     for(const {joint,values,translation} of clip){
@@ -182,16 +209,19 @@ export function zombie(ctx,street,index,kind,model){
         q.fromArray(values,j*4).slerp(temp.fromArray(values,(j+1)*4),a).slerp(rest,1-walk*(1-crawl));
       }
     }
-    hips.position.x+=.028*sway;
+    hips.position.x+=.028*sway*walk;
+    hips.position.y-=.075*walk;
+    hips.rotation.y+=.12*sway*walk;
     hips.position.y+=(.19-hips.position.y)*crawl;
     hips.rotation.z+=.058*sway;
-    spine.rotation.x+=(.12+.075*sin(phase+.6)+.25*attack-.35*flinch)*(1-crawl)+1.22*crawl;
-    spine.rotation.z+=.102*cos(phase)+.054*sin(t*1.7);
+    spine.rotation.y-=.20*sway*walk;
+    spine.rotation.x+=(.12+(run?.20:0)*walk+.075*sin(phase+.6)+.25*attack-.35*flinch)*(1-crawl)+1.22*crawl;
+    spine.rotation.z+=.102*cos(phase)*walk+.054*sin(t*1.7)+(motion?.turn||0)*.06;
     head.rotation.set(-.16+.12*sin(t*2+index)-.56*flinch-.89*crawl,.14*cos(t+index),.17*sin(t*1.2+index));
     for(const off of [3,9]){
       const s=off===3?1:-1,reach=s===(index%2?1:-1);
       const arm=bones[off],elbow=bones[off+1];
-      const raise=run?.23:reach?1.2:.45;
+      const raise=kind==='spitter'?.64:kind==='screamer'?1.35:run?.23:reach?1.2:.45;
       arm.rotation.x-=((raise+(1.58-raise)*attack)*(1-crawl)+(1.66+.5*s*sway)*crawl);
       arm.rotation.z+=s*(.085+.074*cos(phase));
       elbow.rotation.x-=run?.1:.31+.08*s*sway;
@@ -199,6 +229,12 @@ export function zombie(ctx,street,index,kind,model){
         bones[off+3].rotation.set((1.35-.1*s*sway)*crawl,.12*s,.18*s);
         bones[off+4].rotation.x=(.42+.15*s*sway)*crawl;
       }
+    }
+    if(motion&&crawl<.1){
+      plant.update(mesh.position.x,mesh.position.z,mesh.rotation.y,motion.dt,{strideLength:motion.stride,speed:motion.speed});
+      mesh.updateMatrixWorld(true);
+      solveLeg(bones[6],bones[7],bones[8],plant.feet[0].point,1);
+      solveLeg(bones[12],bones[13],bones[14],plant.feet[1].point,1);
     }
     shade.position.x=mesh.position.x;shade.position.z=mesh.position.z;
   };

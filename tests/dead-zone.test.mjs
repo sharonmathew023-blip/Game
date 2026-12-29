@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v23'/);
+  assert.match(sw,/const VERSION='dz-v24'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1031,11 +1031,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz48',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz49',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz48'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz49'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1456,7 +1456,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz48</,'menu must show build version v dz48');
+  assert.match(html,/id="buildVer"[^>]*>v dz49</,'menu must show build version v dz49');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -1615,7 +1615,7 @@ test('story report counts actual attacks, kill types, distinct areas and new obj
   R.fatalCause(a,'barrel',null,1,0);
   const r=R.buildReport(a,{name:'Sharon',location:'Town',score:1800,shots:8,hitShots:5,headshots:2});
   assert.equal(r.reason,'Runner attack');assert.equal(r.kills,5);
-  assert.deepEqual(r.byType,{walker:2,runner:1,tank:1,boss:1});
+  assert.deepEqual(r.byType,{walker:2,runner:1,tank:1,boss:1,spitter:0,screamer:0,crawler:0});
   assert.equal(r.visits.length,3);assert.equal(r.goals.length,2);assert.equal(r.accuracy,63);
   assert.equal(r.headshots,2);assert.equal(r.score,2150);assert.equal(r.rank,'Survivor');
   assert.equal(R.durationLabel(r.seconds),'03m 23s');assert.equal(R.distanceLabel(r.distance),'169 m');
@@ -1636,7 +1636,7 @@ test('guest survival report best score is finite, monotonic and separate from ra
   assert.equal(R.saveBestScore({getItem(){throw Error()},setItem(){throw Error()}},42).saved,false);
   assert.equal(R.saveBestScore({getItem(){throw Error()},setItem(){throw Error()}},10,42).best,42);
   values.set(R.BEST_KEY,'NaN');assert.equal(R.bestScoreFrom(storage),0);
-  assert.deepEqual(R.newAttempt().kills,{walker:0,runner:0,tank:0,boss:0});
+  assert.deepEqual(R.newAttempt().kills,{walker:0,runner:0,tank:0,boss:0,spitter:0,screamer:0,crawler:0});
 });
 
 test('home report completes on reachable compound lane, not the solid house or outside road',async()=>{
@@ -1704,4 +1704,45 @@ test('vehicle footprints and prop collision remain solid; step-over props stay p
       assert.ok(nav.clear(p.x,p.z),kind+' collision');
     }
   }
+});
+
+
+test('each first area encounter is deterministic, weighted reinforcement tables sum to 100 and roster fits Low cap',async()=>{
+  const {ENCOUNTERS,SPAWN_WEIGHTS,encounterDirector,worldPopulation,profiles}=await import('../street/spawns.js');
+  const d=encounterDirector();
+  for(const [zone,roster] of Object.entries(ENCOUNTERS)){
+    assert.ok(roster.length<=worldPopulation(zone,0),zone);
+    assert.equal(Object.values(SPAWN_WEIGHTS[zone]).reduce((a,b)=>a+b),100);
+    assert.ok(d.enter(zone));
+    for(const k of roster){assert.ok(profiles[k]);assert.equal(d.next(()=>true,()=>.99),k);assert.equal(d.next(()=>false),null);d.spawned(k)}
+    assert.equal(d.pending,0);
+    assert.ok(d.next(()=>true));
+  }
+  assert.ok(!d.enter('town'));assert.equal(d.pending,0);
+  assert.deepEqual(ENCOUNTERS.town.slice(0,3),['walker','runner','tank']);
+  assert.ok(['spitter','screamer','crawler'].every(k=>ENCOUNTERS.town.includes(k)));
+});
+test('telegraphed attacks hit a stationary player and miss a player who steps away',async()=>{
+  const {resetAttack,advanceEnemyAttack,canLand,attackFor}=await import('../street/enemy-combat.js');
+  for(const kind of ['walker','runner','tank','crawler','spitter','screamer']){
+    const a={kind,mesh:{position:{x:0,z:0}},flinch:0},p={x:0,z:1.5};
+    resetAttack(a);let cues=0,contacts=0;const clear=()=>true;
+    const impact=(spec,target)=>{if(canLand(a,p,spec,target,clear))contacts++};
+    advanceEnemyAttack(a,.04,p,true,clear,()=>cues++,impact);
+    assert.equal(cues,1);assert.equal(contacts,0);
+    advanceEnemyAttack(a,attackFor(a).wind+.01,p,true,clear,()=>cues++,impact);
+    assert.equal(contacts,1,kind);
+    resetAttack(a);advanceEnemyAttack(a,.04,p,true,clear,()=>{},impact);p.x=12;
+    advanceEnemyAttack(a,attackFor(a).wind+.01,p,true,clear,()=>{},impact);
+    assert.equal(contacts,1,kind+' dodge');
+  }
+});
+test('stance anchors remain world-locked, gait advances with displacement, jump lands',async()=>{
+  const {footPlant,createJump}=await import('../street/motion.js');
+  const f=footPlant([[-.12,0,0],[.12,0,.5]],{stride:1,reach:.5});
+  f.update(0,0,0,.016,{speed:1});const p=f.feet[0].point.clone();
+  for(let i=1;i<=10;i++){f.update(0,i*.02,0,.02,{speed:1});assert.ok(f.feet[0].planted);assert.equal(f.feet[0].point.distanceTo(p),0)}
+  const j=createJump();assert.equal(j.step(.01,true).state,'anticipate');
+  let peak=0,last;for(let i=0;i<100;i++){last=j.step(.01,false);peak=Math.max(peak,last.height)}
+  assert.ok(peak>.4&&peak<.6);assert.equal(last.state,'ground');assert.equal(last.height,0);
 });
