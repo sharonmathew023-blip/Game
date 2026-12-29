@@ -124,6 +124,35 @@ export function levelProgress(profile){
   return {cleared,total:TOTAL_LEVELS,stars:totalStars(profile)};
 }
 
+// Device-only leaderboard. Cloud scores stay optional and never block this.
+export const LOCAL_BOARD_KEY='dz-local-board-v1';
+export function localBoardFrom(storage){
+  try{
+    const raw=JSON.parse(storage.getItem(LOCAL_BOARD_KEY)||'[]');
+    return Array.isArray(raw)?raw.filter(r=>r&&typeof r==='object'&&typeof r.mode==='string'):[];
+  }catch{return []}
+}
+export function recordLocalBoard(storage,entry){
+  if(!entry||typeof entry.mode!=='string')return null;
+  const rows=localBoardFrom(storage);
+  rows.unshift({
+    mode:entry.mode,nickname:cleanNickname(entry.nickname),score:count(entry.score,1e9),
+    wave:count(entry.wave,9999),kills:count(entry.kills,999999),
+    levelId:count(entry.levelId,999),stars:Math.min(3,count(entry.stars,3)),
+    date:typeof entry.date==='string'?entry.date.slice(0,10):''
+  });
+  const kept=rows.slice(0,80);
+  try{storage.setItem(LOCAL_BOARD_KEY,JSON.stringify(kept))}catch{}
+  return kept[0];
+}
+export function localBoardRows(storage,mode,{dailyDate='',limit=20}={}){
+  return localBoardFrom(storage)
+    .filter(r=>r.mode===mode&&(mode!=='daily'||r.date===dailyDate))
+    .sort((a,b)=>b.score-a.score||b.wave-a.wave||b.kills-a.kills)
+    .slice(0,limit)
+    .map((r,i)=>({...r,rank:i+1}));
+}
+
 // Merge a cloud save with the local phone save. Best results win on both sides.
 export function mergeProfiles(local,remote){
   const a=cleanProfile(local),b=cleanProfile(remote),out=defaultProfile();

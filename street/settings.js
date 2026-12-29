@@ -1,6 +1,6 @@
 import {cleanTimeMode} from './climate.js?v=dz2';
 // Stored settings are always clamped. Bad or blocked storage keeps defaults.
-export const DEFAULT_SETTINGS={volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,timeMode:'story',weatherEffects:true};
+export const DEFAULT_SETTINGS={volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,hologramGuide:true,timeMode:'story',weatherEffects:true};
 
 export function cleanVolume(value){
   const n=parseFloat(value);
@@ -32,6 +32,8 @@ export function settingsFrom(storage){
     if(weather==='0'||weather==='1')out.weatherEffects=weather==='1';
     const reduceMotion=storage.getItem('dz-reduce-motion');
     if(reduceMotion==='0'||reduceMotion==='1')out.reduceMotion=reduceMotion==='1';
+    const hologramGuide=storage.getItem('dz-hologram-guide');
+    if(hologramGuide==='0'||hologramGuide==='1')out.hologramGuide=hologramGuide==='1';
   }catch{}
   return out;
 }
@@ -47,5 +49,6 @@ export function saveSettings(storage,settings){
     if(typeof settings.timeMode==='string')storage.setItem('dz-time-mode',cleanTimeMode(settings.timeMode));
     if(typeof settings.weatherEffects==='boolean')storage.setItem('dz-weather-effects',settings.weatherEffects?'1':'0');
     if(typeof settings.reduceMotion==='boolean')storage.setItem('dz-reduce-motion',settings.reduceMotion?'1':'0');
+    if(typeof settings.hologramGuide==='boolean')storage.setItem('dz-hologram-guide',settings.hologramGuide?'1':'0');
   }catch{}
 }

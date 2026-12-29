@@ -597,10 +597,27 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
 .rotate-logo{font:900 clamp(28px,8vw,48px) Arial,sans-serif;letter-spacing:.12em;color:var(--gold)}
 .rotate-icon{font-size:clamp(40px,12vw,72px);animation:rotateSpin 1.6s ease-in-out infinite}
 @keyframes rotateSpin{0%{transform:rotate(0)}50%{transform:rotate(90deg)}100%{transform:rotate(90deg)}}
+#scope{position:fixed;inset:0;z-index:4;pointer-events:none;display:grid;place-items:center;background:radial-gradient(circle at 50% 50%,transparent 34%,#000d 74%)}
+#scope[hidden]{display:none}
+#scope::before{content:"";width:66vmin;height:66vmin;border-radius:50%;border:2px solid #bfe8e0cc;box-shadow:0 0 0 100vmax #000b,inset 0 0 34px #000a}
+#scope::after{content:"";position:absolute;width:66vmin;height:2px;background:linear-gradient(90deg,transparent,#bfe8e088 20%,#bfe8e0cc 50%,#bfe8e088 80%,transparent);box-shadow:0 0 0 1px #0006}
+#scope.night{background:radial-gradient(circle at 50% 50%,#123d1a22,#031206f2 74%)}
+#scope.night::before{border-color:#7dff9acc}
+#scope.thermal{background:radial-gradient(circle at 50% 50%,#3a160e22,#120302f2 74%)}
+#scope.thermal::before{border-color:#ffb36acc}
+#scopeLabel{position:absolute;bottom:12%;font:700 11px ui-monospace,monospace;letter-spacing:.14em;color:#d9fff4;text-shadow:0 2px 6px #000}
+#inventory{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:calc(var(--top) + 46px) var(--left) var(--bottom);background:#020606e8;pointer-events:auto;overflow:auto}
+#inventory[hidden]{display:none}
+#inventoryList{display:grid;gap:8px;margin:12px 0 16px}
+.inv-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid #ffffff1c;background:#ffffff08;font:700 12px ui-monospace,monospace;letter-spacing:.05em}
+.inv-row.on{border-color:#ffb45d;color:#ffd79b}
+.inv-row small{color:#9eaaa4;font-weight:600;letter-spacing:.08em}
+.inv-section{font:700 10px ui-monospace,monospace;letter-spacing:.14em;color:#8ee0c6;margin-top:6px}
+#terrace,#beacon,#scopeBtn,#inventoryBtn{font:700 10px ui-monospace,monospace;letter-spacing:.04em}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz55</div>
+<div id="buildVer" aria-label="Build version">v dz56</div>
 <span id="fpsBadge" class="fps-badge" aria-live="polite">-- FPS</span>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
@@ -633,6 +650,10 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
 
     <button id="shake" aria-pressed="true">Shake: ON</button>
     <button class="hud" id="mapBtn" aria-label="Open map" title="Map (M)"><svg width="19" height="19" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
+    <button class="hud" id="inventoryBtn" aria-label="Open bag" title="Bag (I)">BAG</button>
+    <button class="hud" id="scopeBtn" aria-label="Scope mode" title="Scope mode (N)" hidden>SCOPE</button>
+    <button class="hud" id="beacon" aria-label="Beacon" hidden>BEACON</button>
+    <button class="hud" id="terrace" aria-label="Terrace" hidden>CLIMB</button>
     <button id="pause" hidden aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18"><path stroke-width="3" d="M6 3v12M12 3v12"/></svg></button>
   </header>
   <canvas class="hud" id="radar" width="192" height="192" aria-label="Enemy radar, 30 metre range. Up is forward." hidden></canvas>
@@ -696,6 +717,14 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
       <path class="mark" d="M-10-10l6 6M10 10l-6-6M-10 10l6-6M10-10l-6 6"/>
     </svg>
   </div>
+  <div id="scope" hidden><span id="scopeLabel">SCOPE</span></div>
+  <div id="inventory" hidden role="dialog" aria-modal="true" aria-labelledby="inventory-title">
+    <div class="panel">
+      <div class="panel-head"><h2 id="inventory-title">BAG</h2><button id="inventoryClose">CLOSE</button></div>
+      <div id="inventoryList"></div>
+      <button id="inventoryDone" class="gold-btn">DONE</button>
+    </div>
+  </div>
   <div id="settings" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div id="settings-panel">
       <div id="settings-head"><h2 id="settings-title">SETTINGS</h2><button id="settings-close">CLOSE</button></div>
@@ -706,6 +735,7 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
       <div class="setting"><label for="markers-toggle">MAP MARKERS · മാപ്പ് മാർക്കറുകൾ</label><button id="markers-toggle" type="button" aria-label="Map markers" aria-pressed="true">ON</button></div>
       <div class="setting"><label for="lightning-toggle">LIGHTNING FLASH · മിന്നൽ</label><button id="lightning-toggle" type="button" aria-label="Lightning flash" aria-pressed="true">ON</button></div>
       <div class="setting"><label for="motion-toggle">REDUCE MOTION · ചലനം കുറയ്ക്കുക</label><button id="motion-toggle" type="button" aria-label="Reduce motion" aria-pressed="false">OFF</button></div>
+      <div class="setting"><label for="hologram-toggle">HOLOGRAM GUIDE · ദിശ</label><button id="hologram-toggle" type="button" aria-label="Hologram guide" aria-pressed="true">ON</button></div>
       <div class="setting"><label for="fsLandscape-toggle">FULLSCREEN LANDSCAPE</label><button id="fsLandscape-toggle" type="button" aria-label="Fullscreen landscape" aria-pressed="true">ON</button></div>
       <div class="setting"><label for="time-mode">LIGHTING (FREE ROAM)</label><select id="time-mode" aria-label="Time mode"><option value="story">Story time</option><option value="realtime">Real time</option><option value="day">Always day</option><option value="night">Always night</option></select></div>
       <div class="setting"><label for="weather-toggle">WEATHER EFFECTS</label><button id="weather-toggle" type="button" aria-label="Weather effects" aria-pressed="true">ON</button></div>
@@ -983,7 +1013,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz55',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz56',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -996,5 +1026,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz55"></script>
+<script type="module" src="street/main.js?v=dz56"></script>
 </body></html>

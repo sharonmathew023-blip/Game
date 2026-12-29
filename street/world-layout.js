@@ -42,3 +42,34 @@ export const NEW_PLACES=[
 ];
 // The hero's home compound remains a safe story location, including its gate.
 export function safeWorld(x,z){return x>=-19.5&&x<=-5.5&&z>=-51.5&&z<=-34.5}
+
+// Marked house terraces. The access point is on open ground beside the house;
+// the roof point is solid to walking zombies, so shooting from above stays safe.
+export const TERRACES=[
+  {id:'west-house',name:'West House Terrace',x:-26,z:-4,access:{x:-22.4,z:-4},height:2.9,halfW:2.0,halfD:2.1},
+  {id:'east-house',name:'East House Terrace',x:26,z:-45,access:{x:22.2,z:-45},height:2.9,halfW:2.1,halfD:2.1},
+  {id:'town-house',name:'Town House Terrace',x:30,z:-91,access:{x:24.2,z:-91},height:2.9,halfW:1.9,halfD:2.0}
+];
+export function terraceNear(x,z,radius=2.2){
+  let best=null,dist=radius;
+  for(const t of TERRACES){
+    const d=Math.hypot(x-t.access.x,z-t.access.z);
+    if(d<=dist){dist=d;best=t}
+  }
+  return best;
+}
+
+// Refugee camps that answer a beacon signal.
+export const REFUGEE_SITES=[
+  {id:'school-camp',name:'School Camp',ml:'സ്കൂൾ ക്യാമ്പ്',x:-39,z:-48},
+  {id:'paddy-camp',name:'Paddy Camp',ml:'വയൽ ക്യാമ്പ്',x:35,z:52},
+  {id:'bus-camp',name:'Bus Stand Camp',ml:'ബസ് സ്റ്റാൻഡ് ക്യാമ്പ്',x:-20,z:-147}
+];
+export function nearestRefugee(x,z,radius=80){
+  let best=null,dist=radius;
+  for(const s of REFUGEE_SITES){
+    const d=Math.hypot(x-s.x,z-s.z);
+    if(d<=dist){dist=d;best=s}
+  }
+  return best;
+}

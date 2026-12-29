@@ -175,7 +175,45 @@ export function effects(ctx) {
   function blast(origin){
     smoke(origin);smoke(origin);smoke(origin);burst(origin,false,true);
   }
-  return {update,stamp,burst,smoke,blast,reset(){
+  // Crows gather on fresh bodies. Max 3 per body and max 12 on screen.
+  const crowMat=new T.MeshBasicMaterial({color:0x101314});
+  const crowGeo=new T.ConeGeometry(.09,.34,4),wingGeo=new T.BoxGeometry(.34,.025,.12);
+  const crowPool=Array.from({length:12},()=>{
+    const g=new T.Group(),body=new T.Mesh(crowGeo,crowMat);body.rotation.x=Math.PI/2;g.add(body);
+    for(const s of [-1,1]){const w=new T.Mesh(wingGeo,crowMat);w.position.x=s*.18;g.add(w)}
+    g.visible=false;g.userData={active:false,life:0,cx:0,cz:0,a:0,r:1,phase:0};scene.add(g);return g;
+  });
+  let crowCursor=0,crowActive=0;
+  function crow(pos){
+    let made=0;
+    for(let b=0;b<3&&crowActive<12;b++){
+      let g=null;
+      for(let i=0;i<12;i++){const c=crowPool[(crowCursor+i)%12];if(!c.userData.active){g=c;crowCursor=(crowCursor+i+1)%12;break}}
+      if(!g)break;
+      const u=g.userData;
+      u.active=true;u.life=15+b*1.4;u.cx=pos.x+(r()-.5)*.8;u.cz=pos.z+(r()-.5)*.8;
+      u.a=r()*6.28;u.r=r(.9,2.1);u.phase=r()*6.28;
+      g.position.set(u.cx,.9,u.cz);g.visible=true;crowActive++;made++;
+    }
+    return made;
+  }
+  function updateCrows(dt,t){
+    for(const g of crowPool){
+      const u=g.userData;if(!u.active)continue;
+      u.life-=dt;
+      if(u.life<=0){u.active=false;g.visible=false;crowActive--;continue}
+      u.a+=dt*.9;
+      const rad=u.r*(.72+.28*Math.sin(u.life*.8));
+      g.position.set(u.cx+Math.cos(u.a)*rad,.9+.48*Math.sin(u.phase+u.life*.7),u.cz+Math.sin(u.a)*rad);
+      g.rotation.y=-u.a;
+      const flap=Math.sin(t*9+u.phase)*.45;
+      g.children[1].rotation.z=flap;g.children[2].rotation.z=-flap;
+    }
+  }
+  const rawUpdate=update;
+  function updateAll(dt,t){rawUpdate(dt,t);updateCrows(dt,t)}
+  return {update:updateAll,stamp,burst,smoke,blast,crow,reset(){
     ring.forEach(m=>m.visible=false);info.fill(0,0,free*4);
+    for(const g of crowPool){g.userData.active=false;g.visible=false}crowActive=0;
   }};
 }

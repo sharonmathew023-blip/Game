@@ -2,7 +2,7 @@
 // of war and touch picking. Drawing uses a plain 2D canvas, separate from the
 // enemy radar and without any WebGL pass.
 
-import {WORLD_BOUNDS,CANAL_Z,PAVED_ROADS,SIDE_PATHS,NEW_PLACES} from './world-layout.js?v=dz1';
+import {WORLD_BOUNDS,CANAL_Z,PAVED_ROADS,SIDE_PATHS,NEW_PLACES,REFUGEE_SITES,TERRACES} from './world-layout.js?v=dz56';
 export const MAP_BOUNDS=WORLD_BOUNDS;
 export {CANAL_Z};
 export const FOG_CELL=6;
@@ -24,7 +24,9 @@ export const MAP_PLACES=[
   {id:'main-bridge',name:'Thodu Bridge',ml:'തോട് പാലം',x:0,z:CANAL_Z,type:'bridge'},
   {id:'west-bridge',name:'Thodu Bridge',ml:'തോട് പാലം',x:-21,z:CANAL_Z,type:'bridge'},
   {id:'east-bridge',name:'Thodu Bridge',ml:'തോട് പാലം',x:21,z:CANAL_Z,type:'bridge'},
-  ...NEW_PLACES
+  ...NEW_PLACES,
+  ...REFUGEE_SITES.map(s=>({id:s.id,name:s.name,ml:s.ml,x:s.x,z:s.z,type:'poi'})),
+  ...TERRACES.map(t=>({id:t.id,name:t.name,ml:'ടെറസ്',x:t.access.x,z:t.access.z,type:'poi'}))
 ];
 
 export const MAP_ROADS=[...SIDE_PATHS,...PAVED_ROADS];

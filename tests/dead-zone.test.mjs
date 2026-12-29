@@ -26,9 +26,61 @@ test('milestones apply exactly once and a new run starts fresh',()=>{
   assert.equal(loadout().level,0);
 });
 
+test('inventory order, per-gun scopes and scope vision modes stay consistent',async()=>{
+  const A=await import('../street/arsenal.js');
+  assert.deepEqual(A.WEAPON_ORDER,['iron-rod','pistol','shotgun','rifle','sniper','flamegun','shockwave']);
+  assert.deepEqual(A.SCOPE_MODES,['normal','night','thermal']);
+  assert.equal(A.nextScopeMode('normal'),'night');
+  assert.equal(A.nextScopeMode('night'),'thermal');
+  assert.equal(A.nextScopeMode('thermal'),'normal');
+  for(const id of ['pistol','shotgun','rifle','sniper','flamegun','shockwave'])
+    assert.ok(A.scopeFor(id)&&A.scopeZoom(id)>=1.1,id+' scope missing');
+  assert.ok(A.scopeZoom('sniper')>A.scopeZoom('rifle'));
+  const weapons=A.inventoryWeapons({collected:['iron-rod','shotgun','sniper'],equipped:'shotgun'});
+  assert.deepEqual(weapons.map(w=>w.id),['iron-rod','shotgun','sniper']);
+  assert.ok(weapons.find(w=>w.id==='shotgun').equipped);
+  assert.deepEqual(A.inventoryItems({ammo:4,reserve:20,hp:85,battery:60,petrol:1}).map(i=>i.id),['ammo','health','torch','petrol']);
+});
+
+test('device leaderboard records, filters and sorts scores without cloud',async()=>{
+  const P=await import('../street/progress.js');
+  const memory={},store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  P.recordLocalBoard(store,{mode:'endless',nickname:'Arun',score:1200,wave:4,kills:30});
+  P.recordLocalBoard(store,{mode:'endless',nickname:'Meera',score:2500,wave:6,kills:44});
+  P.recordLocalBoard(store,{mode:'daily',nickname:'Arun',score:3000,wave:7,kills:50,date:'2026-12-29'});
+  const rows=P.localBoardRows(store,'endless',{limit:10});
+  assert.deepEqual(rows.map(r=>r.nickname),['Meera','Arun']);
+  assert.equal(rows[0].rank,1);
+  assert.equal(P.localBoardRows(store,'daily',{dailyDate:'2026-12-29'}).length,1);
+  assert.equal(P.localBoardRows(store,'daily',{dailyDate:'2026-12-28'}).length,0);
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(main,/Saved on this device/);
+  assert.match(main,/recordLocalBoard\(localStorage/);
+});
+
+test('daytime infected stay passive until noise or touch, and terrace/refugee data is present',async()=>{
+  const C=await import('../street/climate.js');
+  const W=await import('../street/world-layout.js');
+  assert.equal(C.zombiePassive({day:1},0),true);
+  assert.equal(C.zombiePassive({day:1},5),false);
+  assert.equal(C.zombiePassive({day:.1},0),false);
+  assert.ok(W.TERRACES.length>=3&&W.REFUGEE_SITES.length>=3);
+  assert.equal(W.terraceNear(W.TERRACES[0].access.x,W.TERRACES[0].access.z),W.TERRACES[0]);
+  assert.equal(W.nearestRefugee(W.REFUGEE_SITES[0].x,W.REFUGEE_SITES[0].z,80),W.REFUGEE_SITES[0]);
+  assert.equal(W.nearestRefugee(0,0,5),null);
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(main,/function toggleTerrace/);
+  assert.match(main,/function useBeacon/);
+  assert.match(main,/createGuide\(ctx,TERRACES\)/);
+  assert.match(main,/hologramGuide&&running&&mode==='openworld'/);
+  assert.match(main,/scopeFor\(GUNS\[equipped\]\?equipped:gunId\)\.zoom/);
+  assert.match(main,/fx\.crow\?\.\(a\.mesh\.position\)/);
+  assert.match(main,/zombiePassive\(climate,noise\)/);
+});
+
 test('each gun has its own magazine, pace, recoil and close-range damage',()=>{
   const kit=loadout();
-  assert.deepEqual(GUN_ORDER,['rifle','shotgun','sniper']);
+  assert.deepEqual(GUN_ORDER,['pistol','shotgun','rifle','sniper','flamegun','shockwave']);
   const rifle=gunStats('rifle',kit),shotgun=gunStats('shotgun',kit),sniper=gunStats('sniper',kit);
   assert.equal(rifle.mag,24);
   assert.equal(shotgun.mag,6);
@@ -286,9 +338,9 @@ test('settings clamp volume and sensitivity and survive bad storage',()=>{
   const memory={};
   const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
   saveSettings(store,{volume:.35,sensitivity:1.6});
-  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,timeMode:'story',weatherEffects:true});
+  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,hologramGuide:true,timeMode:'story',weatherEffects:true});
   const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
-  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,timeMode:'story',weatherEffects:true});
+  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,hologramGuide:true,timeMode:'story',weatherEffects:true});
   assert.doesNotThrow(()=>saveSettings(blocked,{volume:.5,sensitivity:2}));
 });
 
@@ -1043,7 +1095,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v30'/);
+  assert.match(sw,/const VERSION='dz-v31'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1054,11 +1106,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz55',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz56',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz55'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz56'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1403,7 +1455,7 @@ test('lightning flash and reduce motion toggles save for guest players',async()=
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   for(const id of ['lightning-toggle','motion-toggle'])assert.match(html,new RegExp('id="'+id+'"'),id);
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
-  assert.match(main,/lightningFlash,reduceMotion,timeMode,weatherEffects\}\)/);
+  assert.match(main,/lightningFlash,reduceMotion,hologramGuide,timeMode,weatherEffects\}\)/);
   assert.match(main,/lightningToggle\.onclick/);
   assert.match(main,/motionToggle\.onclick/);
   assert.match(main,/shakeOn&&!reduceMotion\?shakeAmt:0/);
@@ -1479,7 +1531,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz55</,'menu must show build version v dz55');
+  assert.match(html,/id="buildVer"[^>]*>v dz56</,'menu must show build version v dz56');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);

@@ -186,6 +186,56 @@ function buildSniper(b,mag,r){
   addArm(b);
 }
 
+function buildPistol(b,mag,r){
+  const tube=(x,y,from,to,radius,c=iron,k=STEEL,sides=10)=>b.rod([x,y,from],[x,y,to],radius,c,k,radius,sides);
+  // Compact slide, barrel, grip and magazine.
+  b.box(0,-.035,-.19,.074,.115,.30,parker,STEEL);
+  b.box(0,-.06,-.19,.068,.04,.27,iron,STEEL);
+  tube(0,-.012,-.33,-.43,.022,iron,STEEL,10);
+  b.box(0,.045,-.36,.028,.015,.16,rubber,STEEL);
+  b.bead(0,.055,-.43,.011,.011,.011,copper,EYE);
+  b.box(0,-.1,-.09,.058,.16,.082,grip,STEEL,-.24);
+  b.box(0,-.1,-.09,.062,.035,.09,rubber,STEEL,-.24);
+  mag.box(0,-.145,-.085,.05,.15,.066,iron,STEEL,-.24);
+  for(const z of [-.25,-.19,-.13])b.box(-.039,-.025,z,.002,.018,.025,wear,STEEL);
+  addArm(b);
+}
+
+function buildFlamegun(b,mag,r){
+  const tube=(x,y,from,to,radius,c=iron,k=STEEL,sides=12)=>b.rod([x,y,from],[x,y,to],radius,c,k,radius,sides);
+  // Fuel tanks, pressurised receiver, long nozzle and pilot flame.
+  b.box(0,-.02,-.25,.092,.12,.4,parker,STEEL);
+  b.box(0,-.05,-.25,.082,.05,.34,iron,STEEL);
+  tube(0,.01,-.45,-1.0,.024,iron,STEEL,12);
+  tube(0,.01,-.98,-1.04,.036,parker,STEEL,12);
+  for(const s of [-1,1]){
+    tube(s*.085,-.09,-.5,-.08,.044,copper,STEEL,12);
+    tube(s*.085,-.09,-.08,-.04,.036,brassTone(),STEEL,10);
+    b.rod([s*.085,.02,-.25],[s*.085,-.02,-.5],.015,iron,STEEL,.012,6);
+  }
+  for(let j=0;j<3;j++)tube(0,.01,-.55-j*.11,-.57-j*.11,.036,rubber,STEEL,12);
+  b.bead(0,.055,-.99,.018,.018,.018,0xff9a3a,EYE);
+  b.box(0,-.085,-.12,.058,.13,.085,grip,STEEL);
+  mag.box(0,-.06,-.34,.055,.09,.11,iron,STEEL);
+  addArm(b);
+}
+
+function buildShockwave(b,mag,r){
+  const tube=(x,y,from,to,radius,c=iron,k=STEEL,sides=14)=>b.rod([x,y,from],[x,y,to],radius,c,k,radius,sides);
+  // Heavy wide-body launcher with copper coils and a ring muzzle.
+  b.box(0,-.02,-.26,.13,.15,.44,parker,STEEL);
+  b.box(0,-.055,-.26,.115,.06,.38,iron,STEEL);
+  tube(0,.012,-.46,-.86,.058,iron,STEEL,16);
+  for(let j=0;j<4;j++)tube(0,.012,-.53-j*.09,-.555-j*.09,.075,copper,j%2?EYE:STEEL,16);
+  tube(0,.012,-.86,-.92,.09,parker,STEEL,16);
+  b.bead(0,.012,-.925,.075,.075,.02,0x8fd4cc,EYE);
+  b.box(0,.085,-.3,.07,.025,.22,rubber,STEEL);
+  b.box(0,-.1,-.12,.065,.14,.085,grip,STEEL);
+  mag.box(0,-.12,-.31,.068,.19,.12,iron,STEEL);
+  for(const s of [-1,1])b.box(s*.07,.04,-.5,.018,.03,.075,rubber,STEEL);
+  addArm(b);
+}
+
 function mount(ctx,id,seed,build,config){
   const b=new Batch(),mag=new Batch(),r=random(seed);
   build(b,mag,r);
@@ -289,6 +339,21 @@ export function armory(ctx){
       muzzle:[0,.014,-1.115],eject:[.05,.03,-.31],
       view:{x:-.018,y:.014,z:-.018,kick:1.5},
       shell:{length:.026,radius:.007,color:0xe0b458,cap:0xf5d78a}
+    }),
+    pistol:mount(ctx,'pistol',4811,buildPistol,{
+      muzzle:[0,-.012,-.435],eject:[.036,.03,-.19],
+      view:{x:-.012,y:.006,z:-.006,kick:1.15},
+      shell:{length:.017,radius:.0065,color:0xf0b752,cap:0xf5d78a}
+    }),
+    flamegun:mount(ctx,'flamegun',5297,buildFlamegun,{
+      muzzle:[0,.015,-1.03],eject:[.048,.02,-.24],
+      view:{y:-.004,z:-.014,kick:1.3},
+      shell:{length:.024,radius:.008,color:0xb86a3a,cap:0xd8b25a}
+    }),
+    shockwave:mount(ctx,'shockwave',6131,buildShockwave,{
+      muzzle:[0,.012,-.94],eject:[.05,.03,-.18],
+      view:{y:.008,z:-.018,kick:1.65},
+      shell:{length:.028,radius:.0095,color:0x8fd4cc,cap:0xd8e6e2}
     })
   };
 }

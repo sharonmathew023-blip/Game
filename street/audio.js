@@ -4,7 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 // playback on the audio clock even when the rendering frame rate changes.
 export function streetAudio(camera,horde,button){
   let ac,listener,bus,voices,clips,muted=false,enabled=false,volume=.8,ambience=1,frogTimer=2.5,rainNode=null,rainGain=null,rainAmount=0;
-  let foot=0,pulse=0,clink=0,thunder=0;
+  let foot=0,pulse=0,clink=0,thunder=0,dayLight=.5,birdTimer=2.2,insectTimer=1.6;
   const tau=2*Math.PI;
   function sample(seconds,fn){
     const rate=24000,buffer=ac.createBuffer(1,Math.ceil(seconds*rate),rate);
@@ -79,6 +79,8 @@ export function streetAudio(camera,horde,button){
       }),
       boom:sample(1.1,(t,n,l,m)=>n*2.2*Math.exp(-24*t)+(m*3+l*5)*Math.exp(-5*t)+Math.sin(tau*(44*t+2*(1-Math.exp(-24*t))))*.9*Math.exp(-4*t)),
       bark:sample(.27,(t,n,l,m)=>{const f=tau*(220*t-170*t*t);return (Math.sin(f)+.66*Math.sin(2*f)+.32*Math.sin(4*f)+1.6*m)*Math.min(1,t*100)*Math.exp(-t*10)}),
+      chirp:sample(.22,(t,n,l,m)=>{const f=tau*(1750*t+520*t*t);return (Math.sin(f)+.4*Math.sin(2*f)+.2*m)*Math.sin(t*Math.PI/.22)**2*Math.exp(-t*5)}),
+      insect:sample(.3,(t,n)=>(Math.sin(t*4200)+Math.sin(t*4310))*.5*(.5+.5*Math.sin(t*44))*Math.sin(t*Math.PI/.3)),
       whistle:sample(.38,t=>Math.sin(tau*(1400*t+550*t*t))*Math.sin(Math.PI*t/.38)),
       spit:sample(.65,(t,n,l,m)=>(m*2+Math.sin(tau*(125*t-48*t*t)))*Math.sin(Math.PI*t/.65)),
       scream:sample(1,(t,n,l,m)=>(Math.sin(tau*(560*t+90*t*t)+2*Math.sin(35*t))+.4*m)*Math.sin(Math.PI*t)),
@@ -176,6 +178,9 @@ export function streetAudio(camera,horde,button){
       ambience=Math.min(2,Math.max(0,Number.isFinite(value)?value:1));
       // Rain amount is controlled by the climate, not regional ambience.
     },
+    setTimeOfDay(value){
+      dayLight=Math.min(1,Math.max(0,Number.isFinite(value)?value:0));
+    },
     setWeather(amount){
       rainAmount=Math.max(0,Math.min(1.3,Number(amount)||0));
       if(rainGain&&ac){
@@ -220,10 +225,17 @@ export function streetAudio(camera,horde,button){
       if(!ac||!enabled||muted)return;
       clink-=dt;
       if(thunder>0&&(thunder-=dt)<=0)one(clips.thunder,.66);
-      frogTimer-=dt*Math.max(.2,ambience)*(.7+.45*rainAmount);
-      if(frogTimer<=0){
-        frogTimer=3.6+Math.random()*5.5;
-        if(clips.frogs.length)one(clips.frogs[Math.floor(Math.random()*clips.frogs.length)],.2*Math.min(1.25,.55+ambience*.4),.88+Math.random()*.28);
+      if(dayLight>.55){
+        birdTimer-=dt;
+        if(birdTimer<=0){birdTimer=2.6+Math.random()*4.8;one(clips.chirp,.16,.9+Math.random()*.3)}
+      }else{
+        insectTimer-=dt;
+        if(insectTimer<=0){insectTimer=1.3+Math.random()*2.4;one(clips.insect,.09*Math.min(1.2,.7+ambience*.3),.92+Math.random()*.2)}
+        frogTimer-=dt*Math.max(.2,ambience)*(.7+.45*rainAmount);
+        if(frogTimer<=0){
+          frogTimer=3.6+Math.random()*5.5;
+          if(clips.frogs.length)one(clips.frogs[Math.floor(Math.random()*clips.frogs.length)],.2*Math.min(1.25,.55+ambience*.4),.88+Math.random()*.28);
+        }
       }
       if(speed>.42){
         foot-=dt*speed;

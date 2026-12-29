@@ -4,8 +4,12 @@ import {Batch,STEEL,CLOTH,SKIN} from './geometry.js?v=dz6';
 export const STORY_WEAPONS=[
   {id:'iron-rod',name:'IRON ROD',x:2.4,z:-149,damage:2},
   {id:'vettukathi',name:'VETTUKATHI',x:-4.2,z:-94,damage:4},
+  {id:'pistol',name:'PISTOL',x:1.8,z:-15,ammo:12,reserve:48},
   {id:'rifle',name:'RIFLE',x:4.1,z:-91,ammo:12,reserve:24},
-  {id:'shotgun',name:'SHOTGUN',x:-39,z:-48,ammo:6,reserve:18}
+  {id:'shotgun',name:'SHOTGUN',x:-39,z:-48,ammo:6,reserve:18},
+  {id:'sniper',name:'SNIPER',x:1.8,z:22,ammo:5,reserve:20},
+  {id:'flamegun',name:'FLAME GUN',x:1.5,z:40,ammo:40,reserve:120},
+  {id:'shockwave',name:'SHOCKWAVE GUN',x:1.5,z:-178,ammo:4,reserve:12}
 ];
 export function nextWeapon(collected){return STORY_WEAPONS.find(w=>!collected.includes(w.id))||null}
 export function pickupInReach(player,weapon,clear,radius=1.6){
