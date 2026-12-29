@@ -1,6 +1,7 @@
-// Cache the whole offline shell. Bump VERSION after any content change so the
-// new copy replaces the old one on the next visit.
-const VERSION='dz-v17';
+// Cache the whole offline shell. Bump VERSION after any content change.
+// Network-first keeps online players on the newest files. The new worker takes
+// over at once, clears ALL old caches and reloads pages that old workers held.
+const VERSION='dz-v18';
 const PREFIX='dead-zone-shell-';
 const SHELL=PREFIX+VERSION;
 const ASSETS=[
@@ -42,8 +43,9 @@ const ASSETS=[
   './street/hints.js',
   './street/lod.js',
   './street/quality.js',
-  './street/dressing.js',
   './street/scene-check.js',
+  './street/name-entry.js',
+  './street/dressing.js',
   './vendor/three.module.min.js'
 ];
 const OPTIONAL=[
@@ -62,7 +64,6 @@ const OPTIONAL=[
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(SHELL);
-    // Switch versions only once the HTML and its entire module graph are cached.
     const fresh=url=>new Request(url,{cache:'reload'});
     await cache.addAll(ASSETS.map(fresh));
     await Promise.allSettled(OPTIONAL.map(url=>cache.add(fresh(url))));
@@ -73,14 +74,14 @@ self.addEventListener('install',event=>{
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     const keys=await caches.keys();
-    const retired=keys.filter(k=>k.startsWith(PREFIX)&&k!==SHELL);
-    await Promise.all(retired.map(key=>caches.delete(key)));
+    // Delete every old cache, not only our own prefix.
+    await Promise.all(keys.filter(k=>k!==SHELL).map(key=>caches.delete(key)));
     await self.clients.claim();
-    // Only the broken v1 page needs an automatic reload. It already listens for this message.
-    if(retired.includes(PREFIX+'dz-v1')){
-      const pages=await self.clients.matchAll({type:'window'});
-      for(const page of pages)page.postMessage('SKIP_WAITING');
-    }
+    const pages=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for(const page of pages){try{page.postMessage({type:'DZ_SW_ACTIVATED',version:VERSION})}catch{}}
+    // Pages controlled by an older worker reload once to drop old files.
+    const hadOld=keys.some(k=>k.startsWith(PREFIX)&&k!==SHELL);
+    if(hadOld)for(const page of pages){try{await page.navigate(page.url)}catch{}}
   })());
 });
 
@@ -89,12 +90,19 @@ self.addEventListener('fetch',event=>{
   if(request.method!=='GET'||!request.url.startsWith(self.registration.scope))return;
   const url=new URL(request.url);
   const home=request.mode==='navigate'&&url.pathname===new URL(self.registration.scope).pathname;
-  // Match the requested page so Classic never opens the main menu by mistake.
+  // Network-first: online players get fresh files, offline falls back to cache.
   event.respondWith((async()=>{
-    const cache=await caches.open(SHELL);
-    const cached=await cache.match(home?'./index.html':request,{ignoreSearch:true});
-    if(cached)return cached;
-    try{return await fetch(request)}
-    catch{return new Response('Offline',{status:503,headers:{'Content-Type':'text/plain'}})}
+    try{
+      const fresh=await fetch(request,{cache:'no-cache'});
+      if(fresh&&fresh.ok){
+        try{const cache=await caches.open(SHELL);await cache.put(home?'./index.html':request,fresh.clone())}catch{}
+      }
+      return fresh;
+    }catch{
+      const cache=await caches.open(SHELL);
+      const cached=await cache.match(home?'./index.html':request,{ignoreSearch:true});
+      if(cached)return cached;
+      return new Response('Offline',{status:503,headers:{'Content-Type':'text/plain'}});
+    }
   })());
 });
