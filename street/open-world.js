@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {buildTownTraffic} from './traffic.js?v=dz2';
 import {Batch,random,PI,WALL,ROAD,BRICK,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT} from './geometry.js?v=dz6';
+import {dressBus} from './dressing.js?v=dz1';
 import {lodVisibility,LOD_NEAR} from './lod.js?v=dz1';
 
 // All three districts share one coordinate system. The existing village spawn
@@ -435,6 +436,8 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     s.lodTrees??=[];s.lodTrees.push({detail,simple});
     hard.push(detail);instanceTrees+=spots.length;
   }
+  // Set dressing piece 1: bus stand props.
+  dressBus({mass,detail,solid,feature,r,PI});
   for(const s of sectors){
     s.ground.mesh(s.base,world,false);
     if(s.mass.pos.length)hard.push(s.mass.mesh(s.base,world,true));
