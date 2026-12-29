@@ -691,7 +691,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v3'/);
+  assert.match(sw,/const VERSION='dz-v7'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -706,12 +706,35 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz30'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz32'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
     await access(new URL('../'+file,base));
   }
+});
+
+test('the opening cutscene is in-engine, skippable, subtitle-led and keeps the secret for gameplay',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const root=new URL('../',import.meta.url);
+  const cut=await readFile(new URL('street/cutscene.js',root),'utf8');
+  const main=await readFile(new URL('street/main.js',root),'utf8');
+  const html=await readFile(new URL('index.html',root),'utf8');
+  assert.match(cut,/const TOTAL=88/);
+  for(const beat of ['SKIP INTRO','Kadikkunna pani padarunnu. Purathirangaruthu.','Monu/Molu, nee eppo ethum? Ivide entho preshnam undu...','DEAD ZONE','Rainy night','street dog','watchman','Traffic jams','driver is gone']){
+    assert.ok(cut.includes(beat)||html.includes(beat),'cutscene is missing '+beat);
+  }
+  // The cutscene must not reveal the later gameplay story.
+  for(const secret of ['antidote','pharmacy','Achan','sister','bitten']){
+    assert.equal(cut.toLowerCase().includes(secret.toLowerCase()),false,'cutscene leaks story: '+secret);
+  }
+  assert.match(main,/import \{openingCutscene\}/);
+  assert.match(main,/function opening\(after\)/);
+  assert.match(main,/opening\(\(\)=>play\(true\)\)/);
+  assert.match(html,/id="cineSkip"/);
+  assert.match(html,/id="phoneMsg"/);
+  assert.ok(main.indexOf('sisterPending=true')>main.indexOf('function opening(after)'),'the sister message must start after gameplay opens');
+  assert.ok(html.includes('antidote at the pharmacy'));
 });
 
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{

@@ -10,6 +10,7 @@ import {movement,legs} from './body.js?v=dz1';
 import {storm} from './storm.js?v=dz6';
 import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
+import {openingCutscene} from './cutscene.js?v=dz1';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js?v=dz3';
 import {streetAudio} from './audio.js?v=dz10';
@@ -96,6 +97,7 @@ let serial=0,reserve,kick,drift,heat,velocity=v(),stance=0;
 const gait=movement(velocity),lowerBody=legs(ctx);
 let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
+let cine=null,sisterPending=false,sisterDelay=0,sisterHide=0,sisterShown=false;
 let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
 let gunId='rifle',stats,ammoState={};
 let wave=1,breakTimer=-1,waveBanner=0,retryLock=0,slowTimer=0,shopOpen=false;
@@ -477,7 +479,7 @@ function startDaily(){
   }
   mode='daily';
   if(area!==daily.area)setArea(daily.area);
-  closeLevels();updateMenu();play(true);
+  closeLevels();updateMenu();opening(()=>play(true));
 }
 function setMode(next){
   if(started&&running)return;
@@ -849,7 +851,23 @@ function play(on,mouse=false){
     try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
 }
-$('start').onclick=e=>{e.currentTarget.blur();play(true,e.pointerType==='mouse')};
+function opening(after){
+  if(cine)return;
+  const c=openingCutscene(ctx);
+  cine=c;
+  sound.active(true);
+  document.body.classList.add('cinematic');
+  c.start(()=>{
+    document.body.classList.remove('cinematic');
+    cine=null;
+    sound.active(false);
+    last=performance.now();
+    if(!sisterShown){sisterPending=true;sisterDelay=3.2}
+    after();
+  });
+}
+$('start').onclick=e=>{e.currentTarget.blur();if(cine)return;opening(()=>play(true,e.pointerType==='mouse'))};
+$('phoneMsgClose').onclick=e=>{e.currentTarget.blur();$('phoneMsg').hidden=true;sisterHide=0};
 $('retry').onclick=e=>{
   if($('retry').disabled)return;
   e.currentTarget.blur();
@@ -1118,6 +1136,7 @@ function hud(){
 let fpsCount=0,fpsTime=0;
 function frame(now){
   const elapsed=(now-last)/1000,raw=clamp(elapsed,0,.083);
+  if(cine){last=now;cine.update(raw);requestAnimationFrame(frame);return}
   let slow=false;
   if(running&&slowTimer>0){slowTimer=max(0,slowTimer-raw);slow=slowTimer>0}
   const dt=started&&!running?0:raw*(running&&slow?SLOW_SCALE:1);
@@ -1176,6 +1195,15 @@ function frame(now){
     if(reload<stats.reloadTime*.34&&reload+active>=stats.reloadTime*.34)sound.click(1.12);
     if(!reload){[ammo,reserve]=refillMagazine(ammo,reserve,stats.mag);sound.click(.92)}
   }
+  if(running&&sisterPending){
+    sisterDelay-=raw;
+    if(sisterDelay<=0){sisterPending=false;sisterShown=true;sisterHide=9;$('phoneMsg').hidden=false;sound.click(1.2)}
+  }
+  if(sisterHide>0){
+    sisterHide-=raw;
+    if(sisterHide<=0)$('phoneMsg').hidden=true;
+  }
+  if(!running&&!$('phoneMsg').hidden)$('phoneMsg').hidden=true;
   if(running){
     battery=clamp(battery+active*(u.torch.value?-1.1:.4),0,100);
     if(u.torch.value&&!battery)light(false);

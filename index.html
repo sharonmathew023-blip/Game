@@ -369,10 +369,31 @@ code{font-family:monospace}
   #complete-stars{font-size:28px}
   #settings,#levels{padding-top:8px}
 }
+#cutscene{position:fixed;inset:0;z-index:9;display:none;pointer-events:none;font-family:monospace}
+body.cinematic #cutscene{display:block}
+body.cinematic aside{display:none!important}
+#cineSkip{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));pointer-events:auto;padding:10px 14px;font-size:10px;letter-spacing:.14em;background:#0a1111c9}
+#cineFade{position:absolute;inset:0;background:#000;opacity:1;pointer-events:none}
+#cineTitle{position:absolute;left:0;right:0;top:36%;text-align:center;font:1000 clamp(46px,12vw,118px)/.9 Arial,sans-serif;letter-spacing:-.05em;color:#ffb45d;opacity:0;transition:opacity .7s ease;text-shadow:0 4px 28px #000,0 0 42px #ff8a2a55;pointer-events:none}
+#cineCaption{position:absolute;left:50%;bottom:clamp(40px,11vh,110px);transform:translateX(-50%);width:min(720px,88vw);text-align:center;background:linear-gradient(90deg,transparent,#040b0bd9 12% 88%,transparent);padding:10px 26px;pointer-events:none}
+#cineCaption[hidden]{display:none!important}
+#cineSpeaker{display:block;color:var(--gold);font-size:10px;letter-spacing:.2em;margin-bottom:5px}
+#cineSubtitle{display:block;color:#fff9eb;font-size:clamp(13px,2.6vw,18px);line-height:1.5;letter-spacing:.02em;text-shadow:0 2px 6px #000}
+#phoneMsg{position:absolute;top:max(15vh,calc(var(--top) + 62px));left:50%;transform:translateX(-50%);z-index:5;width:min(400px,90vw);background:#0a1414f2;border:1px solid #ffb45d66;border-radius:5px;padding:11px 13px;display:flex;flex-direction:column;gap:6px;pointer-events:auto;box-shadow:0 8px 30px #000;text-align:left}
+#phoneMsg[hidden]{display:none!important}
+#phoneMsg strong{color:var(--gold);font-size:10px;letter-spacing:.18em}
+#phoneMsg p{font-size:11px;line-height:1.5;margin:0;color:#f3f1e8}
+#phoneMsg button{align-self:flex-end;padding:6px 10px;font-size:9px;letter-spacing:.1em}
 </style>
 </head>
 <body>
 <canvas aria-label="Dead Zone 3D street"></canvas>
+<div id="cutscene" aria-label="Opening story">
+  <div id="cineFade"></div>
+  <div id="cineTitle">DEAD ZONE</div>
+  <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
+  <button id="cineSkip">SKIP INTRO</button>
+</div>
 <aside>
   <header>
     <div class="brand">KERALA MONSOON</div>
@@ -413,6 +434,7 @@ code{font-family:monospace}
       <button id="settingsBtn">SETTINGS</button>
     </div>
   </section>
+  <div id="phoneMsg" hidden role="status" aria-live="polite"><strong>SISTER</strong><p id="phoneMsgText">Monu/Molu, I found the antidote at the pharmacy. Come to the pharmacy!</p><button id="phoneMsgClose">CLOSE</button></div>
   <div id="wave" class="hud" role="status" hidden>WAVE 1</div>
   <div id="headshot" class="hud" role="status" hidden>HEADSHOT</div>
   <div id="notice" class="hud" role="status" hidden><div id="reward"></div><div id="effect"></div></div>
@@ -596,5 +618,5 @@ code{font-family:monospace}
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz30"></script>
+<script type="module" src="street/main.js?v=dz32"></script>
 </body></html>
