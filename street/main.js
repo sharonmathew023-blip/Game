@@ -4,7 +4,7 @@ import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
 import {rendererFor} from './renderer.js?v=dz12';
 import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz12';
 import {createNavigation} from './navigation.js?v=dz4';
-import {createUnstuck,createMelee,assignAttackers,mayAttack,stopRadius,WAIT_RADIUS,separateCrowd} from './gameplay.js?v=dz2';
+import {createUnstuck,createMelee,assignAttackers,mayAttack,stopRadius,WAIT_RADIUS,separateCrowd} from './gameplay.js?v=dz51';
 import {zoneAt} from './open-world.js?v=dz5';
 import {LOOT} from './traffic.js?v=dz4';
 import {zombie,loadModels,bodyScaleFor} from './models.js?v=dz8';
@@ -16,7 +16,7 @@ import {storm} from './storm.js?v=dz9';
 import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
 import {spread,refillMagazine} from './ballistics.js';
-import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer,encounterDirector} from './spawns.js?v=dz5';
+import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer,encounterDirector} from './spawns.js?v=dz51';
 import {createJump,ease} from './motion.js?v=dz1';
 import {attackFor,standOff,resetAttack,advanceEnemyAttack,canLand} from './enemy-combat.js?v=dz1';
 import {safeWorld} from './world-layout.js?v=dz1';
@@ -1239,7 +1239,7 @@ function registerKill(a,head){
     $('effect').textContent=upgrade.effect;
     notice=2.5;
   }
-  hp=min(100,hp+kit.heal+(Math.random()<.12?12:0));
+  hp=min(100,hp+kit.heal+(Math.random()<.18?15:0));
   progress();
 }
 
@@ -1673,6 +1673,7 @@ function frame(now){
   }else{
     player.addScaledVector(velocity,active);collide(player);
   }
+  if(running&&ensureNavigation&&!ensureNavigation().clear(player.x,player.z))ensureNavigation().place(player);
   const bounds=street.bounds||{xMin:-4.95,xMax:4.95,zMin:-18,zMax:12};
   player.x=clamp(player.x,bounds.xMin,bounds.xMax);player.z=clamp(player.z,bounds.zMin,bounds.zMax);
   if(running&&mode==='openworld')attempt.distance+=hypot(player.x-prevX,player.z-prevZ);
@@ -1683,6 +1684,7 @@ function frame(now){
   player.y=1.53-.51*stance+landing.height-landing.compression+(reduceMotion?0:.024*stride*sin(step));
   lean+=(clamp(-dx*2,-.065,.065)*stride-lean)*ease(active,8);
   damageTimer=max(0,damageTimer-active);
+  if(running&&hp>0&&hp<100&&damageTimer<=0)hp=min(100,hp+active*1.2);
   lowerBody(player,yaw,pitch,step,stride,stance,{dt:active,speed,strideLength,...landing});
   u.wound.value=max(0,u.wound.value-dt*2.5);
   u.flash.value=max(0,u.flash.value-dt*18);

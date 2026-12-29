@@ -106,7 +106,7 @@ export function createMelee(){
     get active(){return !!duration},
     step(dt,trigger,kind,start,hit){
       if(!duration&&trigger){
-        elapsed=0;impact=kind==='iron-rod'?.10:.085;duration=kind==='iron-rod'?.33:.37;
+        elapsed=0;impact=kind==='iron-rod'?.09:.085;duration=kind==='iron-rod'?.33:.37;
         landed=false;start();return .12;
       }
       if(!duration)return 0;

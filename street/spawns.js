@@ -1,13 +1,13 @@
 import {clamp} from './geometry.js?v=dz6';
 
 export const profiles={
-  walker:{hp:3,speed:.85,size:1,damage:15},
-  runner:{hp:2,speed:2.25,size:.94,damage:10},
-  tank:{hp:10,speed:.59,size:1.23,damage:27},
-  spitter:{hp:3,speed:.72,size:1.04,damage:13},
-  screamer:{hp:4,speed:.82,size:1.06,damage:9},
-  crawler:{hp:2,speed:.65,size:.95,damage:8},
-  boss:{hp:38,speed:.5,size:1.58,damage:32}
+  walker:{hp:3,speed:.85,size:1,damage:12},
+  runner:{hp:2,speed:2.25,size:.94,damage:8},
+  tank:{hp:10,speed:.59,size:1.23,damage:22},
+  spitter:{hp:3,speed:.72,size:1.04,damage:11},
+  screamer:{hp:4,speed:.82,size:1.06,damage:7},
+  crawler:{hp:2,speed:.65,size:.95,damage:6},
+  boss:{hp:38,speed:.5,size:1.58,damage:26}
 };
 
 // Keep the first line in view. Reinforcements alternate cover, flanks,
