@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v9'/);
+  assert.match(sw,/const VERSION='dz-v11'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1035,7 +1035,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz35'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz36'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1076,5 +1076,11 @@ test('story opening uses six timed shots and both forms of address', async()=>{
     assert.ok(beat(67,sex).message.startsWith(sister));
     assert.ok(beat(69,sex).message.endsWith('Njan...'));
     assert.equal(beat(71,sex).caption,objective);
+    for(const t of [0,6,13,20,26,31,41,45,56,67,71,74]){
+      const text=(beat(t,sex).caption+' '+beat(t,sex).message).toLowerCase();
+      for(const secret of ['antidote','pharmacy','fridge','blue box','ammakku kadikki']){
+        assert.equal(text.includes(secret),false,'opening leaks story at '+t+': '+secret);
+      }
+    }
   }
 });

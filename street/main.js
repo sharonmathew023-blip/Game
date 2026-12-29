@@ -1,4 +1,4 @@
-import {opening,objective,start as stand} from './opening.js?v=dz1';
+import {opening,objective,start as stand} from './opening.js?v=dz2';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz5';
 import {rendererFor} from './renderer.js?v=dz6';

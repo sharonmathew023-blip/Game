@@ -1,13 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
 import {Batch,SKIN,STEEL,CLOTH,GLASS,LIGHT,PI,clamp} from './geometry.js?v=dz5';
 
-export const duration=75,objective='Pharmacy ilekku pokuka. Antidote edukuka.';
+export const duration=75,objective='Veettilekku pokuka. Vegam.';
 export const start={x:0,z:-154};
 export function beat(t,sex){
   const female=sex==='female';
   const note=(female?'Molu':'Monu')+', nee eppo ethum? Ivide entho preshnam undu. Aalkkar... aalkkar kadikkunnu.';
   const radio='Purathirangaruthu. Kadikittiyavar aakramikkunnu.';
-  const msg=(female?'Chechi':'Chetta')+', pharmacy fridge il oru antidote undu. Blue box. Ammakku kadikittiyittundu. Time illa. Njan...';
+  const msg=(female?'Chechi':'Chetta')+', nee eppo varum? Veettil ellarum kathirikkunnu... Njan...';
   const scene=[12,25,40,55,70,75].filter(s=>t>=s).length;
   const captions=['2 divasam munne...',t<16?'[Dog laps at the spill]':t<21?'[Growling]':t<23?'[Thunder]':'[Distant screaming]',
     t<28?'[Phone vibrating]':'AMMA  /  '+note,t<43?'[Brakes screech]':'RADIO  /  '+radio,'',objective,''];
@@ -33,8 +33,10 @@ export function opening(ctx,map,actor,sound,hero,done){
   for(const y of [-.31,0,.31])drum.rod([0,y-.026,0],[0,y+.026,0],.25,0x252825,STEEL,.25,12);
   part(can,drum);
   const spill=group(road,1,.067,0);
+  const pool=new T.Mesh(new T.CircleGeometry(1.15,28),new T.MeshBasicMaterial({color:0x45e878,transparent:true,opacity:.85,depthWrite:false}));
+  pool.rotation.x=-PI/2;pool.position.y=.002;owned.push(pool.geometry,pool.material);spill.add(pool);
   for(let i=0;i<7;i++){
-    const m=glow(spill,Math.sin(i*4)*.32,0,Math.cos(i*4)*.25,.89,.012,.56,0x63cc36);
+    const m=glow(spill,Math.sin(i*4)*.32,.006,Math.cos(i*4)*.25,1.0,.014,.62,0x63f07f);
     m.rotation.y=i*.78;m.position.y+=i*.001;
   }
   const dog=group(road),head=group(dog,0,.52,.38),fur=0x99603b;
@@ -177,7 +179,7 @@ export function opening(ctx,map,actor,sound,hero,done){
       view(0,1.35+.18*ease((t-70)/2),0,0,1.12,9,-154);
     }
     // A soft storm fill keeps faces and the spill readable on dim displays.
-    u.lightning.value=Math.max(u.lightning.value,i===5?.09:.24);
+    u.lightning.value=Math.max(u.lightning.value,i<2?.82:i===5?.72:.66);
     map.updateVisibility(camera.position,u.quality.value);
   }
   return {draw,finish,stopVoice};
