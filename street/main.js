@@ -1,16 +1,16 @@
-import {opening,objective,start as stand} from './opening.js?v=dz2';
+import {opening,objective,start as stand} from './opening.js?v=dz3';
 import * as T from '../vendor/three.module.min.js';
-import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz5';
-import {rendererFor} from './renderer.js?v=dz6';
-import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz9';
+import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
+import {rendererFor} from './renderer.js?v=dz7';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz10';
 import {createNavigation} from './navigation.js?v=dz2';
-import {zoneAt} from './open-world.js?v=dz2';
-import {LOOT} from './traffic.js?v=dz1';
-import {zombie,loadModels} from './models.js?v=dz6';
+import {zoneAt} from './open-world.js?v=dz3';
+import {LOOT} from './traffic.js?v=dz2';
+import {zombie,loadModels} from './models.js?v=dz7';
 import {ragdolls} from './ragdolls.js?v=dz1';
 import {infected} from './infected.js?v=dz6';
 import {hitZones,trace} from './hits.js?v=dz1';
-import {movement,legs} from './body.js?v=dz1';
+import {movement,legs} from './body.js?v=dz2';
 import {storm} from './storm.js?v=dz7';
 import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
@@ -24,8 +24,10 @@ import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz4';
 import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz2';
 import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles,unlockedAreas,firstLevelOfArea} from './progress.js?v=dz3';
 import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,pullProfile,pushProfile,submitScore,fetchTop,fetchFriends,addFriend,removeFriend,friendBoard} from './cloud.js?v=dz2';
-import {settingsFrom,saveSettings} from './settings.js?v=dz2';
+import {settingsFrom,saveSettings} from './settings.js?v=dz3';
 import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
+import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz1';
+import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './hints.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const statusEl=$('status');
@@ -65,6 +67,10 @@ const horde=['walker','walker','runner','walker','tank','walker','runner','walke
 await loading(80);
 const savedSettings=settingsFrom(localStorage);
 let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity,radarEnabled=savedSettings.radar;
+let weaponHints=savedSettings.weaponHints,mapMarkers=savedSettings.mapMarkers;
+let hintDismissed=loadDismissed(localStorage),hintCard=null;
+const mapState=createMapState(),fog=loadFog(localStorage);
+let mapHint=null,mapSelected=null,fogTimer=0,fogSaved=0;
 const radarCanvas=$('radar'),radarCtx=radarCanvas.getContext('2d');
 let radarNext=0;
 const sound=streetAudio(camera,horde,$("audio"));
@@ -153,18 +159,28 @@ presets.forEach((el,i)=>el.onclick=()=>{
 preset(u.quality.value);
 try{preset(parseInt(localStorage.getItem('dz-quality'),10))}catch{}
 const volumeInput=$('volume'),volumeVal=$('volume-val'),sensInput=$('sens'),sensVal=$('sens-val'),radarToggle=$('radar-toggle');
-function persistSettings(){saveSettings(localStorage,{volume,sensitivity,radar:radarEnabled})}
+const hintsToggle=$('hints-toggle'),markersToggle=$('markers-toggle');
+function persistSettings(){saveSettings(localStorage,{volume,sensitivity,radar:radarEnabled,weaponHints,mapMarkers})}
 function syncRadar(){
   radarToggle.textContent=radarEnabled?'ON':'OFF';
   radarToggle.setAttribute('aria-pressed',String(radarEnabled));
   radarCanvas.hidden=!radarEnabled||!radarCtx;
   radarNext=0;
 }
+function syncToggles(){
+  hintsToggle.textContent=weaponHints?'ON':'OFF';hintsToggle.setAttribute('aria-pressed',String(weaponHints));
+  markersToggle.textContent=mapMarkers?'ON':'OFF';markersToggle.setAttribute('aria-pressed',String(mapMarkers));
+  if(!mapMarkers){mapHint=null;$('mapInfo').textContent=''}
+  if(!weaponHints){hintCard=null;$('hintCard').hidden=true}
+  if(mapState.open)renderMap();
+}
 radarToggle.onclick=()=>{radarEnabled=!radarEnabled;syncRadar();persistSettings()};
+hintsToggle.onclick=()=>{weaponHints=!weaponHints;syncToggles();persistSettings();if(weaponHints&&running)showHintCard()};
+markersToggle.onclick=()=>{mapMarkers=!mapMarkers;syncToggles();persistSettings()};
 function syncSettings(){
   volumeInput.value=String(Math.round(volume*100));volumeVal.textContent=Math.round(volume*100)+'%';
   sensInput.value=String(Math.round(sensitivity*100));sensVal.textContent=sensitivity.toFixed(1)+'x';
-  syncRadar();
+  syncRadar();syncToggles();
 }
 function setVolume(value){
   volume=Math.min(1,Math.max(0,value));
@@ -177,6 +193,86 @@ function setSensitivity(value){
 volumeInput.oninput=()=>{volume=Math.min(1,Math.max(0,Number(volumeInput.value)/100));volumeVal.textContent=Math.round(volume*100)+'%';sound.setVolume(volume);persistSettings()};
 sensInput.oninput=()=>{sensitivity=Math.min(2.2,Math.max(.4,Number(sensInput.value)/100));sensVal.textContent=sensitivity.toFixed(1)+'x';persistSettings()};
 volumeInput.onchange=sensInput.onchange=()=>syncSettings();
+// ---- Map and weapon hints -------------------------------------------------
+function hintIcon(icon){
+  const paths={
+    rod:'<path d="M5 19 19 5M4 20l2-1M18 4l2 1"/>',
+    blade:'<path d="M5 19c6 0 10-4 13-12-8 3-12 7-12 12zM6 18l-2 2"/>',
+    gun:'<path d="M3 9h13l2-2h3v3h-4l-2 2-2 4h-3l1-4H6l-2 2H2z"/>',
+    box:'<path d="M4 8h16v11H4zM4 8l2-4h12l2 4M9 12h6"/>'
+  };
+  return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(paths[icon]||paths.box)+'</svg>';
+}
+function renderHintCard(){
+  const card=$('hintCard');
+  if(!hintCard||!weaponHints){card.hidden=true;return}
+  $('hintIcon').innerHTML=hintIcon(hintCard.icon);
+  $('hintTitle').textContent=hintCard.name+' · '+hintCard.ml;
+  $('hintPlace').textContent=hintCard.place+' · '+hintCard.mlPlace;
+  $('hintTip').textContent=hintCard.text+' · '+hintCard.mlText;
+  $('hintDist').textContent=formatDistance(hintDistance(player,hintCard));
+  card.hidden=false;
+}
+function showHintCard(){
+  if(!weaponHints||mapState.open||film)return;
+  hintCard=nextHint({weaponHints},hintDismissed);
+  if(!hintCard){$('hintCard').hidden=true;return}
+  renderHintCard();
+}
+$('hintDismiss').onclick=e=>{
+  e.currentTarget.blur();
+  if(hintCard){hintDismissed=dismissHint(localStorage,hintCard.id,hintDismissed);sound.click(1.1)}
+  hintCard=null;$('hintCard').hidden=true;
+};
+$('hintMapBtn').onclick=e=>{e.currentTarget.blur();if(hintCard)openMap(hintCard)};
+function renderMap(){
+  const canvasEl=$('mapCanvas'),g=canvasEl.getContext('2d');
+  if(!g)return;
+  const rect=canvasEl.getBoundingClientRect();
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const w=Math.max(240,Math.floor((rect.width||window.innerWidth)*dpr));
+  const h=Math.max(240,Math.floor((rect.height||window.innerHeight)*dpr));
+  if(canvasEl.width!==w||canvasEl.height!==h){canvasEl.width=w;canvasEl.height=h}
+  drawMap(g,w,h,{player:{x:player.x,z:player.z,yaw},fog,markers:mapMarkers,hint:mapHint,selected:mapSelected,objective:OBJECTIVE});
+  updateLabel('mapObjective','Objective · ലക്ഷ്യം: '+OBJECTIVE.name+' · '+formatDistance(objectiveDistance(player,OBJECTIVE)));
+  const info=selectedInfo(mapSelected,player);
+  updateLabel('mapInfo',info?info.name+' · '+info.ml+' · '+info.distanceText:'Tap a marker · മാർക്കർ തൊടുക');
+}
+function openMap(hint=null){
+  if(film)return;
+  if(running)play(false);
+  mapHint=hint&&mapMarkers?hint:null;mapSelected=null;
+  mapState.openMap(mapHint);
+  $('hintCard').hidden=true;
+  $('map').hidden=false;
+  requestAnimationFrame(renderMap);
+}
+function closeMap(){
+  mapState.closeMap();mapSelected=null;mapHint=null;
+  $('map').hidden=true;
+}
+$('mapBtn').onclick=e=>{e.currentTarget.blur();openMap()};
+$('mapMenuBtn').onclick=e=>{e.currentTarget.blur();openMap()};
+$('map-close').onclick=e=>{e.currentTarget.blur();closeMap()};
+$('mapLegend').innerHTML=MAP_LEGEND.map(l=>'<span><i style="background:'+l.color+'"></i>'+l.ml+' · '+l.en+'</span>').join('');
+$('mapCanvas').addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  const canvasEl=$('mapCanvas'),rect=canvasEl.getBoundingClientRect();
+  const px=(e.clientX-rect.left)*(canvasEl.width/(rect.width||1));
+  const py=(e.clientY-rect.top)*(canvasEl.height/(rect.height||1));
+  const t=mapTransform(canvasEl.width,canvasEl.height);
+  let picked=placeAt(px,py,canvasEl.width,canvasEl.height);
+  if(mapHint&&mapMarkers&&Math.hypot(t.x(mapHint.x)-px,t.y(mapHint.z)-py)<=30)picked=mapHint;
+  mapSelected=mapState.select(picked);
+  sound.click(1.05);renderMap();
+});
+window.addEventListener('keydown',e=>{
+  if(e.repeat)return;
+  if(e.code==='KeyM'&&started&&!film){mapState.open?closeMap():openMap()}
+  else if(e.code==='Escape'&&mapState.open)closeMap();
+});
+window.addEventListener('resize',()=>{if(mapState.open)renderMap()});
+
 function openSettings(){
   if(running)return;
   syncSettings();$('settings').hidden=false;
@@ -287,7 +383,8 @@ function spawn(a,x,z,route='street'){
   a.scale=profile.size*type.size;
 
   a.mesh.position.set(x,0,z);
-  a.mesh.scale.setScalar(a.scale);
+  const shape=a.bodyScale||{x:1,y:1,z:1};
+  a.mesh.scale.set(a.scale*shape.x,a.scale*shape.y,a.scale*shape.z);
   a.snarled=false;
   a.hp=Math.ceil(profile.hp*type.hp);a.bite=type.damage;a.cool=0;a.flinch=0;a.fall=0;
   a.speed=profile.speed*type.speed*(.88+Math.random()*.27+min(.82,kills*.018));
@@ -530,7 +627,7 @@ function begin(){
   for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
   filmTime=0;last=performance.now();
   film=opening(ctx,street,horde[0],sound,hero,()=>{
-    film=null;play(true);saveStory();$('zonePopup').textContent='KSRTC BUS STAND';
+    film=null;play(true);saveStory();showHintCard();$('zonePopup').textContent='KSRTC BUS STAND';
   });
   film.draw(0);
 }
@@ -854,6 +951,7 @@ function play(on,mouse=false){
   document.body.classList.toggle('started',started);
   $('settings').hidden=true;$('levels').hidden=true;$('complete').hidden=true;
   if(on)saveStory();
+  if(on)showHintCard();else $('hintCard').hidden=true;
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
   if(on)radarNext=0;
@@ -1192,6 +1290,7 @@ function hud(){
   else if(mode==='daily')updateLabel('objective','DAILY · TARGET '+daily.target+' · '+score+'/'+daily.target);
   else if(mode==='openworld'){updateLabel('next',(worldZone?.name||'KSRTC Bus Stand').toUpperCase()+' · TIME IS SHORT');updateLabel('objective',objective)}
   else updateLabel('objective','ENDLESS · BEST WAVE '+(best.wave||'—'));
+  if(hintCard&&!$('hintCard').hidden)updateLabel('hintDist',formatDistance(hintDistance(player,hintCard)));
   updateLabel('hp',hp);
   $('health').style.transform='scaleX('+hp/100+')';
   $('vitals').classList.toggle('critical',hp<=30);
@@ -1330,6 +1429,12 @@ function frame(now){
   sound.update(active,speed,hp,stance>.5);
   fx.update(dt,time);weather(dt,area==='openworld'?player:null);
   street.updateVisibility?.(player,u.quality.value);
+  if(running&&area==='openworld'){
+    // Fog of war clears around the player as they explore, saved in short bursts.
+    fogTimer+=real;fogSaved+=real;
+    if(fogTimer>=.5){fogTimer=0;if(markVisited(fog,player.x,player.z,12)&&fogSaved>=3){fogSaved=0;saveFog(localStorage,fog)}}
+    if(fogSaved>=6){fogSaved=0;saveFog(localStorage,fog)}
+  }
   updateWorldZone(real);
   updateTraffic(real);
   if(running){

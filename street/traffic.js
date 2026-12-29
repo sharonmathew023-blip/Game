@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {Batch,random,PI,ROAD,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT,SKIN,EYE,WALL} from './geometry.js?v=dz5';
+import {Batch,random,PI,ROAD,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT,SKIN,EYE,WALL} from './geometry.js?v=dz6';
 
 // These wrecks belong only to the continuous town, not the four classic maps.
 // The sideways lorry closes the main carriageway; both idavazhi remain open.
@@ -54,7 +54,16 @@ function wreckCar(color){
   b.box(0,1.42,-.18,1.47,.12,2.12,color,STEEL);
   b.box(0,.86,-.28,1.26,.14,1.75,metal,CLOTH);
   for(const side of [-1,1]){
-    for(const z of [-1.22,1.27])b.rod([side*.90,.31,z],[side*.68,.31,z],.33,rubber,RUST,.33,10);
+    for(const z of [-1.22,1.27]){
+      b.rod([side*.90,.31,z],[side*.68,.31,z],.33,rubber,RUST,.33,10);
+      // Hubcap, mud on the lower sill, side mirror and a door dent.
+      b.rod([side*.905,.31,z],[side*.93,.31,z],.16,0x8a8577,STEEL,.13,12);
+      b.box(side*.94,.55,z,.03,.05,.18,0xb9b29c,STEEL);
+    }
+    b.box(side*.905,.43,0,.035,.10,3.6,0x4b3a2a,RUST);
+    b.box(side*.74,1.03,.83,.08,.13,.19,color,STEEL);
+    b.rod([side*.87,.99,.86],[side*.76,1.03,.83],.028,metal,STEEL,.028,6);
+    b.rock(side*.915,.82,.18,.05,.16,.34,color,STEEL,0,0,.2);
     for(const z of [-1.20,.74])b.rod([side*.85,.83,z],[side*.66,1.39,z*.85],.055,color,STEEL,.055,5);
     b.box(side*.79,1.12,-.20,.075,.55,.08,color,STEEL);
     b.box(side*.89,.82,-.20,.08,.12,2.13,color,RUST);
@@ -73,6 +82,8 @@ function wreckCar(color){
   b.box(0,.58,2.07,.76,.22,.07,metal,RUST);
   for(let j=0;j<7;j++)b.box(-.32+j*.105,.58,2.12,.026,.20,.02,0x777465,STEEL);
   b.box(0,.38,-2.06,1.58,.13,.13,metal,RUST,0,-.05);
+  b.box(0,.62,2.135,.46,.14,.025,0xd8d0b4,PAINT);
+  b.box(0,.62,-2.135,.46,.14,.025,0xd8d0b4,PAINT);
   return {geometry:b.geometry(),w:2.05,d:4.36};
 }
 function lorryModel(){
@@ -87,10 +98,19 @@ function lorryModel(){
   for(const side of [-1,1]){
     b.box(side*1.185,1.77,2.46,.05,.47,1.02,0x48615a,GLASS);
     for(let i=0;i<5;i++)b.box(side*1.215,1.60,-3+i*.90,.045,1.67,.075,0x746c53,STEEL);
-    for(const z of [-2.75,-1.55,2.65])b.rod([side*1.19,.51,z],[side*.98,.51,z],.51,rubber,RUST,.51,12);
+    for(const z of [-2.75,-1.55,2.65]){
+      b.rod([side*1.19,.51,z],[side*.98,.51,z],.51,rubber,RUST,.51,12);
+      b.rod([side*1.195,.51,z],[side*1.225,.51,z],.22,0x817c6d,STEEL,.18,12);
+    }
+    b.box(side*1.20,.35,0,.035,.14,6.4,0x4b3a2a,RUST);
+    b.box(side*1.26,1.82,3.05,.10,.32,.20,0x8a846b,STEEL);
+    b.rod([side*1.2,1.74,3.1],[side*1.26,1.82,3.05],.03,metal,STEEL,.03,6);
     b.box(side*.91,.96,3.51,.32,.22,.10,0xbca879,GLASS);
   }
   b.box(0,.47,3.61,2.47,.22,.22,metal,RUST,0,.09);
+  b.box(0,.78,3.54,.52,.15,.03,0xd8d0b4,PAINT);
+  b.box(0,.66,-3.64,.52,.15,.03,0xd8d0b4,PAINT);
+  b.rock(1.21,1.45,-.4,.05,.28,.5,0x925139,STEEL,0,0,.18);
   return {geometry:b.geometry(),w:2.66,d:7.55};
 }
 function doorModel(color){

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {Batch, drawn, random, PI, v, WALL, RUST, GLASS, STEEL, LAMP, LIGHT, NEON, BRICK} from './geometry.js?v=dz5';
+import {Batch, drawn, random, PI, v, WALL, RUST, GLASS, STEEL, LAMP, LIGHT, NEON, BRICK} from './geometry.js?v=dz6';
 export const iron=0x4a4741,dark=0x232628,black=0x101518,plaster=0x92877b;
 export const pick=(r,arr)=>arr[Math.floor(r(0,arr.length))];
 

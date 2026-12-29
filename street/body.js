@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {Batch,CLOTH,STEEL,sin,cos,clamp} from './geometry.js?v=dz5';
+import {Batch,CLOTH,STEEL,sin,cos,clamp} from './geometry.js?v=dz6';
 
 // Input is normalized before acceleration. Releasing a stick keeps a little
 // momentum and changing the view never rotates velocity already in progress.

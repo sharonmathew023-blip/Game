@@ -1,4 +1,4 @@
-import {v} from './geometry.js?v=dz5';
+import {v} from './geometry.js?v=dz6';
 
 // Test the animated bones directly. Each actor contributes at most one hit,
 // even when a ray meets several limbs. This avoids CPU skinning every triangle.

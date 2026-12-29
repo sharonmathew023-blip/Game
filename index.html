@@ -402,8 +402,8 @@ code{font-family:monospace}
   .playing #tally #kills{font-size:18px;line-height:20px}
   .playing #tally #next,.playing #objective{font-size:10px;line-height:12px;margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .playing #tally .track{height:3px;margin-top:3px}
-  .playing header :is(#audio,#torch,#pause){display:grid;place-items:center;flex:none;width:var(--hud-icon);height:var(--hud-icon);padding:0;background:#09111166;border-color:#dedfcd55}
-  .playing header :is(#audio,#torch,#pause) svg{width:17px;height:17px}
+  .playing header :is(#audio,#torch,#pause,#mapBtn){display:grid;place-items:center;flex:none;width:var(--hud-icon);height:var(--hud-icon);padding:0;background:#09111166;border-color:#dedfcd55}
+  .playing header :is(#audio,#torch,#pause,#mapBtn) svg{width:17px;height:17px}
   .playing header #torch[aria-pressed=true]{border-color:var(--gold)}
   .playing #radar{right:var(--right);top:calc(var(--top) + var(--hud-icon) + var(--hud-gap));width:min(72px,17vmin,max(0px,var(--hud-radar-room)));height:auto;aspect-ratio:1}
   .playing #touch{left:var(--left);right:var(--right);bottom:var(--hud-control-bottom);height:0;display:block;pointer-events:none}
@@ -466,6 +466,33 @@ code{font-family:monospace}
 #message small{color:var(--mint);letter-spacing:.14em}#message span{float:right;color:#ff906b}
 #typed{font:500 clamp(15px,4vmin,19px)/1.42 sans-serif;margin-top:12px}
 #silence{text-align:right;color:#c5cfc9;margin-top:8px}
+/* Full-screen route map. Sits above the HUD and never shares controls. */
+#map{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;gap:8px;padding:calc(var(--top) + 4px) var(--left) calc(var(--bottom) + 4px);background:#04100ef8;pointer-events:auto}
+#map[hidden]{display:none!important}
+#map-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none}
+#map-title{margin:0;font:900 clamp(18px,5vw,26px) Arial,sans-serif;letter-spacing:.04em;color:#fff6e4}
+#map-close{min-height:56px;min-width:116px;padding:0 14px;background:var(--gold);color:#14150f;border:0;border-radius:6px;font:900 13px Arial,sans-serif;letter-spacing:.06em;text-shadow:none;touch-action:manipulation}
+#mapCanvas{flex:1;min-height:0;width:100%;border:1px solid #dedfcd45;border-radius:6px;background:#0a1513;touch-action:manipulation}
+#map-foot{flex:none;display:flex;flex-direction:column;gap:4px}
+#mapInfo{font-size:11px;color:var(--gold);min-height:14px}
+#mapObjective{font-size:10px;color:#ffd08f}
+#mapLegend{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:9px;color:#cbd0c8}
+#mapLegend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+@media(max-height:480px){#map{gap:4px}#map-close{min-height:46px}#mapLegend{font-size:8px}#mapInfo,#mapObjective{font-size:9px}}
+/* Optional weapon hint card. Dismiss stays saved for guest players. */
+#hintCard{position:absolute;left:50%;top:calc(var(--top) + 56px);transform:translateX(-50%);z-index:5;display:flex;align-items:flex-start;gap:9px;width:min(370px,calc(100vw - 20px));padding:9px 10px;background:#0a1414f2;border:1px solid #ffb45d70;border-radius:6px;box-shadow:0 8px 26px #000a;pointer-events:auto}
+#hintCard[hidden]{display:none!important}
+#hintIcon{flex:none;width:26px;height:26px;color:var(--gold)}
+#hintIcon svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#hintBody{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+#hintTitle{font-size:11px;letter-spacing:.04em;color:#fff6e4}
+#hintPlace{font-size:10px;color:var(--mint)}
+#hintTip{font-size:9px;color:#cbd0c8;line-height:1.35}
+#hintActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+#hintMapBtn{min-height:38px;padding:0 10px;font-size:9px;letter-spacing:.03em;color:var(--gold);border-color:#ffb45d88;background:#ffb45d14;touch-action:manipulation}
+#hintDist{font-size:10px;color:#ffd08f;font-weight:700}
+#hintDismiss{flex:none;min-width:38px;min-height:38px;padding:0;line-height:1;font-size:14px;touch-action:manipulation}
+@media(max-height:480px){#hintCard{top:calc(var(--top) + 44px);padding:6px 8px;gap:6px}#hintTip{display:none}#hintMapBtn{min-height:34px}#hintDismiss{min-width:34px;min-height:34px}}
 @media(max-height:370px){#message{top:56%;padding:12px;width:min(72%,425px)}#typed{margin-top:5px}#silence{margin-top:3px}}
 </style>
 </head>
@@ -496,6 +523,7 @@ code{font-family:monospace}
     <button class="hud" id="torch" aria-pressed="false" aria-label="Flashlight"><svg width="19" height="19" viewBox="0 0 24 24"><path d="m4 17 6-6-1-4 8 8-4-1-6 6zM11 5l8 8M16 4l1-2m2 4 2-2m0 5 2-1"/></svg></button>
 
     <button id="shake" aria-pressed="true">Shake: ON</button>
+    <button class="hud" id="mapBtn" aria-label="Open map" title="Map (M)"><svg width="19" height="19" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
     <button id="pause" hidden aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18"><path stroke-width="3" d="M6 3v12M12 3v12"/></svg></button>
   </header>
   <canvas class="hud" id="radar" width="192" height="192" aria-label="Enemy radar, 30 metre range. Up is forward." hidden></canvas>
@@ -526,11 +554,27 @@ code{font-family:monospace}
       <button id="extrasBtn">RANKS &amp; SKINS</button>
       <button id="accountBtn">ACCOUNT · GUEST</button>
       <button id="boardBtn">LEADERBOARD</button>
+      <button id="mapMenuBtn">MAP · മാപ്പ്</button>
       <button id="restartStory" hidden>NEW STORY</button><button id="settingsBtn">SETTINGS</button><button id="fullscreenBtn" type="button" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/></svg><span id="fullscreenLabel">FULLSCREEN</span></button><button id="leaveWorld">MAIN MENU</button>
       <p id="fullscreenHint" role="status" hidden>Add to Home Screen from your browser’s Share or menu, then launch Dead Zone for a larger play area.</p>
     </div>
   </section>
   <div id="zonePopup" class="hud" role="status" aria-live="polite" hidden></div>
+  <div id="hintCard" class="hud" hidden role="status">
+    <span id="hintIcon" aria-hidden="true"></span>
+    <div id="hintBody">
+      <strong id="hintTitle"></strong>
+      <span id="hintPlace"></span>
+      <small id="hintTip"></small>
+      <div id="hintActions"><button id="hintMapBtn" type="button">Map il kaanuka · മാപ്പിൽ കാണുക</button><span id="hintDist"></span></div>
+    </div>
+    <button id="hintDismiss" type="button" aria-label="Dismiss hint">✕</button>
+  </div>
+  <div id="map" hidden role="dialog" aria-modal="true" aria-labelledby="map-title">
+    <div id="map-head"><h2 id="map-title">MAP · മാപ്പ്</h2><button id="map-close" type="button">CLOSE · അടയ്ക്കുക</button></div>
+    <canvas id="mapCanvas" aria-label="Open world map"></canvas>
+    <div id="map-foot"><div id="mapInfo"></div><div id="mapObjective"></div><div id="mapLegend"></div></div>
+  </div>
   <div id="wave" class="hud" role="status" hidden>WAVE 1</div>
   <div id="headshot" class="hud" role="status" hidden>HEADSHOT</div>
   <div id="notice" class="hud" role="status" hidden><div id="reward"></div><div id="effect"></div></div>
@@ -548,6 +592,8 @@ code{font-family:monospace}
       <label class="setting">VOLUME<input id="volume" type="range" min="0" max="100" step="1" value="80"><span id="volume-val">80%</span></label>
       <label class="setting">SENSITIVITY<input id="sens" type="range" min="40" max="220" step="5" value="100"><span id="sens-val">1.0x</span></label>
       <div class="setting"><label for="radar-toggle">ENEMY RADAR</label><button id="radar-toggle" type="button" aria-label="Enemy radar" aria-pressed="true">ON</button></div>
+      <div class="setting"><label for="hints-toggle">WEAPON HINTS · ആയുധ സൂചനകൾ</label><button id="hints-toggle" type="button" aria-label="Weapon hints" aria-pressed="true">ON</button></div>
+      <div class="setting"><label for="markers-toggle">MAP MARKERS · മാപ്പ് മാർക്കറുകൾ</label><button id="markers-toggle" type="button" aria-label="Map markers" aria-pressed="true">ON</button></div>
       <div class="settingColumn"><span>GRAPHICS QUALITY</span><div id="qualityPick" role="group" aria-label="Graphics quality"><button data-quality="0">LOW</button><button data-quality="1">MEDIUM</button><button data-quality="2">HIGH</button></div></div>
       <button id="settingsDone">DONE</button>
     </div>
@@ -762,5 +808,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz36"></script>
+<script type="module" src="street/main.js?v=dz37"></script>
 </body></html>

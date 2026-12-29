@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import {buildTownTraffic} from './traffic.js?v=dz1';
-import {Batch,random,PI,WALL,ROAD,BRICK,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT} from './geometry.js?v=dz5';
+import {buildTownTraffic} from './traffic.js?v=dz2';
+import {Batch,random,PI,WALL,ROAD,BRICK,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT} from './geometry.js?v=dz6';
+import {lodVisibility,LOD_NEAR} from './lod.js?v=dz1';
 
 // All three districts share one coordinate system. The existing village spawn
 // and initial wave positions still work at the south end, facing north (-Z).
@@ -64,6 +65,13 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     (kind==='palm'?s.palms:s.bananas).push(spot);
     const width=(kind==='palm'?.38:.24)*scale;
     solid(x,z,width,width);treeSpots.push({kind,x,z});
+  }
+  // A few shops get pasted notices, same idea as the town traffic posters.
+  function poster(x,z,yaw,side=1){
+    const b=sector(z).detail,c=[[0xbfa56f,0x893e33],[0xd9d0b0,0x2f5c46],[0xc9b282,0x7a4b2e]][Math.floor(r(0,3))];
+    b.box(x,1.55,z,.035,.62,.44,c[0],PAINT,0,yaw);
+    b.box(x-side*.02,1.70,z,.02,.14,.33,c[1],PAINT,0,yaw);
+    for(let j=0;j<3;j++)b.box(x-side*.022,1.47+j*.07,z,.017,.022,.28,0x565d4d,PAINT,0,yaw);
   }
   function roadPiece(batch,R,lo,hi,y,h,color,mat){
     const a=Math.max(lo,R.zMin),b=Math.min(hi,R.zMax);
@@ -198,6 +206,8 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     if(roofed)roof(x,z,w+.68,d+.7,h+.06);
     else b.box(x,h+.08,z,w+.24,.16,d+.22,C.cream,WALL);
     sign(word,english,fx-side*.15,h-.3,z,Math.min(d-.32,4.9),.64,-side*PI/2,{bg:'#dbd1a7',ink:'#3e5944',border:'#51452f'});
+    // A pasted notice on the side wall adds a lived-in detail at close range.
+    poster(fx-side*.07,z+d*.33,-side*PI/2,side);
     feature(english.toLowerCase().replace(/ /g,'-'),x,z);
     return fx;
   }
@@ -302,7 +312,13 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   const vehicleModels=new Map();
   function vehicleModel(kind){
     if(vehicleModels.has(kind))return vehicleModels.get(kind);
-    const b=new Batch(),wheel=(x,z,r=.32)=>b.rod([x-.12,r,z],[x+.12,r,z],r,0x202322,RUST,r,12);
+    const b=new Batch(),wheel=(x,z,r=.32)=>{
+      b.rod([x-.12,r,z],[x+.12,r,z],r,0x202322,RUST,r,12);
+      // Hubcap and a mud flap behind each wheel.
+      const side=Math.sign(x)||1;
+      b.rod([x+side*.12,r,z],[x+side*.145,r,z],r*.48,0x8d8879,STEEL,r*.4,12);
+      b.box(x+side*.11,r*.62,z-r*.9,r*.16,r*.9,.04,0x2f2a22,CLOTH);
+    };
     let w,d;
     if(kind==='bus'){
       w=2.55;d=8.5;
@@ -318,6 +334,13 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
       }
       b.box(0,1.98,d/2+.02,2.05,.86,.06,0x41574d,GLASS);
       b.box(0,2.48,d/2+.04,1.56,.18,.065,0xa09160,LIGHT);
+      b.box(0,.42,0,w+.06,.14,d*.96,0x4b3a2a,RUST);
+      b.box(0,.74,d/2+.07,.58,.15,.03,0xd8d0b4,PAINT);
+      b.rock(w/2+.015,1.25,-2.2,.05,.44,.95,0xa9412e,STEEL,0,0,.14);
+      for(const s of [-1,1]){
+        b.box(s*1.36,1.98,3.25,.12,.34,.22,0x2b2f2c,STEEL);
+        b.rod([s*1.27,1.92,3.2],[s*1.36,1.98,3.25],.03,0x494c45,STEEL,.03,6);
+      }
       b.box(0,1.97,-d/2-.02,2.05,.78,.055,0x33453f,GLASS);
       for(const s of [-1,1]){
         b.box(s*.89,.77,d/2+.045,.32,.24,.08,0xd4bb86,LIGHT);
@@ -328,8 +351,14 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
       b.box(0,1.35,-.22,w,.13,1.52,0x292e29,CLOTH);
       b.box(0,.99,.54,.96,.56,.12,0x344b41,GLASS);
       b.box(0,.94,-.79,.98,.66,.1,0x33413a,CLOTH);
-      for(const s of [-1,1]){wheel(s*.47,-.65,.23);b.rod([s*.48,.62,.46],[s*.48,1.29,.4],.045,C.dark,STEEL,.045,6)}
+      for(const s of [-1,1]){
+        wheel(s*.47,-.65,.23);b.rod([s*.48,.62,.46],[s*.48,1.29,.4],.045,C.dark,STEEL,.045,6);
+        b.box(s*.67,1.0,.5,.08,.13,.17,0x292e29,STEEL);
+        b.rod([s*.52,.95,.48],[s*.67,1.0,.5],.025,C.dark,STEEL,.025,5);
+      }
       wheel(0,.80,.24);b.box(0,.64,d/2,.32,.22,.09,0xffde96,LIGHT);
+      b.box(0,.62,d/2+.055,.30,.11,.02,0xd8d0b4,PAINT);
+      b.box(0,.24,0,w+.04,.10,d*.9,0x4b3a2a,RUST);
     }else if(kind==='bike'){
       w=.74;d=1.80;wheel(0,-.68,.34);wheel(0,.68,.34);
       b.rod([0,.37,-.65],[0,.61,.39],.12,C.dark,STEEL,.10,8);
@@ -337,10 +366,23 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
       b.box(0,.73,.2,.35,.25,.49,0x8f3630,STEEL);b.box(0,.82,-.28,.33,.12,.53,C.dark,CLOTH);
       b.rod([-.34,1.08,.44],[.34,1.08,.44],.034,C.dark,STEEL,.034,6);
       b.box(0,.98,.51,.22,.19,.08,0xcbb88d,LIGHT);
+      b.box(0,.63,-.94,.22,.11,.02,0xd8d0b4,PAINT);
+      b.rod([-.32,1.06,.44],[-.42,1.16,.46],.02,C.dark,STEEL,.02,5);
+      b.box(-.45,1.19,.47,.11,.07,.03,0x2b2f2c,STEEL);
+      b.rod([.32,1.06,.44],[.42,1.16,.46],.02,C.dark,STEEL,.02,5);
+      b.box(.45,1.19,.47,.11,.07,.03,0x2b2f2c,STEEL);
     }else{
       w=1.82;d=4.05;b.box(0,.56,0,w,.66,d,0x777f76,STEEL);
       b.box(0,1.03,-.24,w-.34,.70,2.28,0x55675d,GLASS);
       b.box(0,1.4,-.24,w-.25,.12,2.45,0x747d70,STEEL);
+      b.box(0,.34,0,w+.05,.14,d*.95,0x4b3a2a,RUST);
+      b.box(0,.62,d/2+.035,.50,.14,.025,0xd8d0b4,PAINT);
+      b.box(0,.60,-d/2-.035,.50,.14,.025,0xd8d0b4,PAINT);
+      for(const s of [-1,1]){
+        b.box(s*1.02,.98,.82,.11,.13,.17,0x777f76,STEEL);
+        b.rod([s*.86,.9,.78],[s*1.02,.98,.82],.026,C.dark,STEEL,.026,5);
+      }
+      b.rock(w/2-.02,.78,-.6,.05,.26,.62,0x777f76,STEEL,0,0,.15);
       for(const s of [-1,1]){
         for(const z of [-1.28,1.27])wheel(s*.88,z,.32);
         b.box(s*.75,.62,d/2,.31,.21,.06,0xd9c6a1,LIGHT);
@@ -370,21 +412,34 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   const palmBatch=new Batch(),bananaBatch=new Batch();
   coconut(palmBatch,0,0,5.9,1.05,random(71));banana(bananaBatch,0,0,2.2,random(72));
   const palmGeometry=palmBatch.geometry(),bananaGeometry=bananaBatch.geometry();
+  // Cheap far-away silhouettes: one trunk and a few leaf blades, no fronds.
+  const simplePalmBatch=new Batch(),simpleBananaBatch=new Batch();
+  simplePalmBatch.rod([0,0,0],[.08,5.7,0],.14,0x6f5a44,CLOTH,.1,5);
+  for(let i=0;i<5;i++){const a=i*PI*2/5;simplePalmBatch.box(Math.cos(a)*.85,5.72,Math.sin(a)*.85,1.85,.06,.45,0x2f6a34,CLOTH,0,-a,.34)}
+  simpleBananaBatch.rod([0,0,0],[0,1.25,0],.085,0x6f7a44,CLOTH,.07,5);
+  for(let i=0;i<4;i++){const a=i*PI/2+.4;simpleBananaBatch.box(Math.cos(a)*.58,1.7,Math.sin(a)*.58,1.5,.05,.4,0x4a8434,CLOTH,0,-a,.4)}
+  const simplePalm=simplePalmBatch.geometry(),simpleBanana=simpleBananaBatch.geometry();
   const dummy=new T.Object3D();
-  function instances(s,spots,geometry){
+  function instances(s,spots,geometry,simpleGeometry){
     if(!spots.length)return;
-    const mesh=new T.InstancedMesh(geometry,world,spots.length);
+    const detail=new T.InstancedMesh(geometry,world,spots.length);
+    const simple=new T.InstancedMesh(simpleGeometry,world,spots.length);
     for(let i=0;i<spots.length;i++){
-      const a=spots[i];dummy.position.set(a.x,0,a.z);dummy.rotation.set(0,a.yaw,0);dummy.scale.setScalar(a.scale);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+      const a=spots[i];dummy.position.set(a.x,0,a.z);dummy.rotation.set(0,a.yaw,0);dummy.scale.setScalar(a.scale);dummy.updateMatrix();
+      detail.setMatrixAt(i,dummy.matrix);simple.setMatrixAt(i,dummy.matrix);
     }
-    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();
-    mesh.castShadow=false;mesh.receiveShadow=true;s.base.add(mesh);hard.push(mesh);instanceTrees+=spots.length;
+    for(const mesh of [detail,simple]){
+      mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();
+      mesh.castShadow=false;mesh.receiveShadow=true;s.base.add(mesh);
+    }
+    s.lodTrees??=[];s.lodTrees.push({detail,simple});
+    hard.push(detail);instanceTrees+=spots.length;
   }
   for(const s of sectors){
     s.ground.mesh(s.base,world,false);
     if(s.mass.pos.length)hard.push(s.mass.mesh(s.base,world,true));
     if(s.detail.pos.length)s.detail.mesh(s.near,world,false);
-    instances(s,s.palms,palmGeometry);instances(s,s.bananas,bananaGeometry);
+    instances(s,s.palms,palmGeometry,simplePalm);instances(s,s.bananas,bananaGeometry,simpleBanana);
   }
   // Existing ammo/health/light pickups and explosive cylinders, unchanged
   // mechanics and count, simply placed along the new continuous route.
@@ -404,10 +459,13 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
       s.base.visible=distance<=baseRange;
       s.near.visible=s.base.visible&&distance<=nearRange;
       s.signs.visible=s.base.visible&&distance<=Math.max(27,nearRange);
+      // Trees switch to the simple silhouette past 25 m; detail stays close.
+      const lod=lodVisibility(distance,LOD_NEAR);
+      for(const tree of s.lodTrees||[]){tree.detail.visible=s.base.visible&&lod.detail;tree.simple.visible=s.base.visible&&lod.simple}
     }
     const nearest=[...lamps].sort((a,b)=>(a[0]-p.x)**2+(a[2]-p.z)**2-((b[0]-p.x)**2+(b[2]-p.z)**2)).slice(0,2);
     const key=nearest.map(a=>a[2]).join(',');
     if(key!==lastLamps){lastLamps=key;ctx.setLamps?.(nearest)}
   }
-  return {...built,sectors,features,treeSpots,vehicles,instanceTrees,updateVisibility,surfaceGrip,traffic};
+  return {...built,sectors,features,treeSpots,vehicles,instanceTrees,updateVisibility,surfaceGrip,traffic,lod:{near:LOD_NEAR}};
 }

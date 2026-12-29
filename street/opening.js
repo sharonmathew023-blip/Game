@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {Batch,SKIN,STEEL,CLOTH,GLASS,LIGHT,PI,clamp} from './geometry.js?v=dz5';
+import {Batch,SKIN,STEEL,CLOTH,GLASS,LIGHT,PI,clamp} from './geometry.js?v=dz6';
 
 export const duration=75,objective='Veettilekku pokuka. Vegam.';
 export const start={x:0,z:-154};
@@ -40,15 +40,21 @@ export function opening(ctx,map,actor,sound,hero,done){
     m.rotation.y=i*.78;m.position.y+=i*.001;
   }
   const dog=group(road),head=group(dog,0,.52,.38),fur=0x99603b;
-  part(dog,new Batch().oval(0,.46,0,.17,.19,.42,fur,CLOTH).rod([0,.5,-.35],[0,.77,-.69],.046,fur,CLOTH,.017));
+  part(dog,new Batch().oval(0,.46,0,.17,.19,.42,fur,CLOTH).box(0,.58,0,.19,.045,.26,0x7c2c22,CLOTH));
+  // Tail on its own pivot so it can wag while the dog laps and chases.
+  const tail=group(dog,0,.5,-.35);
+  part(tail,new Batch().rod([0,0,0],[0,.16,-.18],.046,fur,CLOTH,.036).rod([0,.16,-.18],[0,.34,-.30],.034,fur,CLOTH,.018));
   const skull=new Batch().oval(0,.04,.11,.155,.16,.16,fur,CLOTH).oval(0,-.025,.26,.102,.078,.13,0x71482b,CLOTH);
   const eyes=[],legs=[];
   for(const s of [-1,1]){
+    // Folded ear flap, inner ear and brow ridge.
     skull.chip(.1*s,.2,.07,.064,.14,.07,0x604332,CLOTH);
+    skull.chip(.1*s,.19,.085,.04,.10,.045,0x3d2a20,CLOTH);
+    skull.box(.062*s,.115,.235,.05,.018,.05,0x4a3224,CLOTH);
     eyes.push(glow(head,s*.095,.085,.24,.04,.033,.035,0xff1808));
     for(const z of [-.24,.24]){
       const leg=group(dog,s*.11,.4,z);legs.push(leg);
-      part(leg,new Batch().rod([0,0,0],[0,-.34,.025],.057,fur,CLOTH,.034).bead(0,-.345,.05,.05,.045,.085,fur,CLOTH));
+      part(leg,new Batch().rod([0,0,0],[0,-.34,.025],.057,fur,CLOTH,.034).bead(0,-.345,.05,.05,.045,.085,fur,CLOTH).bead(0,-.335,.114,.034,.022,.034,0x2a211a,CLOTH));
     }
   }
   part(head,skull);
@@ -94,12 +100,29 @@ export function opening(ctx,map,actor,sound,hero,done){
     return b;
   }
   const rider=group(bus,.79,.9,.45),face=group(rider,0,.74,0);
-  part(rider,new Batch().box(0,.31,0,.45,.60,.29,0x405966,CLOTH));
   const hair=hero.sex==='female';
+  const top=hair?0x2f6b6a:0x405966,legColor=hair?0xcfc3a6:0x2f3640;
+  part(rider,new Batch().box(0,.31,0,.45,.60,.29,top,CLOTH)
+    .box(0,.59,0,.27,.08,.22,top,CLOTH)
+    .box(0,.30,.155,.05,.48,.022,hair?0xc99a4a:0x2c3f49,CLOTH)
+    .box(0,.02,0,.47,.06,.31,0x2a2d33,CLOTH));
+  // Shirt buttons and the bag strap across the chest.
+  const shirt=new Batch().box(0,.46,.152,.022,.022,.01,0xd9d2bd,CLOTH).box(0,.36,.152,.022,.022,.01,0xd9d2bd,CLOTH)
+    .box(0,.26,.152,.022,.022,.01,0xd9d2bd,CLOTH);
+  shirt.rod([-.19,.56,.14],[.17,.06,.16],.024,0x87613f,CLOTH,.024,6);
+  part(rider,shirt);
   part(face,new Batch().oval(0,0,0,.15,.205,.16,0xa17153,SKIN).oval(0,.112,-.035,.166,.14,.17,0x201c19,CLOTH)
-    .oval(0,hair?-.06:.05,-.11,.15,hair?.32:.10,.095,0x221d18,CLOTH));
-  for(const s of [-1,1])part(rider,new Batch().rod([s*.11,.02,0],[s*.12,0,.43],.1,0x353d42,CLOTH)
-    .rod([s*.12,0,.43],[s*.12,-.43,.48],.083,0x353d42,CLOTH).rod([s*.22,.52,0],[s*.24,.22,.34],.069,0xa17153,SKIN));
+    .oval(0,hair?-.06:.05,-.11,.15,hair?.32:.10,.095,0x221d18,CLOTH)
+    // Brows, eyes, nose, mouth and ears for a readable close-up face.
+    .bead(-.055,.035,.148,.028,.015,.012,0x2a211b,SKIN,0,0,.15).bead(.055,.035,.148,.028,.015,.012,0x2a211b,SKIN,0,0,-.15)
+    .bead(-.055,.008,.153,.014,.01,.008,0x1b1512,0).bead(.055,.008,.153,.014,.01,.008,0x1b1512,0)
+    .bead(0,-.02,.165,.02,.03,.022,0x96684d,SKIN)
+    .bead(0,-.082,.146,.042,.012,.016,0x7c4338,0)
+    .bead(-.152,-.005,0,.028,.05,.036,0xa17153,SKIN).bead(.152,-.005,0,.028,.05,.036,0xa17153,SKIN));
+  if(hair)part(face,new Batch().box(0,.235,-.02,.30,.09,.27,0x201c19,CLOTH).bead(-.16,-.14,-.02,.055,.19,.07,0x221d18,CLOTH));
+  for(const s of [-1,1])part(rider,new Batch().rod([s*.11,.02,0],[s*.12,0,.43],.1,legColor,CLOTH)
+    .rod([s*.12,0,.43],[s*.12,-.43,.48],.083,legColor,CLOTH).rod([s*.22,.52,0],[s*.24,.22,.34],.069,0xa17153,SKIN)
+    .bead(s*.24,.205,.375,.06,.062,.06,0xa17153,SKIN).box(s*.245,.13,.42,.09,.14,.08,0x2a211b,CLOTH));
   bag(rider,0,.23,.35);
   const phone=glow(rider,0,.417,.36,.105,.016,.19,0x80d9c4);
   bag(outside,2.42,.23,3.2);
@@ -158,6 +181,8 @@ export function opening(ctx,map,actor,sound,hero,done){
       dog.position.set(1,.02+.07*Math.sin(t*16)*Math.sin(chase*PI),-.69+3.76*chase);
       head.rotation.x=t<16?1.05+.09*Math.sin(t*10):t<20?-.1:.55;
       legs.forEach((l,j)=>l.rotation.x=.65*Math.sin(t*16+j*PI/2)*Math.sin(chase*PI));
+      tail.rotation.z=.55*Math.sin(t*(t<16?7:13))*(t<16?1:.84);
+      tail.rotation.x=t<16?.3:0;
       eyes.forEach(m=>m.visible=t>=15.65);
       guard.rotation.x=ease((t-20)/1.8)*1.5;
       if(t<5)view(4.6-t*.28,1.48,5,-1,1,lorry.position.z+1);

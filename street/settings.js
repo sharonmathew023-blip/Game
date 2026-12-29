@@ -1,5 +1,5 @@
 // Stored settings are always clamped. Bad or blocked storage keeps defaults.
-export const DEFAULT_SETTINGS={volume:.8,sensitivity:1,radar:true};
+export const DEFAULT_SETTINGS={volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true};
 
 export function cleanVolume(value){
   const n=parseFloat(value);
@@ -20,6 +20,10 @@ export function settingsFrom(storage){
     if(sensitivity!==null)out.sensitivity=cleanSensitivity(sensitivity);
     const radar=storage.getItem('dz-radar');
     if(radar==='0'||radar==='1')out.radar=radar==='1';
+    const weaponHints=storage.getItem('dz-weapon-hints');
+    if(weaponHints==='0'||weaponHints==='1')out.weaponHints=weaponHints==='1';
+    const mapMarkers=storage.getItem('dz-map-markers');
+    if(mapMarkers==='0'||mapMarkers==='1')out.mapMarkers=mapMarkers==='1';
   }catch{}
   return out;
 }
@@ -29,5 +33,7 @@ export function saveSettings(storage,settings){
     storage.setItem('dz-volume',String(cleanVolume(settings.volume)));
     storage.setItem('dz-sens',String(cleanSensitivity(settings.sensitivity)));
     if(typeof settings.radar==='boolean')storage.setItem('dz-radar',settings.radar?'1':'0');
+    if(typeof settings.weaponHints==='boolean')storage.setItem('dz-weapon-hints',settings.weaponHints?'1':'0');
+    if(typeof settings.mapMarkers==='boolean')storage.setItem('dz-map-markers',settings.mapMarkers?'1':'0');
   }catch{}
 }
