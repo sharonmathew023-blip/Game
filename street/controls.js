@@ -139,6 +139,23 @@ export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,jump,
     [crouch,()=>setGait(false,!low)],[jump,hop],[whistle,callDog],[torch,light]
   ]){
     if(!button||!action)continue;
+    if(button===torch){
+      // Touch starts immediately, including while another finger is moving.
+      // A heavily loaded phone can dispatch the matching click much later;
+      // remember the gesture instead of using a time-based debounce.
+      let touchHandled=false;
+      button.onpointerdown=e=>{
+        touchHandled=e.pointerType!=='mouse';
+        if(touchHandled){e.preventDefault();if(playing())action()}
+      };
+      button.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')touchHandled=false};
+      button.onclick=e=>{
+        button.blur();
+        if(touchHandled||e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents){touchHandled=false;return}
+        if(playing())action();
+      };
+      continue;
+    }
     let lastTouch=-Infinity;
     button.onpointerdown=e=>{
       // Pause swaps the header buttons. Let the primary tap finish first so

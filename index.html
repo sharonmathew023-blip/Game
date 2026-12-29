@@ -138,6 +138,8 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #vitals strong,#ammo{font:900 clamp(25px,4.4vh,40px)/1 Arial,sans-serif;letter-spacing:-.04em}
 #health{background:var(--mint)}
 #armor{color:var(--mint);white-space:nowrap}
+#armor.low-battery{color:#ffb36b}
+#time-mode:disabled{opacity:.65}
 #vitals.critical,#reload.empty{color:#ff785a}
 .critical #health,.empty #rounds{background:#ff6448}
 #reload{border:0;background:none;text-align:right;padding:4px 0 0;text-shadow:inherit}
@@ -591,7 +593,7 @@ body.reporting header,body.reporting section,body.reporting #hintCard{display:no
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz49</div>
+<div id="buildVer" aria-label="Build version">v dz50</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -696,9 +698,9 @@ body.reporting header,body.reporting section,body.reporting #hintCard{display:no
       <div class="setting"><label for="markers-toggle">MAP MARKERS · മാപ്പ് മാർക്കറുകൾ</label><button id="markers-toggle" type="button" aria-label="Map markers" aria-pressed="true">ON</button></div>
       <div class="setting"><label for="lightning-toggle">LIGHTNING FLASH · മിന്നൽ</label><button id="lightning-toggle" type="button" aria-label="Lightning flash" aria-pressed="true">ON</button></div>
       <div class="setting"><label for="motion-toggle">REDUCE MOTION · ചലനം കുറയ്ക്കുക</label><button id="motion-toggle" type="button" aria-label="Reduce motion" aria-pressed="false">OFF</button></div>
-      <div class="setting"><label for="time-mode">TIME MODE</label><select id="time-mode" aria-label="Time mode"><option value="story">Story time</option><option value="realtime">Real time</option><option value="day">Always day</option><option value="night">Always night</option></select></div>
+      <div class="setting"><label for="time-mode">LIGHTING (FREE ROAM)</label><select id="time-mode" aria-label="Time mode"><option value="story">Story time</option><option value="realtime">Real time</option><option value="day">Always day</option><option value="night">Always night</option></select></div>
       <div class="setting"><label for="weather-toggle">WEATHER EFFECTS</label><button id="weather-toggle" type="button" aria-label="Weather effects" aria-pressed="true">ON</button></div>
-      <div class="setting"><label>LOCAL CONDITIONS</label><span id="climateStatus">04:30 · CLOUDY</span></div>
+      <div class="setting"><label>LOCAL CONDITIONS</label><span id="climateStatus">SUNSET · 01:30</span></div>
       <div class="settingColumn"><span>GRAPHICS QUALITY</span><div id="qualityPick" role="group" aria-label="Graphics quality"><button data-quality="0">LOW</button><button data-quality="1">MEDIUM</button><button data-quality="2">HIGH</button></div></div>
       <button id="settingsDone">DONE</button>
     </div>
@@ -971,7 +973,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz49',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz50',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -984,5 +986,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz49"></script>
+<script type="module" src="street/main.js?v=dz50"></script>
 </body></html>

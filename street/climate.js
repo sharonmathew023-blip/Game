@@ -1,8 +1,9 @@
-// Deterministic, checkpointable Kerala weather and a 24-minute story day.
+// Deterministic Kerala weather and the island story lighting schedule.
 // No network, simulation worker, image asset or additional render pass.
 export const TIME_MODES=['story','realtime','day','night'];
-export const STORY_START=4.5;
-export const DAY_SECONDS=24*60;
+import {phaseAt,SUNSET_START,TICKS_PER_SECOND,CYCLE_TICKS} from './story-clock.js?v=dz1';
+export const STORY_START=18;
+export const DAY_SECONDS=CYCLE_TICKS/TICKS_PER_SECOND;
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const mix=(a,b,t)=>a+(b-a)*t;
 const blend=(a,b,t)=>a.map((n,i)=>mix(n,b[i],t));
@@ -13,7 +14,7 @@ export function clockHour(mode,seconds=0,now=new Date()){
   if(mode==='day')return 12;
   if(mode==='night')return 23;
   if(mode==='realtime')return now.getHours()+now.getMinutes()/60+now.getSeconds()/3600;
-  return (STORY_START+cleanStorySeconds(seconds)*24/DAY_SECONDS)%24;
+  return phaseAt(SUNSET_START+cleanStorySeconds(seconds)*TICKS_PER_SECOND).hour;
 }
 export function clockLabel(hour){
   const m=Math.floor(((hour%24+24)%24)*60);
@@ -77,8 +78,9 @@ export function lightAt(hour,weather=WEATHER.clear){
     lights:mix(1,.18,day)
   };
 }
-export function climateAt(mode,seconds,now){
-  return lightAt(clockHour(mode,seconds,now),weatherAt(seconds));
+export function climateAt(mode,seconds,now,storyTick){
+  const hour=mode==='story'&&Number.isFinite(storyTick)?phaseAt(storyTick).hour:clockHour(mode,seconds,now);
+  return lightAt(hour,weatherAt(seconds));
 }
 export function openingClimate(){return lightAt(3.6,{...WEATHER.heavy,id:'heavy',storm:0,fog:.46})}
 // Hearing is independent of the particle toggle, so reducing visual effects
