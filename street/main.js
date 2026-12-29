@@ -1,19 +1,22 @@
+import {opening,objective,start as stand} from './opening.js?v=dz1';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz5';
 import {rendererFor} from './renderer.js?v=dz6';
-import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz6';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz9';
+import {createNavigation} from './navigation.js?v=dz2';
+import {zoneAt} from './open-world.js?v=dz2';
+import {LOOT} from './traffic.js?v=dz1';
 import {zombie,loadModels} from './models.js?v=dz6';
 import {ragdolls} from './ragdolls.js?v=dz1';
 import {infected} from './infected.js?v=dz6';
 import {hitZones,trace} from './hits.js?v=dz1';
 import {movement,legs} from './body.js?v=dz1';
-import {storm} from './storm.js?v=dz6';
+import {storm} from './storm.js?v=dz7';
 import {effects} from './effects.js?v=dz6';
 import {armory} from './weapon.js?v=dz6';
-import {openingCutscene} from './cutscene.js?v=dz1';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles} from './spawns.js?v=dz3';
-import {streetAudio} from './audio.js?v=dz10';
+import {streetAudio} from './audio.js?v=dz12';
 import {controls} from './controls.js?v=dz5';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
@@ -21,7 +24,7 @@ import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz4';
 import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz2';
 import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles,unlockedAreas,firstLevelOfArea} from './progress.js?v=dz3';
 import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,pullProfile,pushProfile,submitScore,fetchTop,fetchFriends,addFriend,removeFriend,friendBoard} from './cloud.js?v=dz2';
-import {settingsFrom,saveSettings} from './settings.js?v=dz1';
+import {settingsFrom,saveSettings} from './settings.js?v=dz2';
 import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
@@ -31,12 +34,13 @@ await loading(8);
 const ctx=rendererFor(canvas), {camera,uniforms:u}=ctx;
 await loading(20);
 const areas={};
-for(const id of AREA_ORDER){areas[id]=buildArea(ctx,id);await loading(22+AREA_ORDER.indexOf(id)*6)}
-let area='village',street=areas.village;
+areas.openworld=buildArea(ctx,'openworld');await loading(35);
+let area='openworld',street=areas.openworld,classicArea='village';
+let navigation=null,navArea=null,navDirty=true;
 function applyArea(id){
   const a=areas[id];
   // All area roots start hidden, including the village on first load.
-  for(const key of AREA_ORDER)areas[key].root.visible=key===id;
+  for(const key of Object.keys(areas))areas[key].root.visible=key===id;
   ctx.setLamps?.(a.lamps);
   u.fog.value=a.mods.fog;u.rain.value=a.mods.rain;
   u.barrel.value.set(a.fire[0],a.fire[1],a.fire[2]);
@@ -60,7 +64,9 @@ const horde=['walker','walker','runner','walker','tank','walker','runner','walke
 
 await loading(80);
 const savedSettings=settingsFrom(localStorage);
-let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity;
+let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity,radarEnabled=savedSettings.radar;
+const radarCanvas=$('radar'),radarCtx=radarCanvas.getContext('2d');
+let radarNext=0;
 const sound=streetAudio(camera,horde,$("audio"));
 sound.setVolume(volume);
 sound.setAmbience(KERALA[area].mods.frog??1);
@@ -97,7 +103,6 @@ let serial=0,reserve,kick,drift,heat,velocity=v(),stance=0;
 const gait=movement(velocity),lowerBody=legs(ctx);
 let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
-let cine=null,sisterPending=false,sisterDelay=0,sisterHide=0,sisterShown=false;
 let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
 let gunId='rifle',stats,ammoState={};
 let wave=1,breakTimer=-1,waveBanner=0,retryLock=0,slowTimer=0,shopOpen=false;
@@ -105,7 +110,20 @@ const SLOW_SCALE=.3;
 const profile=profileFrom(localStorage);
 saveProfile(localStorage,profile);
 let best={wave:profile.bestWave,kills:profile.bestKills};
-let mode='level',levelId=1,chosen=levelFor(1),stars=profile.stars,levelDone=false;
+let mode='openworld',levelId=1,chosen=null,stars=profile.stars,levelDone=false;
+let film=null,filmTime=0,hero={name:'',sex:'male'},checkpoint=null;
+const saveKey='dz-story-opening-1';
+try{
+  const data=JSON.parse(localStorage.getItem(saveKey));
+  if(data?.name&&typeof data.name==='string'&&['male','female'].includes(data.sex)&&Number.isFinite(data.x)&&Number.isFinite(data.z)){
+    checkpoint=data;hero={name:data.name,sex:data.sex};
+  }
+}catch{}
+function saveStory(){
+  checkpoint={...hero,x:player.x,z:player.z,yaw};
+  try{localStorage.setItem(saveKey,JSON.stringify(checkpoint))}catch{}
+}
+let worldZone=null,zoneTimer=0,petrolCans=0;
 let cloudUser=null,boardMode='endless',friendsOnly=false,friends=[];
 let daily=dailyChallenge(todayKey()),bossKills=0,lastRun=null;
 const cleanX=(v)=>Math.max(0,Math.floor(Number(v)||0));
@@ -113,7 +131,7 @@ let score=0,shots=0,hitShots=0,hpLost=0,runTime=0;
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
   sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
-  playing:()=>running,toggle:mouse=>play(!running,mouse),refill,
+  playing:()=>running,toggle:mouse=>{if(started&&hp>0&&!film)play(!running,mouse)},refill,
   sensitivity:()=>sensitivity
 });
 
@@ -134,21 +152,30 @@ presets.forEach((el,i)=>el.onclick=()=>{
 });
 preset(u.quality.value);
 try{preset(parseInt(localStorage.getItem('dz-quality'),10))}catch{}
-const volumeInput=$('volume'),volumeVal=$('volume-val'),sensInput=$('sens'),sensVal=$('sens-val');
+const volumeInput=$('volume'),volumeVal=$('volume-val'),sensInput=$('sens'),sensVal=$('sens-val'),radarToggle=$('radar-toggle');
+function persistSettings(){saveSettings(localStorage,{volume,sensitivity,radar:radarEnabled})}
+function syncRadar(){
+  radarToggle.textContent=radarEnabled?'ON':'OFF';
+  radarToggle.setAttribute('aria-pressed',String(radarEnabled));
+  radarCanvas.hidden=!radarEnabled||!radarCtx;
+  radarNext=0;
+}
+radarToggle.onclick=()=>{radarEnabled=!radarEnabled;syncRadar();persistSettings()};
 function syncSettings(){
   volumeInput.value=String(Math.round(volume*100));volumeVal.textContent=Math.round(volume*100)+'%';
   sensInput.value=String(Math.round(sensitivity*100));sensVal.textContent=sensitivity.toFixed(1)+'x';
+  syncRadar();
 }
 function setVolume(value){
   volume=Math.min(1,Math.max(0,value));
-  sound.setVolume(volume);syncSettings();saveSettings(localStorage,{volume,sensitivity});
+  sound.setVolume(volume);syncSettings();persistSettings();
 }
 function setSensitivity(value){
   sensitivity=Math.min(2.2,Math.max(.4,value));
-  syncSettings();saveSettings(localStorage,{volume,sensitivity});
+  syncSettings();persistSettings();
 }
-volumeInput.oninput=()=>{volume=Math.min(1,Math.max(0,Number(volumeInput.value)/100));volumeVal.textContent=Math.round(volume*100)+'%';sound.setVolume(volume);saveSettings(localStorage,{volume,sensitivity})};
-sensInput.oninput=()=>{sensitivity=Math.min(2.2,Math.max(.4,Number(sensInput.value)/100));sensVal.textContent=sensitivity.toFixed(1)+'x';saveSettings(localStorage,{volume,sensitivity})};
+volumeInput.oninput=()=>{volume=Math.min(1,Math.max(0,Number(volumeInput.value)/100));volumeVal.textContent=Math.round(volume*100)+'%';sound.setVolume(volume);persistSettings()};
+sensInput.oninput=()=>{sensitivity=Math.min(2.2,Math.max(.4,Number(sensInput.value)/100));sensVal.textContent=sensitivity.toFixed(1)+'x';persistSettings()};
 volumeInput.onchange=sensInput.onchange=()=>syncSettings();
 function openSettings(){
   if(running)return;
@@ -196,6 +223,7 @@ function selectGun(id,force=false){
   if(running)hud();
 }
 function cycleGun(){
+  if(mode==='openworld')return;
   if(!running||!hp)return;
   const list=GUN_ORDER.filter(id=>unlockedGun(id,wave,kills));
   if(list.length<2)return;
@@ -252,9 +280,9 @@ function breed(mesh,tint){
   });
 }
 function spawn(a,x,z,route='street'){
-  const type=BREEDS[area];breed(a.mesh,type.tint);
+  const type=BREEDS[area]||BREEDS.village;breed(a.mesh,type.tint);
   const profile=profiles[a.kind];
-  a.route=route;a.crawl=false;a.down=0;
+  a.route=route;a.crawl=false;a.down=0;a.navPlaced=null;
   a.mesh.visible=a.shade.visible=true;
   a.scale=profile.size*type.size;
 
@@ -270,6 +298,8 @@ function showBest(){
     $('best').textContent='LEVEL '+chosen.id+' OF '+TOTAL_LEVELS+'  ·  '+'★'.repeat(s)+'☆'.repeat(3-s)+'  ·  '+totalStars(stars)+' STARS';
   }else if(mode==='daily'){
     $('best').textContent='DAILY '+daily.date+'  ·  BEST '+dailyBest(profile,daily)+' / '+daily.target+' PTS  ·  '+rankFor(profile.xp).name.toUpperCase();
+  }else if(mode==='openworld'){
+    $('best').textContent='UNRANKED EXPLORATION · NO LEVEL PROGRESS CHANGES';
   }else{
     $('best').textContent='BEST  '+profile.bestScore+' PTS  ·  WAVE '+(profile.bestWave||'—')+'  ·  '+profile.bestKills+' KILLS  ·  '+totalStars(stars)+' ★';
   }
@@ -344,19 +374,53 @@ function beginWave(n){
     if(i<count||i===boss){
       const [x,z,route]=entry(serial++,player,yaw,street.obstacles,horde,Math.random,street.bounds);
       spawn(a,x,z,route);
-      collide(a.mesh.position);
     }else{
       a.hp=0;a.fall=0;a.down=0;a.mesh.visible=a.shade.visible=false;
     }
   }
 }
+// Vehicle loot is an explicit, once-per-run pickup. Petrol remains a carried
+// session item for a later survival mechanic; it never alters campaign progress.
+function interactTraffic(){
+  if(!running||shopOpen||!street.traffic)return;
+  const item=street.traffic.nearestLoot(player,ensureNavigation().clear);
+  if(!item)return;
+  if((item.type==='ammo'&&reserve>=144)||(item.type==='bandage'&&hp>=100)){
+    $('reward').textContent=item.type==='ammo'?'RESERVE FULL':'HEALTH FULL';$('effect').textContent='Leave supplies for later';notice=1.5;return;
+  }
+  const type=street.traffic.collect(item);if(!type)return;
+  let message;
+  if(type==='ammo'){const gain=Math.min(LOOT.ammo.amount,144-reserve);reserve+=gain;message='+'+gain+' reserve rounds';if(!ammo)refill()}
+  else if(type==='bandage'){const gain=Math.min(LOOT.bandage.amount,100-hp);hp+=gain;message='+'+gain+' HP'}
+  else{petrolCans++;message='Carried petrol cans: '+petrolCans}
+  $('reward').textContent='VEHICLE LOOT';$('effect').textContent=message;notice=1.8;
+  $('trafficLoot').hidden=true;sound.click(1.4);
+}
+$('trafficLoot').onpointerdown=e=>{if(e.pointerType!=='mouse'){e.preventDefault();interactTraffic()}};
+$('trafficLoot').onclick=e=>{e.currentTarget.blur();if(!e.pointerType||e.pointerType==='mouse')interactTraffic()};
+window.addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat)interactTraffic()});
+function updateTraffic(real){
+  const btn=$('trafficLoot'),warning=$('trafficWarning'),traffic=street.traffic;
+  if(!running||!traffic){btn.hidden=warning.hidden=true;return}
+  const status=traffic.update(real,player,sound);
+  if(shopOpen){btn.hidden=warning.hidden=true;return}
+  warning.hidden=!status;if(status)updateLabel('trafficWarning',status);
+  const item=traffic.nearestLoot(player,ensureNavigation().clear);
+  btn.hidden=!item;
+  if(item)updateLabel('trafficLootLabel',LOOT[item.type].label);
+}
 function reset(){
-  player.set(0,1.53,0);
+  street.traffic?.reset();petrolCans=0;
+  $('trafficLoot').hidden=$('trafficWarning').hidden=true;
+  player.set(checkpoint?.x??stand.x,1.53,checkpoint?.z??stand.z);
+  worldZone=null;zoneTimer=0;$('zonePopup').hidden=true;
   yaw=step=kills=reload=hit=fireDelay=aim=deadTime=0;
   serial=0;bodies.reset();
+  navigation?.resetGoal();
   for(const car of street.glass)car.userData.restore();
   for(const crate of street.supplies){crate.visible=true;crate.userData.wait=0}
   for(const barrel of street.barrels){
+    if(!barrel.alive)navDirty=true;
     barrel.alive=true;barrel.hp=barrel.maxHp;barrel.mesh.visible=true;
     if(barrel.obstacle){barrel.obstacle.w=.32;barrel.obstacle.d=.32}
     if(!street.hard.includes(barrel.mesh))street.hard.push(barrel.mesh);
@@ -365,7 +429,7 @@ function reset(){
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   kit=loadout();hp=100;ammoState={};
   selectGun(mode==='level'&&chosen?LEVEL_GUNS[(chosen.id-1)%6]:'rifle',true);
-  battery=100;light(true);
+  battery=100;light(true);ctx.gunScene.visible=false;ammo=reserve=0;yaw=checkpoint?.yaw??Math.PI;
   headshots=notice=headshotPop=shakeAmt=slowTimer=0;pitch=-.035;
   score=shots=hitShots=hpLost=runTime=0;levelDone=false;bossKills=0;lastRun=null;
   wave=1;breakTimer=-1;waveBanner=2.2;shopOpen=false;
@@ -374,18 +438,24 @@ function reset(){
   u.wound.value=u.flash.value=0;
   for(const w of Object.values(weapons))w.reset();
   sound.reset();fx.reset();
-  const starts=[[-1.05,-4.35],[1.27,-6.9],[0,-9.6],[-1.52,-12],[1.95,-14],[.74,-16],[-.68,-19],[1,-23]];
-  for(let i=0;i<horde.length;i++){
-    const a=horde[i];
-    if(i<waveCount(wave))spawn(a,...starts[i]);
-    else{a.hp=0;a.fall=0;a.down=0;a.mesh.visible=a.shade.visible=false}
+  // Fixed story encounters, no wave timer or gun unlocks.
+  const encounters=[[0,-144],[-4,-107],[3,-72],[1,-35],[-2,-92]];
+  for(const [i,a] of horde.entries()){
+    const spot=encounters[i];
+    if(spot)spawn(a,...spot);
+    else{a.hp=0;a.mesh.visible=a.shade.visible=false}
   }
+  street.updateVisibility(player,u.quality.value,true);
+
 }
 reset();
 const areaButtons=[...document.querySelectorAll('#areaPick button')];
 function areaLabel(){return KERALA[area].name.toUpperCase()}
 function setArea(id){
+  // The large map is only built if the player selects Open World.
+  if(id==='openworld'&&!areas[id])areas[id]=buildArea(ctx,id);
   if(!areas[id]||id===area)return;
+  if(id!=='openworld')classicArea=id;
   area=id;street=areas[id];
   applyArea(id);
   sound.setAmbience(areas[id].mods.frog??1);
@@ -393,7 +463,11 @@ function setArea(id){
   for(const a of horde){
     street.root.add(a.shade);
   }
-  reset();buildNav();
+  navDirty=true;reset();
+  if(id==='openworld'){
+    ensureNavigation();
+    street.updateVisibility(player,u.quality.value,true);
+  }
   areaButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.area===id)));
   $('status').textContent='NIGHTFALL   /   '+areaLabel();
   $('action').textContent='ENTER '+areaLabel();
@@ -433,77 +507,38 @@ function buildLevelList(){
 function openLevels(){renderLevels();$('levels').hidden=false}
 function closeLevels(){$('levels').hidden=true}
 function updateMenu(){
-  document.body.classList.toggle('mode-level',mode==='level');
-  document.body.classList.toggle('mode-daily',mode==='daily');
-  modeButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode)));
-  $('levelPickBtn').hidden=!(mode==='level'&&chosen);
-  $('levelPickBtn').textContent=chosen?'LEVELS · '+chosen.id+'/'+TOTAL_LEVELS:'';
-  if(mode==='level'&&chosen){
-    $('action').textContent='START LEVEL '+chosen.id+' · '+chosen.name.toUpperCase();
-    $('status').textContent=KERALA[area].name.toUpperCase()+'   /   LEVEL '+chosen.id+' OF '+TOTAL_LEVELS;
-    $('areaNote').textContent='WAVE GOAL: '+goalText(chosen.two).toUpperCase()+'  ·  '+goalText(chosen.three).toUpperCase();
-  }else if(mode==='daily'){
-    $('action').textContent='START DAILY · '+KERALA[daily.area].name.toUpperCase();
-    $('status').textContent='DAILY CHALLENGE   /   '+daily.date;
-    $('areaNote').textContent='SCORE '+daily.target+' PTS IN ONE RUN · +'+(daily.bonus||DAILY_BONUS)+' XP BONUS';
-  }else{
-    $('action').textContent='ENTER '+areaLabel();
-    $('status').textContent='NIGHTFALL   /   '+areaLabel();
-    $('areaNote').textContent=KERALA[area].note;
-  }
-  const rank=rankFor(profile.xp);
-  $('rankLine').textContent='RANK · '+rank.name.toUpperCase()+' · '+rank.xp+' XP';
-  refreshDaily();
-  showBest();renderLevels();
+  document.body.classList.add('mode-openworld');
+  $('action').textContent=started?'RESUME':checkpoint?'CONTINUE · '+hero.name:'BEGIN STORY';
+  $('status').textContent=started?'PAUSED':'OPEN WORLD STORY';
+  $('areaNote').textContent='Leave inu naattil vannathaanu. Ini veettil ethanam.';
+  $('identity').hidden=!!checkpoint;$('restartStory').hidden=!checkpoint;
 }
-function refreshDaily(){
-  const key=todayKey();
-  if(daily.date!==key)daily=dailyChallenge(key);
-  if(mode==='daily'&&area!==daily.area&&!started)setArea(daily.area);
-  const done=dailyDone(profile,daily);
-  $('dailyPlay').textContent='DAILY · '+KERALA[daily.area].name.toUpperCase()+' · TARGET '+daily.target+' · BEST '+dailyBest(profile,daily)+(done?' · ✓ DONE':'');
+$('heroName').value=hero.name;
+function choose(sex){
+  hero.sex=sex;
+  for(const b of document.querySelectorAll('[data-sex]'))b.setAttribute('aria-pressed',String(b.dataset.sex===sex));
 }
-function setLevel(id){
-  const next=levelFor(id);
-  if(!next||!levelUnlocked(stars,id))return false;
-  mode='level';levelId=id;chosen=next;
-  if(area!==next.area)setArea(next.area);
-  updateMenu();
-  return true;
+for(const b of document.querySelectorAll('[data-sex]'))b.onclick=()=>choose(b.dataset.sex);
+choose(hero.sex);
+$('restartStory').onclick=()=>{checkpoint=null;updateMenu();$('heroName').focus()};
+function begin(){
+  if(film)return;
+  if(started||checkpoint){play(true);return}
+  const field=$('heroName');hero.name=field.value.trim();
+  if(!hero.name){field.focus();$('status').textContent='ENTER YOUR NAME';return}
+  field.blur();reset();sound.active(true);light(false);
+  for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
+  filmTime=0;last=performance.now();
+  film=opening(ctx,street,horde[0],sound,hero,()=>{
+    film=null;play(true);saveStory();$('zonePopup').textContent='KSRTC BUS STAND';
+  });
+  film.draw(0);
 }
-function startDaily(){
-  refreshDaily();
-  if(!unlockedAreas(profile)[daily.area]){
-    $('status').textContent='CLEAR LEVEL '+(firstLevelOfArea(daily.area)-1)+' TO UNLOCK THE DAILY CHALLENGE';
-    return;
-  }
-  mode='daily';
-  if(area!==daily.area)setArea(daily.area);
-  closeLevels();updateMenu();opening(()=>play(true));
-}
-function setMode(next){
-  if(started&&running)return;
-  if(next==='level'){
-    mode='level';levelId=chosen?chosen.id:1;
-    if(!setLevel(levelId)){levelId=1;setLevel(1)}
-    openLevels();
-  }else{
-    mode='endless';closeLevels();updateMenu();
-  }
-}
-for(const btn of modeButtons)btn.onclick=()=>{btn.blur();setMode(btn.dataset.mode)};
-$('dailyPlay').onclick=e=>{
-  e.currentTarget.blur();
-  if(started&&running)return;
-  startDaily();
-};
-$('levelPickBtn').onclick=e=>{e.currentTarget.blur();openLevels()};
-$('levels-close').onclick=e=>{e.currentTarget.blur();closeLevels()};
-$('levels-done').onclick=e=>{e.currentTarget.blur();closeLevels()};
-for(const btn of areaButtons)btn.onclick=()=>{
-  btn.blur();if(started)return;setArea(btn.dataset.area);updateMenu();
-};
-
+window.addEventListener('keydown',e=>{if(film&&e.code==='Escape')film.finish()});
+document.addEventListener('visibilitychange',()=>{
+  if(film){last=performance.now();if(document.hidden)film.stopVoice();sound.active(!document.hidden)}
+});
+function refreshDaily(){}
 function settleRun(extra={}){
   const run={mode:mode==='daily'?'daily':mode,score,kills,wave,headshots,stars:extra.stars||0,area,duration:runTime,bossKills,levelId:chosen?chosen.id:0};
   const before=rankFor(profile.xp);
@@ -674,6 +709,7 @@ $('complete-next').onclick=e=>{
 $('complete-retry').onclick=e=>{e.currentTarget.blur();$('complete').hidden=true;reset();play(true)};
 $('complete-menu').onclick=e=>{e.currentTarget.blur();toMenu()};
 $('death-menu').onclick=e=>{e.currentTarget.blur();toMenu()};
+$('leaveWorld').onclick=e=>{e.currentTarget.blur();if(mode==='openworld'&&!running)toMenu()};
 
 // ---- Optional cloud account and leaderboards (guests never need them) ----
 function updateAccountUI(){
@@ -812,17 +848,19 @@ $('friendAdd').onclick=async e=>{
 };
 
 function play(on,mouse=false){
-  if(on&&levelDone)return;
-  if(on&&(!started||!hp)){reset();sound.chenda()}
+  if(film||on&&levelDone)return;
+  if(on&&(!started||!hp)){reset()}
   running=on;started=true;
   document.body.classList.toggle('started',started);
   $('settings').hidden=true;$('levels').hidden=true;$('complete').hidden=true;
-  if(on)recordBest();
+  if(on)saveStory();
   fpsCount=fpsTime=0;updateLabel('fps','');
   document.body.classList.toggle('playing',on);
+  if(on)radarNext=0;
   $('pause').hidden=!on;
   document.body.classList.toggle('dead',!on&&hp<=0);
   $('death').hidden=on||hp>0;
+  $('death-share').hidden=mode==='openworld';
   input.reset();sound.active(on);
   if(on)$('status').textContent=(mode==='level'&&chosen?'LEVEL '+chosen.id+'  /  ':mode==='daily'?'DAILY  /  ':'NIGHTFALL   /   ')+areaLabel();
   if(!on){
@@ -831,11 +869,18 @@ function play(on,mouse=false){
     $('status').textContent=hp?areaLabel()+' PAUSED':'OVERRUN  /  '+kills+' KILLS  /  '+headshots+' HEADSHOTS';
     $('action').textContent=hp?'RESUME':'TRY AGAIN';
     if(hp<=0){
-      recordBest();retryLock=1;
+      retryLock=1;
       $('death-kills').textContent=kills;
       $('death-headshots').textContent=headshots;
       $('death-pct').textContent=(kills?Math.round(headshots/kills*100):0)+'%';
       $('death-wave').textContent=wave;
+      if(mode==='openworld'){
+        // Exploration is not a ranked run; don't award XP, stars or scores.
+        $('death-best').textContent='SESSION · '+score+' PTS · '+zoneAt(player.x,player.z)?.name.toUpperCase();
+        $('death-rank').textContent='OPEN WORLD · UNRANKED';
+        $('death-note').textContent='Retry from your last checkpoint';
+        lastRun=null;
+      }else{
       $('death-best').textContent='BEST · '+profile.bestScore+' PTS · WAVE '+(profile.bestWave||'—')+' · '+profile.bestKills+' KILLS';
       const outcome=settleRun({});
       $('death-rank').textContent=outcome.after.name.toUpperCase()+'  ·  +'+outcome.xp+' XP';
@@ -845,29 +890,14 @@ function play(on,mouse=false){
       $('death-note').textContent=extra.join('   ·   ');
       if(mode==='endless')submitCloud({mode:'endless',score,wave,kills,duration:Math.round(runTime)});
       if(mode==='daily'&&daily)submitCloud({mode:'daily',dailyDate:daily.date,score,wave,kills,duration:Math.round(runTime)});
+      }
       $('retry').disabled=true;
     }
   }else if(mouse){
     try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
 }
-function opening(after){
-  if(cine)return;
-  const c=openingCutscene(ctx);
-  cine=c;
-  sound.active(true);
-  document.body.classList.add('cinematic');
-  c.start(()=>{
-    document.body.classList.remove('cinematic');
-    cine=null;
-    sound.active(false);
-    last=performance.now();
-    if(!sisterShown){sisterPending=true;sisterDelay=3.2}
-    after();
-  });
-}
-$('start').onclick=e=>{e.currentTarget.blur();if(cine)return;opening(()=>play(true,e.pointerType==='mouse'))};
-$('phoneMsgClose').onclick=e=>{e.currentTarget.blur();$('phoneMsg').hidden=true;sisterHide=0};
+$('start').onclick=e=>{e.currentTarget.blur();begin()};
 $('retry').onclick=e=>{
   if($('retry').disabled)return;
   e.currentTarget.blur();
@@ -875,6 +905,7 @@ $('retry').onclick=e=>{
   play(true);
 };
 function refill(){
+  if(mode==='openworld')return;
   if(running&&reserve>0&&ammo<stats.mag&&!reload){reload=stats.reloadTime;sound.click(.72)}
 }
 
@@ -981,6 +1012,7 @@ function shoot(radius){
       fx.burst(h.point,true);
       if(a.hp<=0)registerKill(a,head);
     }
+    if(surface&&struck<limit&&surface.object.userData.trafficCar)street.traffic?.activate(surface.object.userData.trafficCar,player);
     if(surface&&surface.object.userData.glass){
       if(struck<limit){
         surface.object.userData.breakPane(surface.faceIndex);
@@ -1004,7 +1036,7 @@ function destroyBarrel(barrel){
   barrel.alive=false;barrel.hp=0;barrel.mesh.visible=false;
   const at=street.hard.indexOf(barrel.mesh);
   if(at>=0)street.hard.splice(at,1);
-  if(barrel.obstacle){barrel.obstacle.w=-1;barrel.obstacle.d=-1}
+  if(barrel.obstacle){barrel.obstacle.w=-1;barrel.obstacle.d=-1;navDirty=true}
   const origin=barrel.mesh.position.clone(),center=origin.clone().setY(.55);
   fx.blast(center);sound.boom();u.flash.value=1;
   shakeAmt=min(1,shakeAmt+.9);
@@ -1025,46 +1057,40 @@ function destroyBarrel(barrel){
   for(const other of street.barrels)
     if(other!==barrel&&other.alive&&hypot(other.mesh.position.x-origin.x,other.mesh.position.z-origin.z)<3.4)destroyBarrel(other);
 }
-// Rebuild a half-metre distance field only when the player changes cells.
-const cols=67,rows=125,total=cols*rows,dist=new Int16Array(total),queue=new Int16Array(total);
-const cell=p=>clamp(Math.round(p.z*2)+90,0,rows-1)*cols+clamp(Math.round(p.x*2)+33,1,cols-2);
-const cx=i=>(i%cols-33)/2,cz=i=>(Math.floor(i/cols)-90)/2;
-let blocked=new Uint8Array(total),previous=-1;
-function buildNav(){
-  for(let i=0;i<total;i++){
-    const p=v(cx(i),0,cz(i));
-    collide(p);
-    blocked[i]=(i%cols===0||i%cols===cols-1||p.x!==cx(i)||p.z!==cz(i))?1:0;
+// One shared distance field for every zombie. Re-bake only when an area or
+// its solid geometry changes; spread large floods across multiple frames.
+function ensureNavigation(){
+  if(navDirty||navArea!==street){
+    navigation=createNavigation(street.bounds,[...street.obstacles,...(street.navObstacles||[])]);
+    navArea=street;navDirty=false;
+    for(const alarm of street.traffic?.active||[])alarm.field=null;
+    for(const a of horde)if(a.navPlaced===false)a.navPlaced=null;
   }
-  previous=-1;
+  return navigation;
 }
-buildNav();
-function navigate(){
-  const start=cell(player);
-  if(start===previous)return;
-  previous=start;dist.fill(-1);dist[start]=0;queue[0]=start;
-  let end=1;
-  for(let j=0;j<end;j++){
-    const i=queue[j];
-    for(const k of [i-1,i+1,i-cols,i+cols]){
-      if(dist[k]===-1&&!blocked[k]){dist[k]=dist[i]+1;queue[end++]=k}
+function navigate(now){
+  ensureNavigation().update(player,now);
+  const active=street.traffic?.active;
+  if(active?.length){
+    const budget=Math.max(1500,Math.floor(6000/active.length));
+    for(const car of active)if(car.point&&car.alarmLeft>0){
+      if(!car.field)car.field=navigation.forkGoal(120);
+      car.field.update(car.point,now,budget);
     }
+  }
+  for(const a of horde){
+    if(a.hp<=0||a.navPlaced!==null)continue;
+    a.navPlaced=navigation.place(a.mesh.position);
   }
 }
 function animateWalker(a,dt){
   const p=a.mesh.position;
+  if(a.hp>0&&hypot(p.x-player.x,p.z-player.z)>23)return;
   if(a.hp<=0){
     a.fall+=dt;
     return;
   }
   a.down=clamp(a.down+dt*(a.crawl?3:0));
-  if(a.route==='alley'&&Math.abs(p.x)>5){
-    a.mesh.rotation.y=-Math.sign(p.x)*Math.PI/2;
-    if(running)p.x-=Math.sign(p.x)*(a.crawl?.45:a.speed)*dt;
-    a.phase+=dt*5;
-    a.pose(time,1,0,0,0);
-    return;
-  }
   a.route='street';
   const x=player.x-p.x,z=player.z-p.z,d=max(.001,hypot(x,z));
   a.phase+=dt*(a.crawl?2.3:3.2+a.speed*1.6);
@@ -1073,35 +1099,76 @@ function animateWalker(a,dt){
   // Warn once as an infected closes in, and re-arm after it backs off.
   if(running&&d<2.6&&!a.snarled){a.snarled=true;sound.snarl(a)}
   else if(d>3.8)a.snarled=false;
-  if(running&&d>1.05){
-    const pace=(a.crawl?.45:a.speed)*dt*(1+.32*sin(a.phase))*(1-a.flinch);
-    let vx=x/d,vz=z/d;
-    if(d>1.6){
-      const i=cell(p);
-      let best=Infinity;
-      for(const k of [i-1,i+1,i-cols,i+cols,i-cols-1,i-cols+1,i+cols-1,i+cols+1]){
-        if(dist[k]===undefined||dist[k]<0||blocked[k])continue;
-        const ax=cx(k)-p.x,az=cz(k)-p.z,l=max(.01,hypot(ax,az));
-        const score=dist[k]-.95*(ax*x+az*z)/(d*l);
-        if(score<best){best=score;vx=ax/l;vz=az/l}
+  let moving=false;
+  const direct=running&&navigation&&navigation.clear(p.x,p.z,player.x,player.z);
+  // Alarms redirect only existing nearby infected, not waves or spawn counts.
+  // A player within biting reach always takes precedence over the distraction.
+  const car=running&&!(d<2.0&&direct)?street.traffic?.lure(p):null;
+  const goal=car?.point||player,goalDirect=car?navigation.clear(p.x,p.z,goal.x,goal.z):direct;
+  const goalDistance=car?hypot(goal.x-p.x,goal.z-p.z):d;
+  if(car&&goalDistance<=1.05)a.mesh.rotation.y=Math.atan2(car.x-p.x,car.z-p.z);
+  if(running&&a.navPlaced&&(goalDistance>1.05||!goalDirect)){
+    const target=car?(car.field?.target(p,goal,goalDirect)||(goalDirect?goal:null)||navigation.target(p,player,direct)):navigation.target(p,player,direct);
+    if(target){
+      const dx=target.x-p.x,dz=target.z-p.z,l=hypot(dx,dz);
+      if(l>.001){
+        const pace=min(l,(a.crawl?.45:a.speed)*dt*(1+.32*sin(a.phase))*(1-a.flinch));
+        const vx=dx/l,vz=dz/l;
+        a.mesh.rotation.y=Math.atan2(dx,dz);
+        const beforeX=p.x,beforeZ=p.z;
+        navigation.move(p,vx*pace,vz*pace);
+        moving=hypot(p.x-beforeX,p.z-beforeZ)>.0001;
+        // Keep the familiar crowd spacing, but sweep each displacement too.
+        // Never push an infected backwards through a narrow doorway.
+        for(const other of horde){
+          if(other===a||other.hp<=0)continue;
+          const q=other.mesh.position,sep=max(.001,hypot(p.x-q.x,p.z-q.z));
+          if(sep>=.74)continue;
+          let sx=(p.x-q.x)*(.74-sep)*dt*6/sep,sz=(p.z-q.z)*(.74-sep)*dt*6/sep;
+          const back=min(0,sx*vx+sz*vz);sx-=back*vx;sz-=back*vz;
+          navigation.move(p,sx,sz,false);
+        }
       }
     }
-    p.x+=pace*(vx+.105*sin(a.phase));p.z+=pace*vz;
-    for(const other of horde){
-      if(other===a||other.hp<=0)continue;
-      const q=other.mesh.position,l=max(.001,hypot(p.x-q.x,p.z-q.z));
-      if(l<.74){p.x+=(p.x-q.x)*(.74-l)*dt*6/l;p.z+=(p.z-q.z)*(.74-l)*dt*6/l}
-    }
-    collide(p);
-  }else if(running&&d<=1.35&&!a.cool&&!deadTime){
+  }else if(running&&direct&&d<=1.35&&!a.cool&&!deadTime){
     fromX=p.x;fromZ=p.z;damageTimer=1.05;
     const before=hp;hp=takeDamage(kit,hp,Math.round((a.crawl?7:profiles[a.kind].damage)*a.bite));hpLost+=before-hp;a.cool=1.35;deadTime=.58;sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);
   }
-  a.pose(time,running&&d>1?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
+  a.pose(time,moving?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
 }
 function updateLabel(id,value){
   const label=$(id),text=String(value);
   if(label.textContent!==text)label.textContent=text;
+}
+// Three.js looks along -Z at yaw zero. Rotate world deltas into camera space;
+// canvas Y increases downwards, so forward enemies must have a negative Y.
+function radarOffset(dx,dz,c,s){
+  return [dx*c-dz*s,dx*s+dz*c];
+}
+function drawRadar(now){
+  if(!radarEnabled||!radarCtx||now<radarNext)return;
+  radarNext=now+100; // 10 Hz, no WebGL pass or per-enemy DOM elements.
+  const g=radarCtx,C=96,R=86,range=30;
+  g.clearRect(0,0,192,192);
+  g.beginPath();g.arc(C,C,94,0,Math.PI*2);
+  g.fillStyle='rgba(6,19,17,.84)';g.fill();
+  g.lineWidth=2;g.strokeStyle='#8ee0c6';g.stroke();
+  g.beginPath();g.arc(C,C,R,0,Math.PI*2);
+  g.moveTo(C+R/2,C);g.arc(C,C,R/2,0,Math.PI*2);
+  g.moveTo(C-R,C);g.lineTo(C+R,C);
+  g.moveTo(C,C-R);g.lineTo(C,C+R);
+  g.lineWidth=1;g.strokeStyle='rgba(142,224,198,.3)';g.stroke();
+  const c=Math.cos(camera.rotation.y),s=Math.sin(camera.rotation.y);
+  for(const a of horde){
+    if(a.hp<=0||!a.mesh.visible)continue;
+    const dx=a.mesh.position.x-player.x,dz=a.mesh.position.z-player.z;
+    if(dx*dx+dz*dz>range*range)continue;
+    const [x,y]=radarOffset(dx,dz,c,s);
+    g.beginPath();g.arc(C+x*R/range,C+y*R/range,a.kind==='boss'?7:5,0,Math.PI*2);
+    g.fillStyle=a.kind==='boss'?'#ffb45d':'#ff725e';g.fill();
+  }
+  g.beginPath();g.moveTo(C,C-10);g.lineTo(C+7,C+7);g.lineTo(C,C+4);g.lineTo(C-7,C+7);g.closePath();
+  g.fillStyle='#f5fffa';g.fill();
 }
 function hud(){
   if($('rankLine'))updateLabel('rankLine',rankFor(profile.xp).name.toUpperCase()+' · '+profile.xp+' XP');
@@ -1123,6 +1190,7 @@ function hud(){
   if(waveVisible)updateLabel('wave','WAVE '+wave);
   if(mode==='level'&&chosen)updateLabel('objective','L'+chosen.id+' · WAVE '+min(wave,chosen.waves)+'/'+chosen.waves+' · ★ '+goalText(chosen.two));
   else if(mode==='daily')updateLabel('objective','DAILY · TARGET '+daily.target+' · '+score+'/'+daily.target);
+  else if(mode==='openworld'){updateLabel('next',(worldZone?.name||'KSRTC Bus Stand').toUpperCase()+' · TIME IS SHORT');updateLabel('objective',objective)}
   else updateLabel('objective','ENDLESS · BEST WAVE '+(best.wave||'—'));
   updateLabel('hp',hp);
   $('health').style.transform='scaleX('+hp/100+')';
@@ -1133,22 +1201,42 @@ function hud(){
   updateLabel('load',reload?'Reloading':!ammo?'Find ammo':!reserve?'Last mag':stats.short);
   $('rounds').style.transform='scaleX('+(reload?1-reload/stats.reloadTime:ammo/stats.mag)+')';
 }
+function updateWorldZone(real){
+  const popup=$('zonePopup');
+  if(area!=='openworld'||!running){popup.hidden=true;return}
+  const zone=zoneAt(player.x,player.z);
+  if(zone&&zone!==worldZone){
+    if(worldZone)saveStory();
+    worldZone=zone;zoneTimer=2.8;
+    popup.textContent=zone.name.toUpperCase();
+  }
+  popup.hidden=zoneTimer<=0;
+  if(zoneTimer>0){
+    popup.style.opacity=String(min(1,zoneTimer/.55,(2.8-zoneTimer+.05)/.25));
+    zoneTimer=max(0,zoneTimer-real);
+  }
+}
 let fpsCount=0,fpsTime=0;
 function frame(now){
   const elapsed=(now-last)/1000,raw=clamp(elapsed,0,.083);
-  if(cine){last=now;cine.update(raw);requestAnimationFrame(frame);return}
   let slow=false;
   if(running&&slowTimer>0){slowTimer=max(0,slowTimer-raw);slow=slowTimer>0}
   const dt=started&&!running?0:raw*(running&&slow?SLOW_SCALE:1);
   const real=running?raw:0;
   last=now;time+=dt;
+  if(film){
+    if(!document.hidden)filmTime+=Math.max(0,elapsed);
+    weather(raw,camera.position);film.draw(filmTime);
+    ctx.render(time,elapsed);requestAnimationFrame(frame);return;
+  }
   if(running&&!levelDone)runTime+=real;
   if(!running&&started&&hp<=0&&retryLock>0){
     retryLock=max(0,retryLock-raw);
     if(retryLock<=0)$('retry').disabled=false;
   }
   const active=running?dt:0;
-  const {dx,dy,x,z,fire,aim:zoom,sprint,crouch}=input.sample(active,fireDelay<=active||reload>0);
+  const {dx,dy,x,z,sprint,crouch}=input.sample(active,true);
+  const fire=false,zoom=false;
   // Resolve the current look direction before raycasting even during a burst.
   aim+=((zoom?1:0)-aim)*(1-Math.exp(-dt*16));
   const sens=1-.5*aim;
@@ -1156,12 +1244,20 @@ function frame(now){
   const blur=sens*(fire ? .115 : .39);
   u.turn.value.set(-dx*blur,dy*blur);
   camera.zoom=1+aim*.45;camera.updateProjectionMatrix();
-  const grip=street.mods?.move??1;
+  const grip=street.surfaceGrip?street.surfaceGrip(player.x,player.z):street.mods?.move??1;
   const {stamina,tired}=gait.step(active*grip,x,z,yaw,sprint,crouch,zoom);
   stance+=((crouch?1:0)-stance)*(1-Math.exp(-active*11));
   const prevX=player.x,prevZ=player.z;
-  player.addScaledVector(velocity,active);
-  collide(player);
+  if(area==='openworld'){
+    if(running){
+      const dx=velocity.x*active*grip,dz=velocity.z*active*grip;
+      ensureNavigation().move(player,dx,dz);
+      if(street.traffic&&(Math.abs(player.x-prevX-dx)+Math.abs(player.z-prevZ-dz)>.015))
+        street.traffic.bump(prevX,prevZ,prevX+dx,prevZ+dz,player);
+    }
+  }else{
+    player.addScaledVector(velocity,active);collide(player);
+  }
   const bounds=street.bounds||{xMin:-4.95,xMax:4.95,zMin:-18,zMax:12};
   player.x=clamp(player.x,bounds.xMin,bounds.xMax);player.z=clamp(player.z,bounds.zMin,bounds.zMax);
   const speed=active?min(6,hypot(player.x-prevX,player.z-prevZ)/active):0;
@@ -1181,8 +1277,8 @@ function frame(now){
     .033*u.wound.value+sin(time*71+3.1)*.008*tremble);
   if(!started){
     const t=time*.32;
-    player.set(sin(t*.33)*1.35,1.72+.08*sin(t*.57),1.2+sin(t*.18)*2.2);
-    camera.rotation.set(-.07+sin(t*.24)*.025,.16+sin(t*.19)*.24,0);
+    player.set(sin(t*.33)*1.35,1.72+.08*sin(t*.57),-153+sin(t*.18)*2.2);
+    camera.rotation.set(-.07+sin(t*.24)*.025,Math.PI+.16+sin(t*.19)*.24,0);
   }
   deadTime=max(0,deadTime-active);hit=max(0,hit-active);notice=max(0,notice-active);headshotPop=max(0,headshotPop-active);waveBanner=max(0,waveBanner-real);
   $('wave').style.opacity=max(0,min(1,(2.8-waveBanner)/.7,waveBanner/.7));
@@ -1195,22 +1291,13 @@ function frame(now){
     if(reload<stats.reloadTime*.34&&reload+active>=stats.reloadTime*.34)sound.click(1.12);
     if(!reload){[ammo,reserve]=refillMagazine(ammo,reserve,stats.mag);sound.click(.92)}
   }
-  if(running&&sisterPending){
-    sisterDelay-=raw;
-    if(sisterDelay<=0){sisterPending=false;sisterShown=true;sisterHide=9;$('phoneMsg').hidden=false;sound.click(1.2)}
-  }
-  if(sisterHide>0){
-    sisterHide-=raw;
-    if(sisterHide<=0)$('phoneMsg').hidden=true;
-  }
-  if(!running&&!$('phoneMsg').hidden)$('phoneMsg').hidden=true;
   if(running){
     battery=clamp(battery+active*(u.torch.value?-1.1:.4),0,100);
     if(u.torch.value&&!battery)light(false);
-    if(breakTimer>=0){
+    if(mode!=='openworld'&&breakTimer>=0){
       if(!shopOpen)breakTimer-=real;
       if(breakTimer<=0)beginWave(wave+1);
-    }else if(!levelDone){
+    }else if(mode!=='openworld'&&!levelDone){
       let alive=0;
       for(let i=0;i<waveEnemies(wave);i++)if(horde[i].hp>0)alive++;
       if(!alive){
@@ -1218,7 +1305,7 @@ function frame(now){
         else{breakTimer=3;waveBanner=0;renderShop();$('shopBtn').hidden=false}
       }
     }
-    navigate();
+    navigate(now);
     for(const crate of street.supplies){
       if(!crate.visible){crate.userData.wait-=active;crate.visible=crate.userData.wait<=0;continue}
       if((reserve>=144&&battery>70&&hp>85)||Math.hypot(player.x-crate.position.x,player.z-crate.position.z)>1.28)continue;
@@ -1232,7 +1319,7 @@ function frame(now){
   for(const a of horde)animateWalker(a,running?dt:dt*.36);
   if(!hp&&running)play(false);
   const radius=spread(aim,speed,stance,heat);
-  if(running&&fire&&ammo>0&&!reload&&fireDelay<=0){
+  if(mode!=='openworld'&&running&&fire&&ammo>0&&!reload&&fireDelay<=0){
     for(const a of horde)a.mesh.updateMatrixWorld();
     shoot(radius);
   }
@@ -1241,7 +1328,10 @@ function frame(now){
   gun.move(time,step,stride,clamp(fireDelay/stats.interval),reload/stats.reloadTime,aim,
     clamp(dx*.056,-.02,.02),clamp(dy*.056,-.02,.02));
   sound.update(active,speed,hp,stance>.5);
-  fx.update(dt,time);weather(dt);
+  fx.update(dt,time);weather(dt,area==='openworld'?player:null);
+  street.updateVisibility?.(player,u.quality.value);
+  updateWorldZone(real);
+  updateTraffic(real);
   if(running){
     if(elapsed>0&&elapsed<1){
       fpsTime+=elapsed;fpsCount++;
@@ -1252,7 +1342,7 @@ function frame(now){
     $('stamina').style.transform='scaleX('+stamina+')';
     $('stamina').classList.toggle('tired',tired);
     $('reticle').style.setProperty('--bloom',String(1+min(1.2,radius*13)));
-    hud();
+    hud();drawRadar(now);
   }
   ctx.render(time,elapsed);
   requestAnimationFrame(frame);
@@ -1260,7 +1350,7 @@ function frame(now){
 await loading(94);
 frame(last);
 await loading(100);
-buildLevelList();updateMenu();updateAccountUI();refreshDaily();
+updateMenu();updateAccountUI();
 if(cloudConfigured())watchAuth(user=>{if(user)applyCloudSave(user);else{cloudUser=null;updateAccountUI();if(!$('boards').hidden)refreshBoard()}}).catch(error=>console.warn('Cloud auth',error?.message||error));
 $('start').disabled=false;
 document.body.classList.add('ready');

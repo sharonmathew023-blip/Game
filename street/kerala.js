@@ -1,10 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
 import {Batch, drawn, random, sin, cos, PI, WALL, ROAD, RUST, GLASS, STEEL, LIGHT, NEON, PAINT, BRICK, CLOTH} from './geometry.js?v=dz5';
 import {group, plane, iron, dark} from './blocks.js?v=dz5';
+import {OPEN_WORLD,buildOpenWorld} from './open-world.js?v=dz2';
 
-// Four monsoon areas. Each keeps the shared corridor facts so waves, spawns and
-// navigation work the same way, but it has its own bounds, mood and cover.
+// Four monsoon areas, each with its own bounds, mood and cover.
+// navObstacles augment existing player collision footprints for infected only.
+// They describe solid geometry already present, not new map objects.
 export const KERALA={
+  openworld:OPEN_WORLD,
   village:{
     id:'village',name:'Village Junction',ml:'നാട്ടിൻ ജംഗ്ഷൻ',tag:'CHAYAKKADA · AUTOS · BUS',
     note:'Open junction. Autos and a parked bus give hard cover.',
@@ -117,7 +120,7 @@ function addBarrels(root,world,r,spots,obstacles,hard){
   });
 }
 
-function finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps,fire,extra,r}){
+function finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps,fire,extra,r,clutter=true}){
   const {world}=ctx;
   const shade=contactShade(root);
   const crate=supplies.length?crateBatch().mesh(root,world,false):null;
@@ -128,6 +131,7 @@ function finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps,fire,e
     return mesh;
   });
   const barrelList=addBarrels(root,world,r,barrelSpots,obstacles,hard);
+  if(clutter){
   const wide=new Batch(),edge=extra.bounds.xMax;
   for(let i=0;i<22;i++){
     const x=(i%2?1:-1)*r(5.8,edge-1),z=-38+i*2.3;
@@ -138,6 +142,7 @@ function finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps,fire,e
   hard.push(wide.mesh(root,world,true));
   if(crate)for(const [x,z] of [[edge-2,-30],[2-edge,-22],[edge-2,8]]){
     const m=crate.clone();m.position.set(x,0,z);m.userData.wait=0;root.add(m);crateList.push(m);
+  }
   }
   for(const mesh of hard)mesh.geometry.computeBoundingBox();
   ctx.scene.updateMatrixWorld();
@@ -226,7 +231,8 @@ function tree(b,x,z,h,r){
 function village(ctx){
   const {scene,world,uniforms}=ctx,r=random(720);
   const root=group(scene);root.visible=false;
-  const obstacles=[],hard=[],glass=[];
+  const obstacles=[],hard=[],glass=[],navObstacles=[];
+  const solid=(x,z,w,d=w,yaw=0)=>navObstacles.push({x,z,w,d,yaw});
   const base=new Batch(),ruins=new Batch(),detail=new Batch();
 
   // Red laterite earth road with a junction crossing at z=-4.
@@ -284,6 +290,9 @@ function village(ctx){
     signBoard(root,SIGNS.tea,'CHAYAKKADA · TEA & SNACKS',x1+.22,2.02,-8.3,2.5,.78,PI/2,{bg:'#f3e4b6',ink:'#9b2c1c'});
     ruins.rod([x1+.2,1.72,-9.45],[x1+.2,2.55,-9.45],.03,0x4a3a2a,CLOTH,.02,6);
     obstacles.push({x:-4.35,z:-8.3,yaw:0,w:.82,d:1.85});
+    // Navigation-only footprints follow the existing full building and bench.
+    solid((x0+x1)/2,(z0+z1)/2,(x1-x0)/2+.08,(z1-z0)/2+.08);
+    solid(x1+.32,(z0+z1)/2,.18,.95);
   }
 
   // ---- Autos parked near the shop and junction.
@@ -341,6 +350,7 @@ function village(ctx){
     b.mesh(root,world,true);
     signBoard(root,SIGNS.bus,'PRIVATE BUS',bx-1.09,1.62,bz+.2,1.9,.42,-PI/2,{bg:'#e8d8ae',ink:'#7d2c1c'});
     obstacles.push({x:bx,z:bz,yaw:0,w:1.05,d:2.68});
+    solid(bx,bz,1.14,2.71);
   }
   // bus stop post and board on the left, past the shop
   ruins.rod([-4.55,0,-2.6],[-4.55,2.35,-2.6],.06,0x4a4038,CLOTH,.05,7);
@@ -354,6 +364,8 @@ function village(ctx){
   }
   ruins.box(-4.4,.25,1.4,.55,.5,.5,0x7a5a34,CLOTH);
   ruins.box(-4.4,.55,1.4,.6,.08,.55,0x5f4529,CLOTH);
+  solid(-4.55,-2.6,.06);solid(-4.4,1.4,.3,.28);
+  solid(-2.9,-8.3,.075);solid(2.15,-9.2,.075);
   lampPost(ruins,-2.9,3.05,-8.3);
   lampPost(ruins,2.15,3.0,-9.2);
 
@@ -361,10 +373,11 @@ function village(ctx){
   const plants=new Batch();
   for(const [x,z,h] of [[-7.2,-13.8,2.4],[7.1,-12.5,2.2],[-7.6,-2.6,2.5],[7.4,-1.2,2.3],[-7.3,7.2,2.3],[7.5,9.6,2.4],[-5.7,-5.2,2.0],[5.6,1.9,2.0]]){
     if(OPENINGS.some(o=>Math.abs(z-o)<1.7))continue;
-    banana(plants,x,z,h,r);
+    banana(plants,x,z,h,r);solid(x,z,.1);
   }
   for(const [s,z] of [[-1,-12],[1,-12],[-1,-1],[1,-1],[-1,10],[1,10]]){
     const x=s*20,lit=(s<0?z:-z)<-4;
+    solid(x,z,2.1,2.7);
     plants.box(x,1.35,z,4.2,2.7,5.4,r()<.5?0xbfb49a:0xa89a80,WALL);
     plants.box(x,2.76,z,4.36,.16,5.56,0x8d8170,WALL);
     tiledRoof(plants,x,2.86,z,4.9,5.9,1.05,r()<.5?0xa64a29:0x93422a);
@@ -384,14 +397,15 @@ function village(ctx){
   detail.mesh(root,world,false);
   ctx.detail.push(detail);
   return finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,r,
-    lamps:[[-2.9,3.05,-8.3],[2.15,3.0,-9.2]],fire:[-2.5,1.1,-11.1],extra:{mods:KERALA.village.mods,bounds:KERALA.village.bounds}});
+    lamps:[[-2.9,3.05,-8.3],[2.15,3.0,-9.2]],fire:[-2.5,1.1,-11.1],extra:{mods:KERALA.village.mods,bounds:KERALA.village.bounds,navObstacles}});
 }
 
 // ------------------------------------------------------------------ Paddy ----
 function paddy(ctx){
   const {scene,world}=ctx,r=random(1511);
   const root=group(scene);root.visible=false;
-  const obstacles=[],hard=[],glass=[];
+  const obstacles=[],hard=[],glass=[],navObstacles=[];
+  const solid=(x,z,w,d=w,yaw=0)=>navObstacles.push({x,z,w,d,yaw});
   const base=new Batch(),stuff=new Batch(),detail=new Batch();
 
   // Deep paddy water on both sides and rising paddy beds.
@@ -432,14 +446,14 @@ function paddy(ctx){
     // low wooden posts along the field edge
     for(let z=-30;z<14;z+=4.6){
       if(OPENINGS.some(o=>Math.abs(o-z)<1.4))continue;
-      stuff.rod([s*2.5,0,z],[s*2.5,.6,z],.055,0x5a4530,CLOTH,.05,6);
+      stuff.rod([s*2.5,0,z],[s*2.5,.6,z],.055,0x5a4530,CLOTH,.05,6);solid(s*2.5,z,.06);
     }
   }
   base.mesh(root,world,false);
 
   // Coconut palms along both edges, leaning over the bund.
   for(const [x,z,h,lean] of [[-3.6,-16,6.1,1.5],[3.5,-13.5,5.4,1.3],[-3.3,-8.2,5.8,1.2],[3.7,-4.4,6.4,1.6],[-3.4,.3,5.6,1.4],[3.4,4.2,6,1.3],[-3.7,8.7,5.7,1.5],[3.6,11.8,5.3,1.2]]){
-    coconut(stuff,x,z,h,lean,r);
+    coconut(stuff,x,z,h,lean,r);solid(x,z,.18);
   }
   // Pump house on the right of the bund, near z=-11.2.
   {
@@ -456,7 +470,7 @@ function paddy(ctx){
     stuff.rod([x-1.5,.36,z+.1],[x-1.8,.06,z+.1],.055,0x454c4c,STEEL,.055,8);
     stuff.rod([x-1.8,.06,z+.1],[x-2.35,-.1,z+.1],.06,0x3f4a4a,STEEL,.055,8);
     signBoard(root,SIGNS.pump,'PUMP HOUSE',x-.02,1.5,z+d/2+.075,1.15,.4,0,{bg:'#e9dfbf',ink:'#24452f'});
-    obstacles.push({x,z,w:.56,d:.72,yaw:0});
+    obstacles.push({x,z,w:.56,d:.72,yaw:0});solid(x-.72,z+.1,.23,.28);solid(x+1.05,z-.5,.075);
     lampPost(stuff,x+1.05,2.7,z-.5,0xffe3a6);
   }
   // Sluice gate over the channel (far right at z=1.5) and a scarecrow on the bund.
@@ -475,8 +489,9 @@ function paddy(ctx){
     obstacles.push({x,z,w:.2,d:.2,yaw:0});
   }
   // Banana clumps on the bund edge and tiled farmhouses across the fields.
-  for(const [x,z,h] of [[-3.15,-2.6,2.1],[3.2,-15.8,2.2],[-3.2,6.4,2.3],[3.1,9.4,2.0],[-3.0,11.4,2.2]])banana(stuff,x,z,h,r);
+  for(const [x,z,h] of [[-3.15,-2.6,2.1],[3.2,-15.8,2.2],[-3.2,6.4,2.3],[3.1,9.4,2.0],[-3.0,11.4,2.2]]){banana(stuff,x,z,h,r);solid(x,z,.1)}
   for(const [x,z] of [[13,-1.6],[-13,-11.2]]){
+    solid(x,z,2,2.5);
     stuff.box(x,1.3,z,4.0,2.6,5.0,0xb7ab90,WALL);
     tiledRoof(stuff,x,2.62,z,4.7,5.7,1.0,0x9c4528);
     const fx=x-Math.sign(x)*1.94;
@@ -486,6 +501,7 @@ function paddy(ctx){
   for(const s of [-1,1])stuff.rod([s*1.95,0,11.2],[s*1.95,2.5,11.2],.07,0x4a3826,CLOTH,.055,7);
   signBoard(root,SIGNS.paddy,'PADDY FIELDS',0,2.15,11.2,3.3,.62,PI,{bg:'#f1e2b8',ink:'#2c5a30'});
   // A small footbridge rail near the rear lamp.
+  solid(-1.95,11.2,.07);solid(1.95,11.2,.07);solid(-2.05,-5.5,.075);solid(2.05,-15.5,.075);
   lampPost(stuff,-2.05,2.85,-5.5,0xffe3a6);
   lampPost(stuff,2.05,2.85,-15.5,0xffe3a6);
 
@@ -496,14 +512,15 @@ function paddy(ctx){
   const supplies=[[-1.6,2.8],[1.1,-8.3],[-.7,-14.6],[1.3,-16.8]];
   const barrelSpots=[[-1.7,-6.6],[-1.6,-10.1],[-.9,-16.2]];
   return finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,r,
-    lamps:[[-2.05,2.85,-5.5],[2.05,2.85,-15.5]],fire:[-1.7,1.1,-6.6],extra:{mods:KERALA.paddy.mods,bounds:KERALA.paddy.bounds}});
+    lamps:[[-2.05,2.85,-5.5],[2.05,2.85,-15.5]],fire:[-1.7,1.1,-6.6],extra:{mods:KERALA.paddy.mods,bounds:KERALA.paddy.bounds,navObstacles}});
 }
 
 // ------------------------------------------------------------- Backwaters ----
 function backwaters(ctx){
   const {scene,world}=ctx,r=random(2203);
   const root=group(scene);root.visible=false;
-  const obstacles=[],hard=[],glass=[];
+  const obstacles=[],hard=[],glass=[],navObstacles=[];
+  const solid=(x,z,w,d=w,yaw=0)=>navObstacles.push({x,z,w,d,yaw});
   const base=new Batch(),wood=new Batch(),detail=new Batch();
 
   // Black backwater with sky reflections.
@@ -539,7 +556,7 @@ function backwaters(ctx){
   for(let z=-42;z<16;z+=3.7){
     for(const s of [-1,1]){
       wood.rod([s*2.36,-1.3,z],[s*2.36,.3,z],.12,0x3f3124,CLOTH,.105,8);
-      wood.rod([s*2.36,.2,z],[s*2.36,.2,z+.08],.25,0x4e3c2a,CLOTH,.25,8);
+      wood.rod([s*2.36,.2,z],[s*2.36,.2,z+.08],.25,0x4e3c2a,CLOTH,.25,8);solid(s*2.36,z+.04,.25,.29);
     }
   }
   // Side plank walkways at the three spawn points.
@@ -554,6 +571,7 @@ function backwaters(ctx){
   wood.box(0,-.045,-14,21,.1,63,0x5f4933,WALL);
   for(const [x,z] of [[3.9,-4.4],[-3.8,-13.6],[3.7,6.4]])obstacles.push({x,z,yaw:0,w:.4,d:1.7});
   obstacles.push({x:4.75,z:-11.2,yaw:0,w:1.3,d:3.6});
+  solid(4.75,-11.2,1.3,4.15);
   // Rope railings on the jetty, with gaps at the walkways.
   for(const s of []){
     let prev=null;
@@ -605,6 +623,7 @@ function backwaters(ctx){
   // ---- Canoes: three moored, one drawn up on the jetty as cover.
   function canoe(x,z,yaw,color=0x59412b){
     const g=group(root,x,0,z,yaw),b=new Batch();
+    solid(x,z,.4,2.19,yaw);
     b.box(0,.16,0,.62,.26,3.0,color,CLOTH);
     b.box(0,.28,0,.5,.08,2.6,0x2a2018,CLOTH);
     for(const s of [-1,1]){
@@ -625,7 +644,7 @@ function backwaters(ctx){
     b.box(0,.36,0,.46,.06,2.5,0x2b2118,CLOTH);
     for(const s of [-1,1])b.rod([0,.2,s*1.5],[0,.56,s*2.05],.28,0x4c3a28,CLOTH,.06,8);
     b.mesh(g,world,true);
-    obstacles.push({x:1.92,z:-10.6,yaw:.06,w:.34,d:1.55});
+    obstacles.push({x:1.92,z:-10.6,yaw:.06,w:.34,d:1.55});solid(1.92,-10.6,.34,2.13,.06);
   }
 
   // ---- Drying net rack on the jetty (cover) and fish crates.
@@ -656,6 +675,7 @@ function backwaters(ctx){
     wood.box(x-Math.sign(x)*1.76,1.5,z,.06,.6,.8,0xffb35f,LIGHT);
   }
   signBoard(root,SIGNS.backwater,'BACKWATERS',-2.42,1.9,6.2,1.7,.52,PI/2,{bg:'#efe0b4',ink:'#1f4434'});
+  solid(-2.2,11.3,.07);solid(-2.3,-3,.075);solid(2.3,-15.4,.075);solid(2.3,8,.075);
   lampPost(wood,-2.3,2.85,-3.0,0xffd98f);
   lampPost(wood,2.3,2.85,-15.4,0xffd98f);
   lampPost(wood,2.3,2.85,8.0,0xffd98f);
@@ -667,7 +687,7 @@ function backwaters(ctx){
   const supplies=[[-1.35,4.4],[1.35,-4.9],[-1.5,-13.4],[1.25,-16.4]];
   const barrelSpots=[[1.85,-7.1],[-1.8,-11.2],[-.2,-16.2]];
   return finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,r,
-    lamps:[[-2.3,2.85,-3.0],[2.3,2.85,-15.4]],fire:[1.85,1.1,-7.1],extra:{mods:KERALA.backwaters.mods,bounds:KERALA.backwaters.bounds}});
+    lamps:[[-2.3,2.85,-3.0],[2.3,2.85,-15.4]],fire:[1.85,1.1,-7.1],extra:{mods:KERALA.backwaters.mods,bounds:KERALA.backwaters.bounds,navObstacles}});
 }
 function stuffless(b,x,z,r){
   b.box(x,.16,z,.52,.32,.46,0x5c4a33,CLOTH,0,r(0,.5));
@@ -678,7 +698,8 @@ function stuffless(b,x,z,r){
 function munnar(ctx){
   const {scene,world}=ctx,r=random(3307);
   const root=group(scene);root.visible=false;
-  const obstacles=[],hard=[],glass=[];
+  const obstacles=[],hard=[],glass=[],navObstacles=[];
+  const solid=(x,z,w,d=w,yaw=0)=>navObstacles.push({x,z,w,d,yaw});
   const base=new Batch(),stuff=new Batch(),detail=new Batch();
 
   // Wet estate road with red mud shoulders.
@@ -721,7 +742,7 @@ function munnar(ctx){
   // estate boundary posts with rope along the road edge
   for(const s of [-1,1])for(let z=-30;z<15;z+=3.2){
     if(OPENINGS.some(o=>Math.abs(o-z)<1.6))continue;
-    stuff.rod([s*4.55,0,z],[s*4.55,.9,z],.065,0x4e3c2b,CLOTH,.05,6);
+    stuff.rod([s*4.55,0,z],[s*4.55,.9,z],.065,0x4e3c2b,CLOTH,.05,6);solid(s*4.55,z,.065);
   }
   base.mesh(root,world,false);
 
@@ -751,7 +772,7 @@ function munnar(ctx){
   // Estate entry board across the start of the road.
   {
     const z=11.5;
-    for(const s of [-1,1])stuff.rod([s*2.5,0,z],[s*2.5,2.75,z],.085,0x4a3929,CLOTH,.065,7);
+    for(const s of [-1,1]){stuff.rod([s*2.5,0,z],[s*2.5,2.75,z],.085,0x4a3929,CLOTH,.065,7);solid(s*2.5,z,.085)}
     stuff.box(0,2.32,z,5.1,.76,.14,0x6b4a2f,CLOTH);
     signBoard(root,SIGNS.munnar+' '+SIGNS.teaEstate,'MUNNAR TEA ESTATE',0,2.32,z-.08,4.85,.68,PI,{bg:'#f2e4bb',ink:'#7a2b1c'});
   }
@@ -782,13 +803,14 @@ function munnar(ctx){
   stuff.rod([2.2,0,9.2],[2.2,.68,9.2],.3,0x2b3f3d,STEEL,.25,12);
   stuff.rod([2.2,.66,9.2],[2.2,.7,9.2],.27,0x4a6b6a,STEEL,.27,12);
   obstacles.push({x:2.2,z:9.2,w:.28,d:.28,yaw:0});
-  for(const [x,z,h] of [[-4.78,-6.2,2.0],[4.78,-11.4,2.1],[-4.72,5.2,1.9],[4.72,3.2,2.0]])banana(stuff,x,z,h,r);
+  for(const [x,z,h] of [[-4.78,-6.2,2.0],[4.78,-11.4,2.1],[-4.72,5.2,1.9],[4.72,3.2,2.0]]){banana(stuff,x,z,h,r);solid(x,z,.1)}
   {
     const hx=-12.4,hy=3.6,hz=-9.5;
     stuff.box(hx,hy+1.2,hz,3.6,2.4,4.6,0xb4a98f,WALL);
     tiledRoof(stuff,hx,hy+2.4,hz,4.2,5.2,.95,0x9b4428);
     stuff.box(hx+1.83,hy+1.4,hz,.06,.6,.8,0xffb35f,LIGHT);
   }
+  solid(-3.9,-14.2,.075);solid(3.9,11.2,.075);solid(-2.15,-9.275+.4,.075);
   lampPost(stuff,-3.9,2.9,-14.2,0xffe2a0);
   lampPost(stuff,3.9,2.9,11.2,0xffe2a0);
 
@@ -799,10 +821,10 @@ function munnar(ctx){
   const supplies=[[-1.9,2.8],[2,-6.6],[1.2,10],[-1.2,-15.9]];
   const barrelSpots=[[2.1,-4.9],[-1.9,-7.3],[1.75,-16.4]];
   return finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,r,
-    lamps:[[-3.9,2.9,-14.2],[3.9,2.9,11.2]],fire:[2.1,1.1,-4.9],extra:{mods:KERALA.munnar.mods,bounds:KERALA.munnar.bounds}});
+    lamps:[[-3.9,2.9,-14.2],[3.9,2.9,11.2]],fire:[2.1,1.1,-4.9],extra:{mods:KERALA.munnar.mods,bounds:KERALA.munnar.bounds,navObstacles}});
 }
 
-const builders={village,paddy,backwaters,munnar};
+const builders={village,paddy,backwaters,munnar,openworld:ctx=>buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,finish})};
 export function buildArea(ctx,id){
   if(!builders[id])throw Error('Unknown area '+id);
   return builders[id](ctx);

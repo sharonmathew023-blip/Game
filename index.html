@@ -14,13 +14,17 @@
 <style>
 :root{
   --gold:#ffb45d;--mint:#8ee0c6;
-  --left:max(4vw,env(safe-area-inset-left));--right:max(4vw,env(safe-area-inset-right));
-  --top:max(4vh,12px,env(safe-area-inset-top));--bottom:max(4vh,12px,env(safe-area-inset-bottom));
+  --safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);
+  --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+  --hud-h:100vh;
+  --left:max(4vw,calc(var(--safe-left) + 8px));--right:max(4vw,calc(var(--safe-right) + 8px));
+  --top:max(4vh,12px,calc(var(--safe-top) + 6px));--bottom:max(4vh,12px,calc(var(--safe-bottom) + 6px));
 }
+@supports(height:100dvh){:root{--hud-h:100dvh}}
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 body{margin:0;overflow:hidden;overscroll-behavior:none;background:#090f10;color:#fff9eb;font:700 12px monospace;text-shadow:0 2px 5px #000}
 body>canvas,#touch,.hud,#weapon{touch-action:none}
-body>canvas,aside{position:fixed;inset:0;width:100%;height:100%}
+body>canvas,aside{position:fixed;inset:0;width:100%;height:var(--hud-h)}
 aside{pointer-events:none;background:linear-gradient(0deg,#020707dc,#02070775 52%,transparent 82%),linear-gradient(36deg,#05080799,transparent 52%),linear-gradient(#02060584,transparent 18%)}
 .playing aside{background:linear-gradient(#020606aa,transparent 20%,transparent 74%,#020607af)}
 header,footer,section{position:absolute;left:var(--left);right:var(--right);display:flex;align-items:center;gap:12px}
@@ -85,6 +89,8 @@ h1{font:1000 clamp(42px,min(9.8vh,13.8vw),106px)/.88 Arial,sans-serif;letter-spa
 #settings-close{height:36px;padding:0 12px;font-size:10px}
 .setting{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;font-size:10px;letter-spacing:.13em;color:#d6d8ce}
 .setting input[type=range]{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--gold);pointer-events:auto;touch-action:pan-x;background:transparent}
+#radar-toggle{min-width:64px;min-height:40px;touch-action:manipulation}
+#radar-toggle[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 .setting span{color:var(--gold);font-size:11px;letter-spacing:.04em;min-width:44px;text-align:right}
 .settingColumn{display:flex;flex-direction:column;gap:8px;font-size:10px;letter-spacing:.13em;color:#d6d8ce}
 #qualityPick{display:flex}
@@ -100,6 +106,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 [hidden]{display:none!important}
 .playing .hud{display:block}
 .playing footer.hud{display:flex}
+#radar{position:absolute;top:calc(var(--top) + 52px);right:max(var(--right),7vw);width:108px;height:auto;aspect-ratio:1;pointer-events:none}
 #tally{min-width:154px;line-height:1.3;font-size:11px;letter-spacing:.07em}
 #kills{font:900 20px Arial,sans-serif}
 #next{color:var(--gold);margin-top:3px;text-transform:uppercase}
@@ -108,6 +115,8 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #progress{transition:transform .25s}
 #headshot{position:absolute;left:50%;top:calc(50% + clamp(46px,9vh,88px));transform:translateX(-50%);color:var(--gold);font:900 clamp(18px,4.6vw,30px) Arial,sans-serif;letter-spacing:.14em;white-space:nowrap;text-shadow:0 2px 10px #000,0 0 18px #ff8a2a88;pointer-events:none}
 #wave{position:absolute;left:50%;top:26%;transform:translateX(-50%);font:1000 clamp(34px,9vw,72px)/1 Arial,sans-serif;letter-spacing:-.04em;color:#fff6e4;text-shadow:0 4px 22px #000,0 0 28px #ffb45d55;white-space:nowrap;text-align:center;pointer-events:none}
+#zonePopup{position:absolute;top:max(calc(var(--top) + 45px),16vh);left:50%;transform:translateX(-50%);padding:6px 12px;max-width:49vw;white-space:nowrap;text-align:center;font:800 clamp(11px,2.5vmin,16px) Arial,sans-serif;letter-spacing:.06em;color:#ffe3b8;background:#0b1715d9;border-bottom:1px solid #d3a66c;pointer-events:none;z-index:2}
+@media(max-aspect-ratio:1/1){#zonePopup{top:22vh}}
 #notice{position:absolute;top:max(15vh,calc(var(--top) + 62px));left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;background:linear-gradient(90deg,transparent,#061010de 17% 83%,transparent);padding:8px 40px;line-height:1.55}
 #floaters{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .floater{position:absolute;font:900 clamp(15px,3.7vw,23px) Arial,sans-serif;letter-spacing:.06em;color:var(--gold);text-shadow:0 2px 7px #000,0 0 12px #ff8a2a55;white-space:nowrap;will-change:transform,opacity}
@@ -154,7 +163,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 }
 @media(max-width:520px){
   p{max-width:33ch}#status{letter-spacing:.1em}
-  #touch{bottom:21%}#notice{font-size:11px}
+  #notice{font-size:11px}
 }
 @media(max-height:480px){
   #quality{bottom:max(5vh,var(--bottom))}#quality button{padding:10px 11px}
@@ -169,17 +178,10 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 }
 @media(max-width:430px){
   header{gap:6px}#tally{min-width:0;font-size:10px}
-  #fps{display:none}#touch{gap:8px}#shake{padding:0 7px;font-size:9px}
-}
-@media(max-height:340px){
-  #gait{bottom:calc(100% + 4px)}
-  #stick{width:78px}
-}
-@media(max-height:308px) and (min-width:520px){
-  #gait{bottom:0;left:92px}
+  #fps{display:none}#shake{padding:0 7px;font-size:9px}
 }
 @media(max-width:400px) and (max-height:480px){
-  #quality{top:65px;bottom:auto}#touch #fire{width:68px}
+  #quality{top:65px;bottom:auto}
 }
 
 #death{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3vh,30px);padding:calc(var(--top) + 46px) var(--left) var(--bottom);text-align:center;background:radial-gradient(circle at 50% 38%,#0a1414f5,#020606fc 72%);pointer-events:auto}
@@ -195,7 +197,7 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #retry:disabled{opacity:.38;cursor:default}
 .dead #classic,.dead #quality,.dead #shake,.dead section,.dead #touch{display:none!important}
 
-#weapon{display:none;position:absolute;left:50%;bottom:max(12vh,calc(var(--bottom) + 52px));transform:translateX(-50%);height:44px;padding:0 13px;align-items:center;justify-content:center;font-size:10px;letter-spacing:.08em;white-space:nowrap;z-index:1}
+#weapon{display:none;position:absolute;right:calc(var(--right) + clamp(106px,14vw,170px) + 12px);bottom:calc(var(--bottom) + 68px);height:44px;padding:0 13px;align-items:center;justify-content:center;font-size:10px;letter-spacing:.08em;white-space:nowrap;z-index:1}
 .playing #weapon{display:flex}
 #shopBtn{display:none;position:absolute;left:50%;bottom:calc(var(--bottom) + 104px);transform:translateX(-50%);height:40px;padding:0 14px;align-items:center;justify-content:center;font-size:10px;letter-spacing:.08em;white-space:nowrap;z-index:1}
 body.playing #shopBtn:not([hidden]){display:flex}
@@ -230,7 +232,9 @@ body.playing #shop:not([hidden]){display:flex}
 #modePick button:first-child{border-radius:4px 0 0 4px}
 #modePick button:last-child{border-radius:0 4px 4px 0;border-right-width:1px}
 #modePick button[aria-pressed=true]{background:#ffb45d24;color:var(--gold);box-shadow:inset 0 -2px currentColor}
-.started #modePick,.mode-level #areaPick{display:none}
+.started #modePick,.mode-level #areaPick,.mode-openworld #areaPick{display:none}
+#leaveWorld{display:none}
+.mode-openworld.started:not(.playing):not(.dead) #leaveWorld{display:inline-flex}
 #areaPick button{padding:9px 10px;font-size:10px}
 #areaNote{font-size:10px;letter-spacing:.08em;color:#b5c1bb;max-width:48ch;line-height:1.5}
 #levelPickBtn{font-size:11px;padding:10px 16px}
@@ -369,32 +373,117 @@ code{font-family:monospace}
   #complete-stars{font-size:28px}
   #settings,#levels{padding-top:8px}
 }
-#cutscene{position:fixed;inset:0;z-index:9;display:none;pointer-events:none;font-family:monospace}
-body.cinematic #cutscene{display:block}
-body.cinematic aside{display:none!important}
-#cineSkip{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));pointer-events:auto;padding:10px 14px;font-size:10px;letter-spacing:.14em;background:#0a1111c9}
-#cineFade{position:absolute;inset:0;background:#000;opacity:1;pointer-events:none}
-#cineTitle{position:absolute;left:0;right:0;top:36%;text-align:center;font:1000 clamp(46px,12vw,118px)/.9 Arial,sans-serif;letter-spacing:-.05em;color:#ffb45d;opacity:0;transition:opacity .7s ease;text-shadow:0 4px 28px #000,0 0 42px #ff8a2a55;pointer-events:none}
-#cineCaption{position:absolute;left:50%;bottom:clamp(40px,11vh,110px);transform:translateX(-50%);width:min(720px,88vw);text-align:center;background:linear-gradient(90deg,transparent,#040b0bd9 12% 88%,transparent);padding:10px 26px;pointer-events:none}
-#cineCaption[hidden]{display:none!important}
-#cineSpeaker{display:block;color:var(--gold);font-size:10px;letter-spacing:.2em;margin-bottom:5px}
-#cineSubtitle{display:block;color:#fff9eb;font-size:clamp(13px,2.6vw,18px);line-height:1.5;letter-spacing:.02em;text-shadow:0 2px 6px #000}
-#phoneMsg{position:absolute;top:max(15vh,calc(var(--top) + 62px));left:50%;transform:translateX(-50%);z-index:5;width:min(400px,90vw);background:#0a1414f2;border:1px solid #ffb45d66;border-radius:5px;padding:11px 13px;display:flex;flex-direction:column;gap:6px;pointer-events:auto;box-shadow:0 8px 30px #000;text-align:left}
-#phoneMsg[hidden]{display:none!important}
-#phoneMsg strong{color:var(--gold);font-size:10px;letter-spacing:.18em}
-#phoneMsg p{font-size:11px;line-height:1.5;margin:0;color:#f3f1e8}
-#phoneMsg button{align-self:flex-end;padding:6px 10px;font-size:9px;letter-spacing:.1em}
+/* The mobile HUD uses one safe-area coordinate system. Reserve a footer,
+   a control row, and a top row; radar fits only in the space between them. */
+#fullscreenBtn{display:none;min-height:40px;align-items:center;gap:6px}
+#fullscreenHint{flex-basis:100%;max-width:42ch;color:var(--mint);font-size:11px}
+@media(any-pointer:coarse),(max-width:700px){
+  #fullscreenBtn{display:inline-flex}
+  body.playing{
+    --left:max(10px,calc(var(--safe-left) + 8px));--right:max(10px,calc(var(--safe-right) + 8px));
+    --top:max(8px,calc(var(--safe-top) + 6px));--bottom:max(8px,calc(var(--safe-bottom) + 6px));
+    --hud-room:calc(var(--hud-h) - var(--top) - var(--bottom));
+    --hud-gap:clamp(5px,calc(var(--hud-room)*.022),10px);
+    --hud-icon:clamp(34px,calc(var(--hud-room)*.12),40px);
+    --hud-footer:clamp(48px,calc(var(--hud-room)*.17),68px);
+    --hud-ammo-width:clamp(90px,22vw,132px);
+    --hud-weapon-height:40px;
+    --hud-left-room:max(0px,calc(var(--hud-room) - var(--hud-footer) - 58px - 3*var(--hud-gap)));
+    --hud-stick:min(clamp(52px,22vmin,104px),calc(var(--hud-left-room)*.6));
+    --hud-gait:min(clamp(38px,13vmin,48px),calc(var(--hud-left-room)*.4));
+    --hud-fire:clamp(60px,21vmin,96px);
+    --hud-aim:clamp(44px,15vmin,68px);
+    --hud-control-bottom:calc(var(--bottom) + var(--hud-footer) + var(--hud-gap));
+    --hud-shoot-lift:calc(var(--hud-weapon-height) + var(--hud-gap));
+    --hud-radar-room:calc(var(--hud-h) - var(--hud-control-bottom) - var(--hud-shoot-lift) - var(--hud-fire) - var(--top) - var(--hud-icon) - 2*var(--hud-gap));
+  }
+  .playing header{gap:var(--hud-gap)}
+  .playing #tally{min-width:0;flex:0 1 210px;max-width:min(46vw,210px);font-size:10px;line-height:12px;letter-spacing:.03em}
+  .playing #tally #kills{font-size:18px;line-height:20px}
+  .playing #tally #next,.playing #objective{font-size:10px;line-height:12px;margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .playing #tally .track{height:3px;margin-top:3px}
+  .playing header :is(#audio,#torch,#pause){display:grid;place-items:center;flex:none;width:var(--hud-icon);height:var(--hud-icon);padding:0;background:#09111166;border-color:#dedfcd55}
+  .playing header :is(#audio,#torch,#pause) svg{width:17px;height:17px}
+  .playing header #torch[aria-pressed=true]{border-color:var(--gold)}
+  .playing #radar{right:var(--right);top:calc(var(--top) + var(--hud-icon) + var(--hud-gap));width:min(72px,17vmin,max(0px,var(--hud-radar-room)));height:auto;aspect-ratio:1}
+  .playing #touch{left:var(--left);right:var(--right);bottom:var(--hud-control-bottom);height:0;display:block;pointer-events:none}
+  .playing #stick{position:absolute;bottom:0;left:0;width:var(--hud-stick);height:var(--hud-stick);margin:0}
+  .playing #gait{bottom:calc(var(--hud-stick) + var(--hud-gap));left:0;gap:var(--hud-gap)}
+  .playing #touch #gait button{width:var(--hud-gait);height:var(--hud-gait);gap:1px;font-size:8px}
+  .playing #touch #gait svg{width:min(18px,45%);height:auto}
+  .playing #touch #fire,.playing #touch #aim{position:absolute;bottom:var(--hud-shoot-lift);gap:2px}
+  .playing #touch #fire{right:0;width:var(--hud-fire);height:var(--hud-fire)}
+  .playing #touch #aim{right:calc(var(--hud-fire) + var(--hud-gap));width:var(--hud-aim);height:var(--hud-aim)}
+  .playing #weapon{left:auto;right:var(--right);bottom:var(--hud-control-bottom);transform:none;height:var(--hud-weapon-height);min-width:72px;padding:0 10px;background:#09111188;font-size:10px}
+  .playing footer.hud{height:var(--hud-footer);gap:var(--hud-gap)}
+  .playing #vitals,.playing #reload{width:var(--hud-ammo-width);font-size:10px;line-height:1}
+  .playing #reload{height:var(--hud-footer);padding:0}
+  .playing #vitals strong,.playing #ammo{font-size:clamp(20px,calc(var(--hud-footer)*.4),28px)}
+  .playing #gunIcon{width:clamp(58px,16vw,88px);height:clamp(12px,calc(var(--hud-footer)*.25),17px);margin-bottom:0}
+  .playing #load{font-size:9px;line-height:10px;margin-bottom:0}
+  .playing footer .track{height:3px;margin-top:3px}
+  /* Keep the wave-break shop away from the low-mounted touch controls. */
+  .playing #shopBtn{top:calc(var(--top) + 62px);bottom:auto;height:36px;padding:0 9px;font-size:9px}
+}
+@media(any-pointer:coarse) and (min-aspect-ratio:4/3) and (min-width:320px),(max-width:700px) and (min-aspect-ratio:4/3) and (min-width:320px){
+  body.playing{--hud-shoot-lift:0px}
+  /* On short landscape screens, switch guns to the left of the shooting
+     cluster, still above the ammo, instead of consuming another full row. */
+  .playing #weapon{right:calc(var(--right) + var(--hud-fire) + var(--hud-aim) + 2*var(--hud-gap))}
+}
+/* Context-only loot action in the unused middle of the footer. It stays
+   clear of every permanent button on portrait, landscape and desktop. */
+#trafficLoot{display:none;position:absolute;z-index:1;left:50%;bottom:var(--bottom);transform:translateX(-50%);min-height:44px;width:112px;max-width:calc(100vw - var(--left) - var(--right) - 2*clamp(106px,14vw,170px) - 12px);padding:4px 5px;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;letter-spacing:.02em;color:#f8d6a2;border-color:#ffb45d88;background:#091111bd;touch-action:manipulation}
+.playing #trafficLoot:not([hidden]){display:flex}
+#trafficLootLabel{font-size:9px;text-align:center;line-height:1.1}
+#trafficLoot small{font-size:9px;color:var(--mint)}
+#trafficWarning{position:absolute;z-index:2;left:50%;top:calc(50% + 26px);transform:translateX(-50%);max-width:45vw;padding:4px 7px;text-align:center;font-size:clamp(9px,2vmin,12px);color:#ffc87b;background:#13120dda;border:1px solid #eeb37575;pointer-events:none}
+@media(any-pointer:coarse),(max-width:700px){
+  .playing #trafficLoot{max-width:calc(100vw - var(--left) - var(--right) - 2*var(--hud-ammo-width) - 2*var(--hud-gap));min-height:40px;font-size:9px}
+}
+/* Story presentation shares the game's safe viewport. */
+.story #best,.story #rankLine,.story #extrasBtn,.story #boardBtn,.story #levels,.story #complete,
+.story #fire,.story #aim,.story #weapon,.story #reload,.story #shopBtn,.story #tally .track,
+.story #tally strong,.story #fps,.story #wave,.story #reticle,.story #headshot,.story #shop,
+.started #identity,.started #restartStory,.cinema section,.cinema header>*:not(#audio){display:none!important}
+.story #tally{font-size:0;line-height:0}
+.story #next,.story #objective{font-size:11px;line-height:1.3;white-space:normal;overflow:visible}
+.story.playing #objective{white-space:normal;overflow:visible}
+.story #belongings{position:absolute;right:var(--right);bottom:var(--bottom);color:var(--mint);font-size:10px}
+#identity{display:grid;gap:7px;width:min(280px,100%)}
+#identity label{letter-spacing:.18em;font-size:10px;color:var(--mint)}
+#heroName{width:100%;user-select:text;-webkit-user-select:text;pointer-events:auto;touch-action:manipulation;background:#091313bb;color:white;border:1px solid #c6dac166;border-radius:4px;padding:9px;font:16px sans-serif}
+#heroChoice{display:flex;gap:6px}#heroChoice button{flex:1;padding:10px}
+#heroChoice [aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#ffb45d19}
+#film{position:absolute;inset:0;background:linear-gradient(#000b,transparent 23%,transparent 63%,#000e);z-index:3;pointer-events:auto}
+#blackout{position:absolute;inset:0;background:black;pointer-events:none}
+#skipFilm{position:absolute;right:var(--right);top:var(--top);z-index:5;min-height:42px;background:#091010b8}
+.cinema #audio{margin-left:0}
+#caption,#filmTitle,#message{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
+#caption{bottom:max(8%,var(--bottom));width:min(86%,740px);font:600 clamp(15px,3.9vmin,23px)/1.42 sans-serif;text-wrap:balance;text-shadow:0 2px 5px black}
+#filmTitle{top:35%;font:1000 clamp(36px,12vw,120px)/1 Arial;letter-spacing:-.065em;white-space:nowrap}
+#message{top:51%;transform:translate(-50%,-50%);width:min(82%,365px);border:1px solid #c3e1d03d;border-radius:16px;padding:18px;text-align:left;background:#091716ed;box-shadow:0 14px 48px #0009}
+#message small{color:var(--mint);letter-spacing:.14em}#message span{float:right;color:#ff906b}
+#typed{font:500 clamp(15px,4vmin,19px)/1.42 sans-serif;margin-top:12px}
+#silence{text-align:right;color:#c5cfc9;margin-top:8px}
+@media(max-height:370px){#message{top:56%;padding:12px;width:min(72%,425px)}#typed{margin-top:5px}#silence{margin-top:3px}}
 </style>
 </head>
-<body>
+<body class="story">
 <canvas aria-label="Dead Zone 3D street"></canvas>
-<div id="cutscene" aria-label="Opening story">
-  <div id="cineFade"></div>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
   <button id="cineSkip">SKIP INTRO</button>
 </div>
 <aside>
+  <div id="film" hidden>
+    <div id="blackout"></div>
+    <button id="skipFilm">SKIP ››</button>
+    <div id="message" hidden><small>ANIYATHI <span>▯ 4%</span></small><p id="typed"></p><p id="silence" hidden>No reply</p></div>
+    <div id="filmTitle" hidden>DEAD ZONE</div>
+    <div id="caption"></div>
+  </div>
+  <div id="belongings" class="hud">BAG · PHONE</div>
   <header>
     <div class="brand">KERALA MONSOON</div>
     <div class="hud" id="tally">
@@ -405,36 +494,43 @@ body.cinematic aside{display:none!important}
     </div>
     <button id="audio" aria-label="Mute sound" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="slash" d="M16 9l6 6m0-6-6 6"/></svg></button>
     <button class="hud" id="torch" aria-pressed="false" aria-label="Flashlight"><svg width="19" height="19" viewBox="0 0 24 24"><path d="m4 17 6-6-1-4 8 8-4-1-6 6zM11 5l8 8M16 4l1-2m2 4 2-2m0 5 2-1"/></svg></button>
-    <a id="classic" href="classic.html?v=dz5">CLASSIC</a>
+
     <button id="shake" aria-pressed="true">Shake: ON</button>
     <button id="pause" hidden aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18"><path stroke-width="3" d="M6 3v12M12 3v12"/></svg></button>
   </header>
+  <canvas class="hud" id="radar" width="192" height="192" aria-label="Enemy radar, 30 metre range. Up is forward." hidden></canvas>
   <section>
     <div class="menu-info">
       <div id="pwaStatus" class="pwa-status" hidden><span id="pwaText"></span><button id="pwaUpdate">RELOAD</button></div>
       <div id="status" role="status">BUILDING STREET…</div>
       <div id="best"></div>
       <div id="rankLine"></div>
-      <div id="modePick" role="group" aria-label="Mode"><button data-mode="level" aria-pressed="true">LEVELS</button><button data-mode="endless" aria-pressed="false">ENDLESS</button></div>
-      <div id="areaPick" role="group" aria-label="Area"><button data-area="village" aria-pressed="true">VILLAGE</button><button data-area="paddy" aria-pressed="false">PADDY</button><button data-area="backwaters" aria-pressed="false">BACKWATERS</button><button data-area="munnar" aria-pressed="false">MUNNAR</button></div>
+
+
       <div id="areaNote"></div>
+      <div id="identity">
+        <label for="heroName">YOUR NAME</label>
+        <input id="heroName" maxlength="24" autocomplete="given-name" placeholder="Enter your name" required>
+        <div id="heroChoice"><button data-sex="male" aria-pressed="true">MALE</button><button data-sex="female" aria-pressed="false">FEMALE</button></div>
+      </div>
     </div>
     <div class="menu-entry">
       <h1>DEAD ZONE</h1>
-      <p class="desktop">WASD move · Shift sprint · C crouch · F flashlight · P pause<br>Hold left click to fire · Right click to aim · R reload</p>
-      <p class="mobile">Hold and drag FIRE to aim while shooting. Tap ammo to reload.</p>
-      <button id="start" disabled><span id="action">ENTER VILLAGE JUNCTION</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
-      <button id="dailyPlay">DAILY CHALLENGE</button>
+      <p class="desktop">WASD move · Shift sprint · C crouch · F phone light · P pause</p>
+      <p class="mobile">Use the stick to move. Drag anywhere to look around.</p>
+      <button id="start" disabled><span id="action">BEGIN STORY</span><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 8h17m-6-6 6 6-6 6"/></svg></button>
+
     </div>
     <div id="menuTools">
-      <button id="levelPickBtn">LEVELS · 1/20</button>
+
       <button id="extrasBtn">RANKS &amp; SKINS</button>
       <button id="accountBtn">ACCOUNT · GUEST</button>
       <button id="boardBtn">LEADERBOARD</button>
-      <button id="settingsBtn">SETTINGS</button>
+      <button id="restartStory" hidden>NEW STORY</button><button id="settingsBtn">SETTINGS</button><button id="fullscreenBtn" type="button" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/></svg><span id="fullscreenLabel">FULLSCREEN</span></button><button id="leaveWorld">MAIN MENU</button>
+      <p id="fullscreenHint" role="status" hidden>Add to Home Screen from your browser’s Share or menu, then launch Dead Zone for a larger play area.</p>
     </div>
   </section>
-  <div id="phoneMsg" hidden role="status" aria-live="polite"><strong>SISTER</strong><p id="phoneMsgText">Monu/Molu, I found the antidote at the pharmacy. Come to the pharmacy!</p><button id="phoneMsgClose">CLOSE</button></div>
+  <div id="zonePopup" class="hud" role="status" aria-live="polite" hidden></div>
   <div id="wave" class="hud" role="status" hidden>WAVE 1</div>
   <div id="headshot" class="hud" role="status" hidden>HEADSHOT</div>
   <div id="notice" class="hud" role="status" hidden><div id="reward"></div><div id="effect"></div></div>
@@ -451,10 +547,13 @@ body.cinematic aside{display:none!important}
       <div id="settings-head"><h2 id="settings-title">SETTINGS</h2><button id="settings-close">CLOSE</button></div>
       <label class="setting">VOLUME<input id="volume" type="range" min="0" max="100" step="1" value="80"><span id="volume-val">80%</span></label>
       <label class="setting">SENSITIVITY<input id="sens" type="range" min="40" max="220" step="5" value="100"><span id="sens-val">1.0x</span></label>
+      <div class="setting"><label for="radar-toggle">ENEMY RADAR</label><button id="radar-toggle" type="button" aria-label="Enemy radar" aria-pressed="true">ON</button></div>
       <div class="settingColumn"><span>GRAPHICS QUALITY</span><div id="qualityPick" role="group" aria-label="Graphics quality"><button data-quality="0">LOW</button><button data-quality="1">MEDIUM</button><button data-quality="2">HIGH</button></div></div>
       <button id="settingsDone">DONE</button>
     </div>
   </div>
+  <div id="trafficWarning" class="hud" role="status" aria-live="polite" hidden></div>
+  <button id="trafficLoot" type="button" aria-label="Pick up vehicle loot" hidden><span id="trafficLootLabel">AMMO</span><small><span class="desktop">E · </span>PICK UP</small></button>
   <button id="weapon" aria-label="Switch gun">RIFLE</button>
   <button id="shopBtn" hidden>SHOP · 0 PTS</button>
   <div id="touch">
@@ -593,6 +692,51 @@ body.cinematic aside{display:none!important}
   </footer>
 </aside>
 <script>
+// Older mobile browsers without dynamic viewport units need the visible
+// height when their toolbars resize. This only runs on viewport changes.
+if(!CSS.supports('height','100dvh')){
+  const visibleHeight=()=>document.documentElement.style.setProperty('--hud-h',
+    Math.round(window.visualViewport?.height||innerHeight)+'px');
+  addEventListener('resize',visibleHeight);
+  window.visualViewport?.addEventListener('resize',visibleHeight);
+  visibleHeight();
+}
+// Fullscreen is a menu action only. Safari may require an installed web app.
+(function(){
+  const button=document.getElementById('fullscreenBtn'),label=document.getElementById('fullscreenLabel');
+  const hint=document.getElementById('fullscreenHint'),root=document.documentElement;
+  const installed=matchMedia('(display-mode: standalone)');
+  const active=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+  function sync(){
+    button.hidden=installed.matches||navigator.standalone===true;
+    button.setAttribute('aria-pressed',String(active()));
+    label.textContent=active()?'EXIT FULLSCREEN':'FULLSCREEN';
+    if(active()||button.hidden)hint.hidden=true;
+  }
+  function unavailable(){hint.hidden=false;hint.scrollIntoView({block:'nearest'})}
+  button.addEventListener('click',async()=>{
+    button.blur();hint.hidden=true;
+    try{
+      if(active()){
+        const exit=document.exitFullscreen||document.webkitExitFullscreen;
+        if(exit)await exit.call(document);else unavailable();
+      }else{
+        const enter=root.requestFullscreen||root.webkitRequestFullscreen;
+        if(enter){
+          await enter.call(root);
+          // Older prefixed APIs can return before switching or fail silently.
+          if(!active())setTimeout(()=>{if(!active()&&!button.hidden)unavailable()},700);
+        }else unavailable();
+      }
+    }catch{unavailable()}
+    sync();
+  });
+  for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,sync);
+  for(const event of ['fullscreenerror','webkitfullscreenerror'])document.addEventListener(event,unavailable);
+  if(installed.addEventListener)installed.addEventListener('change',sync);
+  else installed.addListener?.(sync);
+  sync();
+})();
 // Show an offline or update notice without blocking the game.
 (function(){
   const box=document.getElementById('pwaStatus'),text=document.getElementById('pwaText');
@@ -618,5 +762,5 @@ body.cinematic aside{display:none!important}
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz32"></script>
+<script type="module" src="street/main.js?v=dz35"></script>
 </body></html>

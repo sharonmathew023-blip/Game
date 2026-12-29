@@ -47,7 +47,8 @@ export function storm({scene,uniforms},sound){
   rain.frustumCulled=false;rain.renderOrder=3;scene.add(rain);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let wait=6,strike=0;
-  return dt=>{
+  return (dt,follow=null)=>{
+    rain.position.set(follow?Math.round(follow.x/4)*4:0,0,follow?Math.round(follow.z/6)*6+10:0);
     geometry.setDrawRange(0,Math.min(9600,Math.round([2600,5600,9400][uniforms.quality.value]*Math.min(1.35,uniforms.rain.value||1))));
     wait-=dt;
     if(wait<=0){

@@ -5,6 +5,7 @@ import {controls} from '../street/controls.js';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from '../street/waves.js';
 import {GUNS,GUN_ORDER,gunStats,hitDamage,unlockedGun} from '../street/guns.js';
 import {settingsFrom,saveSettings,cleanVolume,cleanSensitivity} from '../street/settings.js';
+import {createNavigation} from '../street/navigation.js';
 
 test('milestones apply exactly once and a new run starts fresh',()=>{
   const kit=loadout(), earned=[];
@@ -285,10 +286,55 @@ test('settings clamp volume and sensitivity and survive bad storage',()=>{
   const memory={};
   const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
   saveSettings(store,{volume:.35,sensitivity:1.6});
-  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6});
+  assert.deepEqual(settingsFrom(store),{volume:.35,sensitivity:1.6,radar:true});
   const blocked={getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}};
-  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1});
+  assert.deepEqual(settingsFrom(blocked),{volume:.8,sensitivity:1,radar:true});
   assert.doesNotThrow(()=>saveSettings(blocked,{volume:.5,sensitivity:2}));
+});
+
+test('radar preference defaults on, persists off and survives other settings changes',()=>{
+  const memory={};
+  const store={getItem:k=>memory[k]??null,setItem:(k,v)=>{memory[k]=v}};
+  assert.equal(settingsFrom(store).radar,true);
+  saveSettings(store,{volume:0,sensitivity:1,radar:false});
+  assert.equal(settingsFrom(store).radar,false);
+  saveSettings(store,{volume:.3,sensitivity:1.5});
+  assert.equal(settingsFrom(store).radar,false);
+  saveSettings(store,{volume:.3,sensitivity:1.5,radar:true});
+  assert.equal(settingsFrom(store).radar,true);
+  memory['dz-radar']='invalid';
+  assert.equal(settingsFrom(store).radar,true);
+});
+
+test('radar puts enemies in front at the top and never mirrors left or right',async()=>{
+  // Load the pure projection helper without booting the WebGL game.
+  const source=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const fn=source.match(/function radarOffset\(dx,dz,c,s\)\{[^}]+\}/)[0];
+  const offset=new Function(fn+'; return radarOffset;')();
+  const near=(actual,expected)=>actual.forEach((n,i)=>assert.ok(Math.abs(n-expected[i])<1e-8));
+  for(const yaw of [0,Math.PI/2,Math.PI,Math.PI*1.5,.65,-2.1]){
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    near(offset(-10*s,-10*c,c,s),[0,-10]);
+    near(offset(10*c,-10*s,c,s),[10,0]);
+    near(offset(10*s,10*c,c,s),[0,10]);
+    near(offset(-10*c,10*s,c,s),[-10,0]);
+  }
+});
+
+test('radar filters hidden, dead and distant enemies and limits drawing to 10 Hz',async()=>{
+  const source=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const radar=source.slice(source.indexOf('function radarOffset('),source.indexOf('function hud(){'));
+  const arcs=[],dots=[];
+  const g={clearRect(){arcs.length=0},beginPath(){},arc(x,y,r){arcs.push([x,y,r])},moveTo(){},lineTo(){},closePath(){},fill(){if(this.fillStyle==='#ff725e'||this.fillStyle==='#ffb45d')dots.push(arcs.at(-1))},stroke(){}};
+  const enemy=(x,z,hp=1,visible=true,kind='walker')=>({hp,kind,mesh:{visible,position:{x,z}}});
+  const horde=[enemy(0,-15),enemy(0,15,1,true,'boss'),enemy(10,0,0),enemy(-10,0,1,false),enemy(0,-31)];
+  const make=new Function('radarCtx','horde','camera','player','let radarEnabled=true,radarNext=0;'+radar+'; return {drawRadar,off(){radarEnabled=false}};');
+  const {drawRadar,off}=make(g,horde,{rotation:{y:0}},{x:0,z:0});
+  drawRadar(0);
+  assert.deepEqual(dots,[[96,53,5],[96,139,7]]);
+  drawRadar(50);assert.equal(dots.length,2);
+  drawRadar(100);assert.equal(dots.length,4);
+  off();drawRadar(200);assert.equal(dots.length,4);
 });
 
 test('sensitivity scales touch look by the chosen factor',()=>{
@@ -327,6 +373,280 @@ test('CC0 sound files are present and small',async()=>{
   }
 });
 
+const navBounds={xMin:-6,xMax:6,zMin:-8,zMax:8};
+function flood(nav,p,now=0){nav.update(p,now);while(nav.building)nav.update(p,now)}
+function follow(nav,start,player,limit=2500){
+  flood(nav,player);
+  const p={...start};
+  assert.equal(nav.place(p),true);
+  for(let i=0;i<limit&&Math.hypot(p.x-player.x,p.z-player.z)>1;i++){
+    const goal=nav.target(p,player);
+    if(!goal)break;
+    const dx=goal.x-p.x,dz=goal.z-p.z,d=Math.hypot(dx,dz);
+    if(d<1e-8)break;
+    const pace=Math.min(d,.12);
+    nav.move(p,dx/d*pace,dz/d*pace);
+    assert.ok(nav.clear(p.x,p.z),'zombie entered solid geometry');
+  }
+  return p;
+}
+
+test('navigation dimensions follow shifted map bounds and support a 64 x 180 m grid',()=>{
+  const small=createNavigation(navBounds,[]);
+  const large=createNavigation({xMin:8,xMax:72,zMin:-160,zMax:20},[]);
+  assert.deepEqual([small.cols,small.rows],[49,65]);
+  assert.deepEqual([large.cols,large.rows],[257,721]);
+  assert.equal(large.total,185297);
+  assert.equal(large.cell(8,-160),0);
+  assert.equal(large.cell(72,20),large.total-1);
+  assert.ok(large.cell(72,20)>32767);
+  flood(large,{x:8,z:-160});
+  assert.equal(large.distance(72,20),Math.max(large.cols,large.rows)-1);
+  const p={x:72,z:20};large.move(p,10,20);
+  assert.deepEqual(p,{x:72,z:20});
+});
+
+test('zombie follows a real route around a rotated blocked building',()=>{
+  const nav=createNavigation(navBounds,[{x:0,z:0,w:2,d:2.5,yaw:.23}]);
+  const start={x:0,z:6},player={x:0,z:-6};
+  assert.equal(nav.clear(start.x,start.z,player.x,player.z),false);
+  const p=follow(nav,start,player);
+  assert.ok(Math.hypot(p.x-player.x,p.z-player.z)<=1,'must reach the other side of the building');
+});
+
+test('navigation cannot route through a fully blocked wall or wrap map edges',()=>{
+  // A wall thinner than the grid spacing, deliberately between grid samples.
+  const nav=createNavigation(navBounds,[{x:0,z:.12,w:6,d:.015,yaw:0}],{clearance:0});
+  const player={x:0,z:-6},p={x:0,z:6};
+  flood(nav,player);
+  assert.equal(nav.distance(p.x,p.z),-1);
+  assert.equal(nav.target(p,player),null);
+  nav.move(p,0,-12);
+  assert.deepEqual(p,{x:0,z:6});
+  assert.equal(nav.clear(-6,6,-6,-6),false);
+});
+
+test('a narrow offset doorway remains passable without clipping corners',()=>{
+  const nav=createNavigation(navBounds,[
+    {x:-2.8,z:0,w:3.2,d:.12,yaw:0},
+    {x:3.625,z:0,w:2.375,d:.12,yaw:0}
+  ]);
+  const player={x:2,z:-5};
+  const p=follow(nav,{x:-3,z:5},player);
+  assert.ok(Math.hypot(p.x-player.x,p.z-player.z)<=1,'must find the 85 cm doorway');
+});
+
+test('a diagonal idavazhi stays connected without corner cutting',()=>{
+  const yaw=Math.PI/4,c=Math.cos(yaw),s=Math.sin(yaw);
+  const walls=[-.525,.525].map(a=>({x:a*c,z:-a*s,w:.1,d:8,yaw}));
+  const nav=createNavigation({xMin:-4,xMax:4,zMin:-4,zMax:4},walls);
+  flood(nav,{x:3,z:3});
+  assert.ok(nav.distance(-3,-3)>0,'85 cm diagonal lane must have a connected path');
+  assert.equal(nav.clear(0,0,.6,-.6),false,'cannot sidestep through a wall');
+});
+
+test('navigation flood is budgeted, cached and refreshes only when needed',()=>{
+  const nav=createNavigation(navBounds,[]);
+  nav.update({x:0,z:0},0,10);
+  assert.equal(nav.building,true);
+  assert.equal(nav.builds,1);
+  while(nav.building)nav.update({x:2,z:0},10,100);
+  assert.equal(nav.goal,nav.cell(0,0));
+  nav.update({x:2,z:0},100);
+  assert.equal(nav.builds,1);
+  flood(nav,{x:2,z:0},200);
+  assert.equal(nav.builds,2);
+  assert.equal(nav.goal,nav.cell(2,0));
+  flood(nav,{x:2,z:0},500);
+  assert.equal(nav.builds,2);
+  nav.resetGoal();flood(nav,{x:0,z:0},501);
+  assert.equal(nav.goal,nav.cell(0,0));
+});
+
+test('blocked spawns are corrected once and destroyed barrels do not block a fresh grid',()=>{
+  const b={x:0,z:0,w:.32,d:.32,yaw:0};
+  const nav=createNavigation(navBounds,[b]);
+  const p={x:0,z:0};
+  assert.equal(nav.clear(p.x,p.z),false);
+  assert.equal(nav.place(p),true);
+  assert.ok(nav.clear(p.x,p.z));
+  b.w=b.d=-1;
+  const refreshed=createNavigation(navBounds,[b]);
+  assert.equal(refreshed.clear(0,0),true);
+  assert.equal(nav.clear(0,0),false);
+});
+
+test('open world has exact 64 × 180 metre bounds and seamless zone detection',async()=>{
+  const {OPEN_WORLD,OPEN_WORLD_ZONES,zoneAt,surfaceGrip}=await import('../street/open-world.js');
+  const b=OPEN_WORLD.bounds;
+  assert.equal(b.xMax-b.xMin,64);
+  assert.equal(b.zMax-b.zMin,180);
+  assert.deepEqual(OPEN_WORLD_ZONES.map(z=>z.id),['village','town','busstand']);
+  assert.equal(zoneAt(0,0).id,'village');
+  assert.equal(zoneAt(-28,-54.99).id,'village');
+  assert.equal(zoneAt(19,-55).id,'town');
+  assert.equal(zoneAt(0,-114.99).id,'town');
+  assert.equal(zoneAt(0,-115).id,'busstand');
+  assert.equal(zoneAt(32,-170).id,'busstand');
+  assert.equal(zoneAt(-32.01,0),null);
+  assert.equal(zoneAt(0,-170.01),null);
+  assert.equal(surfaceGrip(0,-51),1);
+  assert.ok(surfaceGrip(-21,-51)<1,'unpaved side path must slow movement');
+  const {AREA_ORDER}=await import('../street/kerala.js');
+  const {TOTAL_LEVELS}=await import('../street/levels.js');
+  assert.equal(AREA_ORDER.length,4);
+  assert.equal(TOTAL_LEVELS,20);
+});
+
+test('built open world connects village to terminal, both side paths and compound gates',async()=>{
+  const prev=globalThis.document;
+  const gradient=()=>({addColorStop(){}});
+  globalThis.document={createElement:()=>{const c=new Proxy({},{get:(t,k)=>k==='createRadialGradient'||k==='createLinearGradient'?gradient:()=>{},set:()=>true});return{width:0,height:0,getContext:()=>c}}};
+  try{
+    const {Scene,MeshBasicMaterial,Vector3}=await import('../vendor/three.module.min.js');
+    const {buildArea}=await import('../street/kerala.js');
+    const ctx={scene:new Scene(),world:new MeshBasicMaterial(),uniforms:{barrel:{value:new Vector3()},lamps:{value:[new Vector3(),new Vector3()]}},detail:[]};
+    const map=buildArea(ctx,'openworld');
+    assert.equal(map.sectors.length,9);
+    assert.equal(map.supplies.length,7);assert.equal(map.barrels.length,3);
+    assert.ok(map.instanceTrees>=40);
+    assert.ok(map.vehicles.filter(v=>v.kind==='bus').length>=3);
+    const names=map.features.map(f=>f.id);
+    for(const name of ['house','compound-gate','well','thodu','chayakkada','ration-shop','bakery','lottery-stall','workshop','transformer','terminal','ticket-counter','waiting-area','tea-stall'])
+      assert.ok(names.includes(name),name+' is missing');
+    const nav=createNavigation(map.bounds,map.obstacles);
+    flood(nav,{x:0,z:0});
+    assert.equal(nav.total,185297);
+    assert.equal(nav.clear(0,0,0,-160),false,'traffic jam must break the direct main road');
+    assert.ok(nav.distance(0,-165)>0,'reachable terminal interior');
+    for(const x of [-21,21]){
+      assert.ok(nav.clear(x,-10,x,-149),'connected side path '+x);
+      assert.ok(nav.distance(x,-149)>0,'reachable side path '+x);
+      assert.ok(nav.clear(x,-29,x,-35),'bridge crossing '+x);
+    }
+    for(const side of [-1,1])for(const z of [-17,-43])
+      assert.ok(nav.clear(side*4,z,side*21,z),'gate-to-gate village lane');
+    assert.equal(nav.clear(12,-29,12,-35),false,'thodu must block non-bridge crossings');
+    for(const a of [...map.treeSpots,...map.vehicles])
+      assert.equal(nav.clear(a.x,a.z),false,'solid tree/vehicle');
+    for(const crate of map.supplies)assert.ok(nav.clear(crate.position.x,crate.position.z),'reachable pickup');
+    // Culling should never unload collisions or discard a sector's geometry.
+    const root=map.root,count=map.obstacles.length;
+    map.updateVisibility({x:0,z:0},0,true);
+    assert.ok(map.sectors.filter(s=>s.base.visible).length<map.sectors.length);
+    assert.ok(map.sectors.filter(s=>s.near.visible).length<map.sectors.filter(s=>s.base.visible).length);
+    map.updateVisibility({x:0,z:-165},0,true);
+    assert.equal(map.sectors[0].base.visible,false);
+    assert.equal(map.sectors.at(-1).base.visible,true);
+    assert.equal(map.root,root);assert.equal(map.obstacles.length,count);
+  }finally{globalThis.document=prev}
+});
+
+async function trafficTestMap(){
+  const original=globalThis.document;
+  const gradient=()=>({addColorStop(){}});
+  globalThis.document={createElement:()=>{const c=new Proxy({},{get:(t,k)=>k==='createRadialGradient'||k==='createLinearGradient'?gradient:()=>{},set:()=>true});return{width:0,height:0,getContext:()=>c}}};
+  try{
+    const {Scene,MeshBasicMaterial,Vector3}=await import('../vendor/three.module.min.js');
+    const {buildArea}=await import('../street/kerala.js');
+    return buildArea({scene:new Scene(),world:new MeshBasicMaterial(),uniforms:{barrel:{value:new Vector3()},lamps:{value:[new Vector3(),new Vector3()]}},detail:[]},'openworld');
+  }finally{globalThis.document=original}
+}
+test('town jam closes the direct road while two separate shortcuts remain walkable',async()=>{
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles),traffic=map.traffic;
+  assert.equal(nav.clear(0,-80,0,-86),false);
+  // Independently clear east/west routes, joining the same main road at both ends.
+  for(const x of [-21,21]){
+    const route=[[0,-55],[x,-55],[x,-114],[0,-114]];
+    for(let i=1;i<route.length;i++)assert.ok(nav.clear(...route[i-1],...route[i]),'blocked shortcut '+x);
+  }
+  for(const kind of ['car','auto','bike','lorry','bus'])assert.ok(traffic.cars.some(c=>c.kind===kind));
+  assert.ok(traffic.cars.filter(c=>c.door).length>=2);
+  assert.ok(traffic.cars.filter(c=>c.fallen).length>=2);
+  for(const car of traffic.cars){
+    assert.equal(nav.clear(car.x,car.z),false);
+    for(const o of car.colliders)assert.equal(nav.clear(o.x,o.z),false);
+    assert.ok(map.hard.includes(car.mesh));
+  }
+  for(const kind of ['poster','crate','sack','fallen-sign','cone','bag','tea-glass','newspaper'])
+    assert.ok(traffic.props.some(p=>p.kind===kind),kind);
+  assert.deepEqual(traffic.loot.map(l=>l.type).sort(),['ammo','bandage','petrol']);
+  for(const item of traffic.loot)assert.ok(nav.clear(item.point.x,item.point.z),'loot interaction point blocked');
+  const nearCount=map.sectors.filter(s=>s.near.visible).length;
+  map.updateVisibility({x:0,z:0},0,true);
+  assert.ok(map.sectors.filter(s=>s.near.visible).length<nearCount);
+});
+test('existing zombie flow field routes through the traffic jam in both directions',async()=>{
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles);
+  for(const [start,goal] of [[{x:0,z:-57},{x:0,z:-113}],[{x:0,z:-113},{x:0,z:-57}]]){
+    nav.resetGoal();
+    assert.equal(nav.clear(start.x,start.z,goal.x,goal.z),false);
+    const p=follow(nav,start,goal,2800);
+    assert.ok(Math.hypot(p.x-goal.x,p.z-goal.z)<=1,'zombie stuck in town '+JSON.stringify(p));
+  }
+});
+test('vehicle alarms flash, attract only nearby actors for five seconds and share baked navigation',async()=>{
+  const map=await trafficTestMap(),traffic=map.traffic,nav=createNavigation(map.bounds,map.obstacles);
+  const car=traffic.cars.find(c=>c.id==='pharmacy-car');
+  const player={x:0,z:-70};let horns=0,bangs=0;
+  const sound={trafficAlarm(){horns++},trafficBang(){bangs++}};
+  assert.ok(traffic.activate(car,player));
+  assert.equal(car.alarmLeft,5);
+  assert.equal(traffic.activate(car,player),false,'do not restart active alarm on repeated shots');
+  assert.match(traffic.update(.05,player,sound),/CAR ALARM/);
+  assert.ok(car.lights.every(m=>m.visible));assert.ok(horns>0&&bangs>0);
+  assert.equal(traffic.lure({x:0,z:-90}),car);
+  assert.equal(traffic.lure({x:0,z:-25}),null);
+  // The alarm goal is outside the solid wreck; field shares the original links.
+  assert.ok(nav.clear(car.point.x,car.point.z));flood(nav,{x:0,z:-57});
+  const playerGoal=nav.goal,field=nav.forkGoal(120);
+  field.update(car.point,0,10);assert.equal(field.building,true);
+  while(field.building)field.update(car.point,0,6000);
+  assert.equal(nav.goal,playerGoal);
+  const p={x:0,z:-80};
+  for(let i=0;i<900&&Math.hypot(p.x-car.point.x,p.z-car.point.z)>1;i++){
+    const q=field.target(p,car.point);assert.ok(q,'alarm approach unreachable');
+    const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);
+    if(d<1e-8)break;
+    const pace=Math.min(d,.1);nav.move(p,dx/d*pace,dz/d*pace);
+    assert.ok(nav.clear(p.x,p.z));
+  }
+  assert.ok(Math.hypot(p.x-car.point.x,p.z-car.point.z)<=1);
+  traffic.update(.25,player,sound);assert.ok(car.lights.every(m=>!m.visible));
+  traffic.update(4.71,player,sound);
+  assert.equal(car.alarmLeft,0);assert.equal(traffic.lure(player),null);
+  assert.ok(car.lights.every(m=>!m.visible));
+  assert.equal(traffic.activate(car,player),false,'alarm rearm cooldown');
+  traffic.update(3.1,player,sound);
+  traffic.bump(player.x,player.z,car.x,car.z,player);
+  assert.equal(car.alarmLeft,5,'bump triggers alarm');
+  traffic.reset();assert.equal(car.alarmLeft,0);
+  assert.match(traffic.update(.1,player,sound),/TRAPPED INFECTED/);
+});
+test('vehicle loot is explicit, reachable, one-time per run and resettable',async()=>{
+  const map=await trafficTestMap(),traffic=map.traffic,nav=createNavigation(map.bounds,map.obstacles);
+  assert.equal(traffic.nearestLoot({x:0,z:0},nav.clear),null);
+  for(const item of traffic.loot){
+    assert.equal(traffic.nearestLoot(item.point,nav.clear),item);
+    assert.equal(traffic.collect(item),item.type);assert.equal(traffic.collect(item),null);
+    assert.equal(item.mesh.visible,false);assert.equal(traffic.nearestLoot(item.point,nav.clear),null);
+  }
+  traffic.reset();
+  assert.ok(traffic.loot.every(l=>!l.taken&&l.mesh.visible));
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(main,/e.code==='KeyE'/);assert.match(main,/trafficLoot'\).onpointerdown/);
+});
+test('open world is separate and unranked, with existing menu and offline wiring intact',async()=>{
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+  assert.match(html,/BEGIN STORY/);
+  assert.match(html,/id="zonePopup"/);
+  assert.match(main,/if\(id==='openworld'&&!areas\[id\]\)areas\[id\]=buildArea/);
+  assert.match(main,/if\(mode==='openworld'\)\{\s*\/\/ Exploration is not a ranked run/);
+  assert.match(sw,/street\/open-world\.js/);
+});
+
 test('four Kerala areas replace the old maps and differ in layout and mood',async()=>{
   const {KERALA,AREA_ORDER,buildArea}=await import('../street/kerala.js');
   assert.deepEqual(AREA_ORDER,['village','paddy','backwaters','munnar']);
@@ -346,7 +666,7 @@ test('four Kerala areas replace the old maps and differ in layout and mood',asyn
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(main,/buildArea\(ctx,id\)/);
   assert.doesNotMatch(main,/from '\.\/city\.js'|from '\.\/subway\.js'/);
-  for(const id of AREA_ORDER)assert.match(html,new RegExp('data-area="'+id+'"'));
+  for(const id of AREA_ORDER)assert.doesNotMatch(html,new RegExp('data-area="'+id+'"'));
   assert.match(main,/street\.barrels/);
   assert.match(main,/street\.mods/);
   assert.match(main,/street\.bounds/);
@@ -368,6 +688,15 @@ test('each Kerala area builds with supplies, barrels, lights and clear cover',as
       assert.equal(a.barrels.length,3,id+' barrels');
       assert.equal(typeof a.shade,'function');
       assert.ok(a.obstacles.length>=3,id+' needs cover');
+      assert.ok(a.navObstacles.length>=3,id+' needs additional solid footprints');
+      const nav=createNavigation(b,[...a.obstacles,...a.navObstacles]);
+      assert.ok(nav.clear(0,0),id+' clear starting point');
+      flood(nav,{x:0,z:0});
+      assert.ok(nav.distance(0,-5)>=0,id+' path along starting street');
+      for(const o of a.navObstacles){
+        if(o.x>=b.xMin&&o.x<=b.xMax&&o.z>=b.zMin&&o.z<=b.zMax)
+          assert.equal(nav.clear(o.x,o.z),false,id+' solid footprint');
+      }
       for(const o of a.obstacles)assert.ok(Math.hypot(o.x,o.z)>.8,id+' cover must not sit on the player start');
       for(const [x,z] of [...a.supplies.map(c=>[c.position.x,c.position.z]),...a.barrels.map(c=>[c.x,c.z])])
         assert.ok(x>=b.xMin&&x<=b.xMax&&z>=b.zMin&&z<=b.zMax,id+' item must be inside the playable bounds');
@@ -446,8 +775,8 @@ test('20 levels, five per area, boss on every fifth level and 1 to 3 stars',asyn
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(main,/finishLevel\(\)/);
   assert.match(main,/mode==='level'/);
-  assert.match(html,/id="modePick"/);
-  assert.match(html,/data-mode="endless"/);
+  assert.doesNotMatch(html,/id="modePick"/);
+  assert.doesNotMatch(html,/data-mode="endless"/);
   assert.match(html,/id="complete-stars"/);
   assert.match(html,/id="levelList"/);
 });
@@ -622,7 +951,7 @@ test('ranks, XP, achievements, gun skins, the daily challenge and the share card
   }
   // main.js wires the new buttons, XP settlement and share dialog
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
-  for(const text of ['settleRun','shareText','showShare','dailyPlay','xpForRun','unlockAchievements','applySkin','submitCloud','death-note']){
+  for(const text of ['settleRun','shareText','showShare','xpForRun','unlockAchievements','applySkin','submitCloud','death-note']){
     assert.ok(main.includes(text),'main.js is missing '+text);
   }
   assert.ok(/function settleRun/.test(main));
@@ -691,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v7'/);
+  assert.match(sw,/const VERSION='dz-v9'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -706,35 +1035,12 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz32'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz35'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
     await access(new URL('../'+file,base));
   }
-});
-
-test('the opening cutscene is in-engine, skippable, subtitle-led and keeps the secret for gameplay',async()=>{
-  const {readFile}=await import('node:fs/promises');
-  const root=new URL('../',import.meta.url);
-  const cut=await readFile(new URL('street/cutscene.js',root),'utf8');
-  const main=await readFile(new URL('street/main.js',root),'utf8');
-  const html=await readFile(new URL('index.html',root),'utf8');
-  assert.match(cut,/const TOTAL=88/);
-  for(const beat of ['SKIP INTRO','Kadikkunna pani padarunnu. Purathirangaruthu.','Monu/Molu, nee eppo ethum? Ivide entho preshnam undu...','DEAD ZONE','Rainy night','street dog','watchman','Traffic jams','driver is gone']){
-    assert.ok(cut.includes(beat)||html.includes(beat),'cutscene is missing '+beat);
-  }
-  // The cutscene must not reveal the later gameplay story.
-  for(const secret of ['antidote','pharmacy','Achan','sister','bitten']){
-    assert.equal(cut.toLowerCase().includes(secret.toLowerCase()),false,'cutscene leaks story: '+secret);
-  }
-  assert.match(main,/import \{openingCutscene\}/);
-  assert.match(main,/function opening\(after\)/);
-  assert.match(main,/opening\(\(\)=>play\(true\)\)/);
-  assert.match(html,/id="cineSkip"/);
-  assert.match(html,/id="phoneMsg"/);
-  assert.ok(main.indexOf('sisterPending=true')>main.indexOf('function opening(after)'),'the sister message must start after gameplay opens');
-  assert.ok(html.includes('antidote at the pharmacy'));
 });
 
 test('both compressed GLBs contain a skin and animated locomotion',async()=>{
@@ -752,5 +1058,23 @@ test('both compressed GLBs contain a skin and animated locomotion',async()=>{
         assert.equal(model.accessors[s.input].count,model.accessors[s.output].count);
       }
     }
+  }
+});
+
+test('story opening uses six timed shots and both forms of address', async()=>{
+  const {duration,beat,start,objective}=await import('../street/opening.js');
+  assert.equal(duration,75);
+  assert.deepEqual(start,{x:0,z:-154});
+  for(const [i,t] of [0,12,25,40,55,70,75].entries()){
+    assert.equal(beat(t,'male').scene,i);
+    if(i)assert.equal(beat(t-.01,'female').scene,i-1);
+  }
+  for(const [sex,amma,sister] of [['female','Molu','Chechi'],['male','Monu','Chetta']]){
+    assert.ok(beat(31,sex).caption.includes(amma));
+    assert.ok(beat(45,sex).caption.includes('Purathirangaruthu'));
+    assert.equal(beat(55,sex).message,'');
+    assert.ok(beat(67,sex).message.startsWith(sister));
+    assert.ok(beat(69,sex).message.endsWith('Njan...'));
+    assert.equal(beat(71,sex).caption,objective);
   }
 });

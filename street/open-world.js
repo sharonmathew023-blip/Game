@@ -1,0 +1,413 @@
+import * as T from '../vendor/three.module.min.js';
+import {buildTownTraffic} from './traffic.js?v=dz1';
+import {Batch,random,PI,WALL,ROAD,BRICK,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT} from './geometry.js?v=dz5';
+
+// All three districts share one coordinate system. The existing village spawn
+// and initial wave positions still work at the south end, facing north (-Z).
+export const OPEN_WORLD={
+  id:'openworld',name:'Kerala Open World',ml:'കേരളം',note:'Village → Town → KSRTC Bus Stand · 64 × 180 m · Unranked',
+  bounds:{xMin:-32,xMax:32,zMin:-170,zMax:10},mods:{move:1,fog:.9,rain:1.1,frog:.7}
+};
+export const OPEN_WORLD_ZONES=[
+  {id:'village',name:'Village',ml:'ഗ്രാമം',zMin:-55,zMax:10},
+  {id:'town',name:'Town',ml:'പട്ടണം',zMin:-115,zMax:-55},
+  {id:'busstand',name:'KSRTC Bus Stand',ml:'ബസ് സ്റ്റാൻഡ്',zMin:-170,zMax:-115}
+];
+export function zoneAt(x,z){
+  const b=OPEN_WORLD.bounds;
+  if(!Number.isFinite(x)||!Number.isFinite(z)||x<b.xMin||x>b.xMax||z<b.zMin||z>b.zMax)return null;
+  return OPEN_WORLD_ZONES.find(zone=>z>zone.zMin&&z<=zone.zMax)||OPEN_WORLD_ZONES[2];
+}
+const rect=(x,z,w,d)=>({x,z,w,d,xMin:x-w/2,xMax:x+w/2,zMin:z-d/2,zMax:z+d/2});
+const contains=(r,x,z)=>x>=r.xMin&&x<=r.xMax&&z>=r.zMin&&z<=r.zMax;
+const CANAL_Z=-32,CANAL_D=3.4,LANE=21;
+export const PAVED_ROADS=[
+  rect(0,-80,7.6,180),rect(0,-83,61,6.4),rect(0,-132,50,5.8),
+  rect(0,-147,48,27),rect(-LANE,CANAL_Z,3.4,4.4),rect(LANE,CANAL_Z,3.4,4.4)
+];
+// Both side lanes connect to the central road repeatedly; each has a separate
+// crossing of the thodu. Compound gates also open onto the west/east lanes.
+export const SIDE_PATHS=[
+  rect(-LANE,-79,2.8,146),rect(LANE,-79,2.8,146),
+  ...[-12,-25,-48,-61,-110,-145].map(z=>rect(0,z,44,2.7))
+];
+export function surfaceGrip(x,z){return PAVED_ROADS.some(r=>contains(r,x,z))?1:.73}
+
+const C={mud:0x79533c,road:0x444943,verge:0x51593b,wall:0xb09c80,laterite:0x80533d,roof:0x9a442d,
+  cream:0xab9f7b,wood:0x604334,dark:0x29302b,glass:0x415955,green:0x40674a};
+const SECTOR=20;
+export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,finish}){
+  const {scene,world}=ctx,{bounds}=OPEN_WORLD,r=random(9127),root=group(scene);
+  root.visible=false;
+  const obstacles=[],hard=[],glass=[],lamps=[],sectors=[],features=[],treeSpots=[],vehicles=[];
+  let instanceTrees=0;
+  for(let z=bounds.zMax;z>bounds.zMin;z-=SECTOR){
+    const hi=z,lo=Math.max(bounds.zMin,z-SECTOR),base=group(root),near=group(base),signs=group(base);
+    sectors.push({lo,hi,z:(lo+hi)/2,base,near,signs,ground:new Batch(),mass:new Batch(),detail:new Batch(),palms:[],bananas:[]});
+  }
+  const sector=z=>sectors[Math.min(sectors.length-1,Math.max(0,Math.floor((bounds.zMax-z)/SECTOR)))];
+  const mass=z=>sector(z).mass,detail=z=>sector(z).detail;
+  const solid=(x,z,w,d,yaw=0)=>obstacles.push({x,z,w:w/2,d:d/2,yaw});
+  function block(x,z,w,d,h,color=C.wall,mat=WALL,yaw=0,y=0){
+    mass(z).box(x,y+h/2,z,w,h,d,color,mat,0,yaw);solid(x,z,w,d,yaw);
+  }
+  function post(x,z,h,radius=.10,color=C.wood,mat=CLOTH){
+    mass(z).rod([x,0,z],[x,h,z],radius,color,mat,radius*.8,7);
+    solid(x,z,radius*2,radius*2);
+  }
+  function feature(id,x,z){features.push({id,x,z,zone:zoneAt(x,z)?.id})}
+  function sign(text,sub,x,y,z,w,h,yaw=0,style={}){
+    return signBoard(sector(z).signs,text,sub,x,y,z,w,h,yaw,style);
+  }
+  function tree(kind,x,z,scale=1){
+    const s=sector(z),spot={x,z,scale,yaw:r(0,PI*2)};
+    (kind==='palm'?s.palms:s.bananas).push(spot);
+    const width=(kind==='palm'?.38:.24)*scale;
+    solid(x,z,width,width);treeSpots.push({kind,x,z});
+  }
+  function roadPiece(batch,R,lo,hi,y,h,color,mat){
+    const a=Math.max(lo,R.zMin),b=Math.min(hi,R.zMax);
+    if(b>a)batch.box(R.x,y+h/2,(a+b)/2,R.w,h,b-a,color,mat);
+  }
+
+  // Ground and surfaces are baked by 20 m sector. The canal really interrupts
+  // the terrain; only the three bridge decks cross its collidable water.
+  const canalLo=CANAL_Z-CANAL_D/2,canalHi=CANAL_Z+CANAL_D/2;
+  for(const s of sectors){
+    const ground=s.ground;
+    for(const [lo,hi] of [[bounds.zMin,canalLo],[canalHi,bounds.zMax]]){
+      const a=Math.max(s.lo,lo),b=Math.min(s.hi,hi);
+      if(b<=a)continue;
+      ground.box(0,-.16,(a+b)/2,64,.27,b-a,C.verge,ROAD);
+      SIDE_PATHS.forEach((path,i)=>roadPiece(ground,path,a,b,-.034+i*.00045,.038,C.mud,ROAD));
+      PAVED_ROADS.forEach((road,i)=>roadPiece(ground,road,a,b,.008+i*.00055,.034,C.road,ROAD));
+    }
+    for(let z=s.lo+1.6;z<s.hi;z+=3.8){
+      if(Math.abs(z-CANAL_Z)<3||zoneAt(0,z)?.id==='village')continue;
+      ground.box(0,.045,z,.095,.008,1.55,0x9b926b,PAINT);
+      ground.box(-3.6,.043,z,.08,.008,2.5,0x8d8870,PAINT);
+      ground.box(3.6,.043,z,.08,.008,2.5,0x8d8870,PAINT);
+    }
+    // A few wet patches and grass tufts, never extra colliders in walkways.
+    for(let i=0;i<16;i++){
+      const x=r(-30,30),z=r(s.lo+.3,s.hi-.3);
+      if(Math.abs(z-CANAL_Z)<2||PAVED_ROADS.some(a=>contains(a,x,z)))continue;
+      if(i%3===0)ground.box(x,-.012,z,r(.6,1.8),.015,r(.5,1.2),0x554b3b,GLASS,0,r(0,PI));
+      else if(!SIDE_PATHS.some(a=>contains(a,x,z)))for(let j=0;j<3;j++){
+        const gx=x+j*.09,h=r(.16,.33);
+        s.detail.rod([gx,0,z],[gx+r(-.14,.14),h,z+r(-.13,.13)],.025,0x3c5c35,CLOTH,.006,4);
+      }
+    }
+  }
+  mass(CANAL_Z).box(0,-.23,CANAL_Z,64,.06,CANAL_D,0x223e38,GLASS);
+  const openings=[[-22.7,-19.3],[-3.8,3.8],[19.3,22.7]];
+  let left=bounds.xMin;
+  for(const [lo,hi] of [...openings,[bounds.xMax,bounds.xMax]]){
+    if(lo>left){
+      const x=(left+lo)/2,w=lo-left;
+      solid(x,CANAL_Z,w,CANAL_D);
+      for(const z of [canalLo,canalHi])mass(z).box(x,-.06,z,w,.43,.24,C.laterite,BRICK);
+    }
+    left=hi;
+  }
+  for(const [lo,hi] of openings){
+    const x=(lo+hi)/2,w=hi-lo,b=mass(CANAL_Z);
+    b.box(x,-.07,CANAL_Z,w,.24,4.4,0x77776b,WALL);
+    b.box(x,.062,CANAL_Z,w-.12,.025,4.35,C.road,ROAD);
+    for(const e of [lo+.14,hi-.14]){
+      block(e,CANAL_Z,.17,4.4,.5,C.laterite,BRICK);
+      for(const z of [CANAL_Z-1.86,CANAL_Z+1.86])block(e,z,.34,.34,.85,C.cream,WALL);
+    }
+  }
+  feature('thodu',0,CANAL_Z);feature('main-bridge',0,CANAL_Z);
+  feature('west-bridge',-LANE,CANAL_Z);feature('east-bridge',LANE,CANAL_Z);
+
+  function roof(x,z,w,d,y,color=C.roof){
+    const b=mass(z),half=w/2,h=1.03,len=Math.hypot(half,h),angle=Math.atan2(h,half);
+    for(const s of [-1,1]){
+      b.box(x+s*half/2,y+h/2,z,len,.12,d,color,WALL,0,0,-s*angle);
+      b.box(x+s*(half+.02),y,z,.13,.16,d,C.wood,CLOTH);
+      for(let zz=z-d/2+.2;zz<z+d/2;zz+=.47)detail(z).rod([x,y+h+.07,zz],[x+s*half,y+.09,zz],.032,0x813e2e,CLOTH,.026,5);
+    }
+    b.rod([x,y+h+.09,z-d/2],[x,y+h+.09,z+d/2],.105,0x662d25,CLOTH,.105,7);
+    for(const k of [-1,1]){
+      const zz=z+k*(d/2-.1);
+      b.box(x,y+.28,zz,w*.73,.56,.11,color,WALL);
+      b.box(x,y+.7,zz,w*.37,.44,.11,color,WALL);
+    }
+  }
+  function facade(x,z,w,d,h,side,color){
+    const b=mass(z),f=detail(z),fx=x-side*(w/2+.021);
+    b.box(fx,h*.45,z,.052,1.7,.92,C.wood,CLOTH);
+    for(const dz of [-d*.30,d*.30]){
+      b.box(fx,1.55,z+dz,.07,.7,.88,C.glass,GLASS);
+      f.box(fx-side*.045,1.55,z+dz,.035,.74,.05,C.wood,CLOTH);
+      f.box(fx-side*.043,1.55,z+dz,.04,.045,.92,C.wood,CLOTH);
+      f.box(fx-side*.06,1.16,z+dz,.15,.09,1.05,C.cream,WALL);
+    }
+    b.box(x,h-.19,z,w+.06,.18,d+.06,color,WALL);
+    b.box(x,.17,z,w+.09,.25,d+.09,0x7d7060,WALL);
+  }
+  function house(x,z,side,w=6.5,d=5.5,color=C.wall){
+    const h=2.75,b=mass(z);block(x,z,w,d,h,color,WALL);
+    facade(x,z,w,d,h,side,0xd9c8a3);
+    roof(x,z,w+.95,d+.9,h+.07);
+    const fx=x-side*(w/2+.52);
+    b.box(fx,.05,z,1.15,.12,d+.25,0x9b8f77,WALL);
+    b.box(fx,2.25,z,1.35,.10,d+.35,C.roof,WALL,0,0,-side*.14);
+    for(const dz of [-d/2+.2,d/2-.2])post(fx,z+dz,2.25,.085,0x77634f,WALL);
+    feature('house',x,z);
+  }
+  function compound(side,z,color){
+    const inner=side*6.2,outer=side*18.6,x=(inner+outer)/2,w=Math.abs(outer-inner),d=15.3,gate=2.8,th=.20;
+    for(const wz of [z-d/2,z+d/2])block(x,wz,w,th,1.02,C.laterite,BRICK);
+    for(const wx of [inner,outer]){
+      const length=(d-gate)/2;
+      for(const sign of [-1,1]){
+        const zz=z+sign*(gate/2+length/2);
+        block(wx,zz,th,length,1.02,C.laterite,BRICK);
+        block(wx,z+sign*(gate/2+.14),.36,.38,1.45,C.cream,WALL);
+        // Open gate leaf points into the compound, away from the opening.
+        const dir=wx===inner?side:-side,gx=wx+dir*.64,gz=z+sign*(gate/2+.10);
+        block(gx,gz,1.15,.06,1.1,0x34584d,STEEL);
+        for(let j=0;j<5;j++)detail(z).box(gx-dir*.45+j*.22,.6,gz,.045,1.12,.07,0x3f7460,STEEL);
+      }
+    }
+    // The open gate-to-gate lane goes past, not through, the house.
+    sector(z).ground.box(x,.015,z,w+.8,.025,2.0,C.mud,ROAD);
+    house(x,z+3.35,side,6.3,5.5,color);
+    tree('palm',x+side*4.2,z-5.35,.92);
+    tree('banana',x-side*3.8,z+5.9,.8);
+    feature('compound-gate',inner,z);feature('compound-gate',outer,z);
+  }
+  compound(-1,-17,0xb8a887);compound(1,-17,0xa6a692);
+  compound(-1,-43,0xa8a192);compound(1,-43,0xc5ac87);
+  house(-26,-4,-1,5.3,5.6,0xaaa487);
+  house(26,-45,1,5.7,5.6,0xb4a180);
+
+  // Village tea shop, open-looking verandah with solid counter and posts.
+  function shop(x,z,w,d,h,side,color,word,english,roofed=false){
+    block(x,z,w,d,h,color,WALL);
+    const b=mass(z),f=detail(z),fx=x-side*(w/2+.04);
+    b.box(fx,1.05,z,.075,1.95,d*.67,0x3c4238,RUST);
+    b.box(fx,2.10,z,.13,.16,d*.86,C.cream,WALL);
+    const awningX=fx-side*.62;
+    b.box(awningX,2.45,z,1.50,.11,d+.26,roofed?C.roof:0x65695e,STEEL,0,0,-side*.1);
+    for(const dz of [-d/2+.18,d/2-.18])post(awningX,z+dz,2.45,.065,C.wood,RUST);
+    for(let j=0;j<9;j++)f.box(fx-side*.043,.24+j*.205,z,.03,.035,d*.65,0x6d6a58,RUST);
+    if(roofed)roof(x,z,w+.68,d+.7,h+.06);
+    else b.box(x,h+.08,z,w+.24,.16,d+.22,C.cream,WALL);
+    sign(word,english,fx-side*.15,h-.3,z,Math.min(d-.32,4.9),.64,-side*PI/2,{bg:'#dbd1a7',ink:'#3e5944',border:'#51452f'});
+    feature(english.toLowerCase().replace(/ /g,'-'),x,z);
+    return fx;
+  }
+  const teaFront=shop(-8.3,-6.2,5.3,6.4,2.9,-1,0x8e7255,'ചായക്കട','CHAYAKKADA',true);
+  block(teaFront+.49,-6.2,.55,2.55,.95,0x78573a,CLOTH);
+  block(-5.4,-9.1,.45,1.5,.45,0x77644b,CLOTH);
+  // Laterite well and pulley. A circular-looking rim, with a solid footprint.
+  {
+    const x=10,z=-4,b=mass(z);
+    for(let i=0;i<14;i++){
+      const a=i*PI*2/14;b.box(x+Math.cos(a)*.78,.39,z+Math.sin(a)*.78,.40,.78,.28,C.laterite,BRICK,0,-a);
+      b.box(x+Math.cos(a)*.78,.83,z+Math.sin(a)*.78,.42,.13,.32,C.cream,WALL,0,-a);
+    }
+    b.rod([x,0,z],[x,.09,z],.75,0x28413e,GLASS,.75,14);solid(x,z,1.86,1.86);
+    for(const s of [-1,1])post(x+s*1.05,z,2.7,.09,C.wood);
+    b.box(x,2.75,z,2.85,.12,1.8,C.roof,WALL,0,0,.09);
+    b.rod([x,2.45,z],[x,.94,z],.028,0x988566,CLOTH,.028,6);
+    feature('well',x,z);
+  }
+  sign('ഗ്രാമം','VILLAGE',-3.7,2.55,4,2.45,.6,0);
+  post(-4.85,4,2.85,.075);
+  for(const [x,z,kind] of [[-28,-11,'palm'],[27,-13,'palm'],[-26,-39,'palm'],[27,-24,'banana'],[28,-5,'palm'],[-27,-51,'banana'],[-9,-27,'banana'],[9,-27,'palm'],[-27,-18,'banana'],[27,-50,'palm'],[-28,5,'palm'],[15,4,'banana']])tree(kind,x,z,r(.85,1.15));
+
+  // Town: roadside shop row with distinct Malayalam fasciae and side alleys.
+  const shopRows=[
+    [-1,-63,'റേഷൻ കട','RATION SHOP',0xb4a17b], [1,-63,'ബേക്കറി','BAKERY',0xa98062],
+    [-1,-73,'ലോട്ടറി','LOTTERY STALL',0x879b8a], [1,-73,'മെഡിക്കൽ സ്റ്റോർ','MEDICAL STORE',0xa8b5a3],
+    [-1,-94,'വർക്ക്‌ഷോപ്പ്','WORKSHOP',0x867666], [1,-94,'പലചരക്ക്','GROCERY',0xb39b6d],
+    [-1,-104,'ഹോട്ടൽ','HOTEL',0xa68069], [1,-104,'സ്റ്റേഷനറി','STATIONERY',0x868f86]
+  ];
+  for(const [side,z,ml,en,color] of shopRows)shop(side*9.2,z,6.1,7.2,3.05,side,color,ml,en);
+  // Visible workshop forecourt, closed shopfront and safe clearance to the road.
+  block(-13,-94,1.55,2.5,.68,0x565f57,STEEL);
+  detail(-94).rod([-13,.75,-95],[-13,.75,-93],.06,0x8b7d6b,RUST,.06,6);
+  for(const side of [-1,1])for(const z of [-67,-99]){
+    house(side*26,z,side,5.5,6.5,0xa49b87);
+    tree('palm',side*29,z+4.5,.88);
+  }
+  // Crossroad signs / footpath curb strips and painted pedestrian crossing.
+  const junction=sector(-83).ground;
+  for(let i=-4;i<=4;i++)junction.box(i*.75,.047,-78.9,.43,.008,2.35,0xb0a795,PAINT);
+  for(const side of [-1,1])for(const z of [-63,-73,-94,-104])
+    sector(z).ground.box(side*4.85,.045,z,1.75,.07,7.2,0x777970,WALL);
+  sign('പട്ടണം','TOWN JUNCTION',-5,3.05,-55.6,3.7,.79,0);post(-6.55,-55.6,3.4,.085);
+  sign('ബസ് സ്റ്റാൻഡ്','KSRTC · STRAIGHT AHEAD',5.5,3.12,-85,4.3,.76,0);post(7.3,-85,3.5,.085);
+  feature('junction',0,-83);
+  // Electric transformer set behind an open perimeter, away from main lane.
+  {
+    const x=16.8,z=-88,b=mass(z);
+    for(const dx of [-1.25,1.25])post(x+dx,z,5.1,.16,0x8b8b7a,WALL);
+    b.box(x,3.8,z,3.1,.18,1.2,C.dark,STEEL);
+    b.box(x,3.35,z,1.5,1.1,1.15,0x586c63,STEEL);
+    for(let j=0;j<7;j++)b.box(x-.69+j*.23,3.33,z+.61,.07,.95,.15,0x3f514b,STEEL);
+    for(const dx of [-.5,0,.5])b.rod([x+dx,3.84,z],[x+dx,4.32,z],.085,0x886a4b,RUST,.07,7);
+    block(x,z,2.8,1.85,.55,0x676651,WALL);
+    feature('transformer',x,z);
+  }
+  // Two nearest street lamps drive the game's existing flicker and shadow
+  // shaders; the rest are geometry, not another set of shadow-casting lights.
+  for(let nominal=1,i=0;nominal>=-158;nominal-=14.6,i++){
+    const z=Math.abs(nominal+43)<1?nominal+2:nominal;
+    const x=i%2?5.05:-5.05,h=3.85,b=mass(z);
+    lampPost(b,x,h,z,0xffe1ac,0x777b72);solid(x,z,.16,.16);lamps.push([x,h,z]);
+    b.rod([x,3.05,z],[x+(x<0?.7:-.7),3.05,z],.06,0x494c45,STEEL,.06,6);
+    if(i%2===0&&z-29.2>=-160)b.rod([x,3.28,z],[x,3.28,z-29.2],.018,0x353b36,STEEL,.018,4);
+  }
+
+  // Bus terminal: open waiting hall, ticket booth and sheltered tea stall.
+  const terminalZ=-164.8,terminalW=43,terminalD=9.0,t=mass(terminalZ);
+  block(0,terminalZ-terminalD/2,terminalW,.24,3.15,0x9c9d8d,WALL);
+  for(const x of [-terminalW/2,terminalW/2])block(x,terminalZ,.24,terminalD,3.15,0xa5a292,WALL);
+  t.box(0,3.43,terminalZ,terminalW+.65,.32,terminalD+1.3,0x747e73,WALL);
+  t.box(0,3.10,terminalZ+terminalD/2+.32,terminalW+.4,.52,.28,0xa53c2b,PAINT);
+  t.box(0,2.81,terminalZ+terminalD/2+.45,terminalW+.36,.13,.22,0xd9b248,PAINT);
+  for(const x of [-20,-13,-6.5,6.5,13,20])post(x,terminalZ+terminalD/2+.15,3.25,.17,0xa0a494,WALL);
+  sign('കെ.എസ്.ആർ.ടി.സി ബസ് സ്റ്റാൻഡ്','KSRTC BUS STAND',0,3.18,terminalZ+terminalD/2+.50,8.6,.88,0,{bg:'#ded2ac',ink:'#9c3627',border:'#72503b'});
+  // Ticket counter, queue rails, benches, no wall across the hall entrance.
+  block(-13.8,-165.9,5.8,3.7,2.58,0x9c8f78,WALL);
+  t.box(-13.8,1.65,-164.02,2.02,.76,.05,0x253e37,GLASS);
+  t.box(-13.8,1.05,-163.77,2.45,.14,.6,0x7b674f,WALL);
+  sign('ടിക്കറ്റ് കൗണ്ടർ','TICKET COUNTER',-13.8,2.31,-164.0,3.6,.54,0);
+  for(const x of [-8,-3,3,8]){
+    block(x,-166.0,2.85,.55,.48,0x67634c,CLOTH);
+    mass(-166).box(x,.81,-166.24,2.85,.60,.11,0x5b5b4d,STEEL);
+  }
+  sign('കാത്തിരിപ്പ് കേന്ദ്രം','WAITING AREA',0,2.64,-168.5,4.3,.6,0);
+  block(15.8,-165.8,5.35,3.5,2.55,0x896c4e,WALL);
+  t.box(15.8,1.45,-164.0,3.6,.92,.06,0x394a3a,GLASS);
+  sign('ചായ','TEA STALL',15.8,2.32,-163.99,3.7,.53,0,{bg:'#ddd0aa',ink:'#9d4b32'});
+  block(15.8,-163.56,3.8,.45,.95,0x7c5b3a,CLOTH);
+  feature('terminal',0,-164.8);feature('ticket-counter',-13.8,-165.9);feature('waiting-area',0,-165);feature('tea-stall',15.8,-165.8);
+  const yard=sector(-141).ground;
+  for(const x of [-20,-14,-8,8,14,20])for(const z of [-139,-152]){
+    yard.box(x,.045,z, .10,.012,10.4,0xc6b685,PAINT);
+    yard.box(x+2.7,.045,z,.1,.012,10.4,0xc6b685,PAINT);
+  }
+  sign('ബസ് സ്റ്റാൻഡ്','BUS STAND',-5.85,3.06,-116.2,4.2,.78,0);post(-7.6,-116.2,3.45,.085);
+  for(const x of [-27,27])for(const z of [-122,-139,-156])tree('palm',x,z,r(.8,1.08));
+
+  // Reusable procedural vehicle meshes. Shared paint/material and geometry
+  // mean only transforms vary; the matching rotated footprint is always solid.
+  const vehicleModels=new Map();
+  function vehicleModel(kind){
+    if(vehicleModels.has(kind))return vehicleModels.get(kind);
+    const b=new Batch(),wheel=(x,z,r=.32)=>b.rod([x-.12,r,z],[x+.12,r,z],r,0x202322,RUST,r,12);
+    let w,d;
+    if(kind==='bus'){
+      w=2.55;d=8.5;
+      b.box(0,1.44,0,w,2.20,d,0xa9412e,STEEL);b.box(0,.66,0,w+.03,.66,d,0xd5a94a,STEEL);
+      b.box(0,2.62,0,w-.05,.21,d+.04,0xd5ba76,STEEL);
+      for(const s of [-1,1]){
+        for(let j=0;j<7;j++){
+          const z=-3.48+j*1.08;
+          b.box(s*(w/2+.014),1.98,z,.035,.82,.91,0x263d38,GLASS);
+          b.box(s*(w/2+.028),1.51,z,.04,.09,.99,0xd8b052,STEEL);
+        }
+        for(const z of [-2.83,2.62])wheel(s*1.15,z,.52);
+      }
+      b.box(0,1.98,d/2+.02,2.05,.86,.06,0x41574d,GLASS);
+      b.box(0,2.48,d/2+.04,1.56,.18,.065,0xa09160,LIGHT);
+      b.box(0,1.97,-d/2-.02,2.05,.78,.055,0x33453f,GLASS);
+      for(const s of [-1,1]){
+        b.box(s*.89,.77,d/2+.045,.32,.24,.08,0xd4bb86,LIGHT);
+        b.box(s*.94,.8,-d/2-.045,.19,.25,.07,0xb34931,LIGHT);
+      }
+    }else if(kind==='auto'){
+      w=1.1;d=2.0;b.box(0,.42,0,w,.59,d,0xbca34d,STEEL);
+      b.box(0,1.35,-.22,w,.13,1.52,0x292e29,CLOTH);
+      b.box(0,.99,.54,.96,.56,.12,0x344b41,GLASS);
+      b.box(0,.94,-.79,.98,.66,.1,0x33413a,CLOTH);
+      for(const s of [-1,1]){wheel(s*.47,-.65,.23);b.rod([s*.48,.62,.46],[s*.48,1.29,.4],.045,C.dark,STEEL,.045,6)}
+      wheel(0,.80,.24);b.box(0,.64,d/2,.32,.22,.09,0xffde96,LIGHT);
+    }else if(kind==='bike'){
+      w=.74;d=1.80;wheel(0,-.68,.34);wheel(0,.68,.34);
+      b.rod([0,.37,-.65],[0,.61,.39],.12,C.dark,STEEL,.10,8);
+      b.rod([0,.37,.68],[0,1.05,.42],.065,0x71756b,STEEL,.065,7);
+      b.box(0,.73,.2,.35,.25,.49,0x8f3630,STEEL);b.box(0,.82,-.28,.33,.12,.53,C.dark,CLOTH);
+      b.rod([-.34,1.08,.44],[.34,1.08,.44],.034,C.dark,STEEL,.034,6);
+      b.box(0,.98,.51,.22,.19,.08,0xcbb88d,LIGHT);
+    }else{
+      w=1.82;d=4.05;b.box(0,.56,0,w,.66,d,0x777f76,STEEL);
+      b.box(0,1.03,-.24,w-.34,.70,2.28,0x55675d,GLASS);
+      b.box(0,1.4,-.24,w-.25,.12,2.45,0x747d70,STEEL);
+      for(const s of [-1,1]){
+        for(const z of [-1.28,1.27])wheel(s*.88,z,.32);
+        b.box(s*.75,.62,d/2,.31,.21,.06,0xd9c6a1,LIGHT);
+        b.box(s*.73,.61,-d/2,.27,.17,.06,0xb4543c,LIGHT);
+      }
+    }
+    const model={geometry:b.geometry(),w:w+.24,d:d+.30};vehicleModels.set(kind,model);return model;
+  }
+  function vehicle(kind,x,z,yaw=0){
+    const a=vehicleModel(kind),mesh=new T.Mesh(a.geometry,world);
+    mesh.position.set(x,0,z);mesh.rotation.y=yaw;mesh.castShadow=mesh.receiveShadow=true;
+    sector(z).base.add(mesh);hard.push(mesh);solid(x,z,a.w,a.d,yaw);vehicles.push({kind,x,z,yaw});feature(kind,x,z);
+  }
+  vehicle('auto',-4.9,-2.8,.25);vehicle('bike',5.2,-7.5,-.3);
+  vehicle('auto',5.0,-46.7,.18);vehicle('bike',-5,-51.6,.32);
+  const traffic=buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicles,feature});
+  vehicle('bus',-12,-137,.02);vehicle('bus',12,-143,PI);vehicle('bus',-18,-151,PI);
+  vehicle('auto',18,-129,.18);vehicle('auto',21,-153,-.15);
+  vehicle('bike',-24,-132,.2);
+
+  // Small grove blocks along the unpaved edges, never on the road or gates.
+  for(const side of [-1,1])for(let z=-10;z>-158;z-=7.2){
+    const x=side*r(27.9,30.2),zz=z+r(-.7,.7);
+    if(treeSpots.some(a=>Math.hypot(a.x-x,a.z-zz)<1.6)||obstacles.some(o=>Math.abs(o.x-x)<o.w+.65&&Math.abs(o.z-zz)<o.d+.65))continue;
+    tree(r()<.68?'palm':'banana',x,zz,r(.82,1.1));
+  }
+  const palmBatch=new Batch(),bananaBatch=new Batch();
+  coconut(palmBatch,0,0,5.9,1.05,random(71));banana(bananaBatch,0,0,2.2,random(72));
+  const palmGeometry=palmBatch.geometry(),bananaGeometry=bananaBatch.geometry();
+  const dummy=new T.Object3D();
+  function instances(s,spots,geometry){
+    if(!spots.length)return;
+    const mesh=new T.InstancedMesh(geometry,world,spots.length);
+    for(let i=0;i<spots.length;i++){
+      const a=spots[i];dummy.position.set(a.x,0,a.z);dummy.rotation.set(0,a.yaw,0);dummy.scale.setScalar(a.scale);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();
+    mesh.castShadow=false;mesh.receiveShadow=true;s.base.add(mesh);hard.push(mesh);instanceTrees+=spots.length;
+  }
+  for(const s of sectors){
+    s.ground.mesh(s.base,world,false);
+    if(s.mass.pos.length)hard.push(s.mass.mesh(s.base,world,true));
+    if(s.detail.pos.length)s.detail.mesh(s.near,world,false);
+    instances(s,s.palms,palmGeometry);instances(s,s.bananas,bananaGeometry);
+  }
+  // Existing ammo/health/light pickups and explosive cylinders, unchanged
+  // mechanics and count, simply placed along the new continuous route.
+  const supplies=[[-1.9,2.7],[2,-23.5],[-1.4,-46],[2.4,-66],[3.6,-96.5],[2,-125],[-2,-155]];
+  const barrelSpots=[[-5.05,-20],[4.6,-79],[-5,-146]];
+  const built=finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps:lamps.slice(0,2),fire:[0,-60,0],extra:{mods:OPEN_WORLD.mods,bounds,navObstacles:[]},r,clutter:false});
+  for(const c of built.supplies)sector(c.position.z).base.add(c);
+  for(const b of built.barrels)sector(b.z).base.add(b.mesh);
+  let lastX=Infinity,lastZ=Infinity,lastQuality=-1,lastLamps='';
+  function updateVisibility(p,quality,force=false){
+    if(force)lastLamps='';
+    if(!force&&quality===lastQuality&&Math.hypot(p.x-lastX,p.z-lastZ)<2)return;
+    lastX=p.x;lastZ=p.z;lastQuality=quality;
+    const baseRange=[48,61,75][quality]??61,nearRange=[12,20,29][quality]??20;
+    for(const s of sectors){
+      const distance=Math.max(0,s.lo-p.z,p.z-s.hi);
+      s.base.visible=distance<=baseRange;
+      s.near.visible=s.base.visible&&distance<=nearRange;
+      s.signs.visible=s.base.visible&&distance<=Math.max(27,nearRange);
+    }
+    const nearest=[...lamps].sort((a,b)=>(a[0]-p.x)**2+(a[2]-p.z)**2-((b[0]-p.x)**2+(b[2]-p.z)**2)).slice(0,2);
+    const key=nearest.map(a=>a[2]).join(',');
+    if(key!==lastLamps){lastLamps=key;ctx.setLamps?.(nearest)}
+  }
+  return {...built,sectors,features,treeSpots,vehicles,instanceTrees,updateVisibility,surfaceGrip,traffic};
+}

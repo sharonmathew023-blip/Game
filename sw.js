@@ -1,12 +1,13 @@
 // Cache the whole offline shell. Bump VERSION after any content change so the
 // new copy replaces the old one on the next visit.
-const VERSION='dz-v7';
+const VERSION='dz-v9';
 const PREFIX='dead-zone-shell-';
 const SHELL=PREFIX+VERSION;
 const ASSETS=[
   './index.html',
   './manifest.webmanifest',
   './street/main.js',
+  './street/opening.js',
   './street/cloud.js',
   './street/firebase-config.js',
   './street/blocks.js',
@@ -14,6 +15,9 @@ const ASSETS=[
   './street/progress.js',
   './street/meta.js',
   './street/kerala.js',
+  './street/navigation.js',
+  './street/open-world.js',
+  './street/traffic.js',
   './street/levels.js',
   './street/models.js',
   './street/infected.js',
@@ -33,7 +37,6 @@ const ASSETS=[
   './street/audio.js',
   './street/settings.js',
   './street/geometry.js',
-  './street/cutscene.js',
   './vendor/three.module.min.js'
 ];
 const OPTIONAL=[
