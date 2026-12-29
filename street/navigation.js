@@ -111,62 +111,68 @@ export function createNavigation(bounds,obstacles,{step=.25,clearance=.26,refres
     p.x=xAt(i);p.z=zAt(i);return true;
   }
 
-  // Signed 32-bit indices are needed: 64 x 180 m has >185k quarter-metre cells.
-  let dist=new Int32Array(total),work=new Int32Array(total);
-  const queue=new Int32Array(total);
-  dist.fill(-1);
-  let goal=-1,pending=-1,head=0,tail=0,lastStart=-Infinity,building=false,builds=0;
-  function resetGoal(){
-    goal=pending=-1;head=tail=0;building=false;lastStart=-Infinity;dist.fill(-1);
-  }
-  function update(p,now,budget=12000){
-    if(!building&&now-lastStart>=refreshMs){
-      lastStart=now;
-      const visible=clear(p.x,p.z);
-      const wanted=nearest(p.x,p.z,visible,null,visible?8:24);
-      if(wanted!==goal){
-        pending=wanted;head=tail=0;work.fill(-1);builds++;
-        if(wanted>=0){work[wanted]=0;queue[tail++]=wanted}
-        building=true;
+  // Independent goals share the baked collision grid and links. Alarm fields
+  // are created lazily, with a bounded search radius, not a second map bake.
+  function createField(maxSteps=Infinity){
+    // Signed 32-bit indices are needed: 64 x 180 m has >185k quarter-metre cells.
+    let dist=new Int32Array(total),work=new Int32Array(total);
+    const queue=new Int32Array(total);
+    dist.fill(-1);
+    let goal=-1,pending=-1,head=0,tail=0,lastStart=-Infinity,building=false,builds=0;
+    function resetGoal(){
+      goal=pending=-1;head=tail=0;building=false;lastStart=-Infinity;dist.fill(-1);
+    }
+    function update(p,now,budget=12000){
+      if(!building&&now-lastStart>=refreshMs){
+        lastStart=now;
+        const visible=clear(p.x,p.z);
+        const wanted=nearest(p.x,p.z,visible,null,visible?8:24);
+        if(wanted!==goal){
+          pending=wanted;head=tail=0;work.fill(-1);builds++;
+          if(wanted>=0){work[wanted]=0;queue[tail++]=wanted}
+          building=true;
+        }
+      }
+      if(!building)return;
+      // Keep the previous complete field while up to budget cells are processed.
+      // No full-grid BFS on every frame and no restart storm as the player moves.
+      const stop=head+budget;
+      while(head<tail&&head<stop){
+        const i=queue[head++],bits=links[i],d=work[i]+1;
+        if(d>maxSteps)continue;
+        if((bits&RIGHT)&&work[i+1]<0){work[i+1]=d;queue[tail++]=i+1}
+        if((bits&LEFT)&&work[i-1]<0){work[i-1]=d;queue[tail++]=i-1}
+        if((bits&DOWN)&&work[i+cols]<0){work[i+cols]=d;queue[tail++]=i+cols}
+        if((bits&UP)&&work[i-cols]<0){work[i-cols]=d;queue[tail++]=i-cols}
+        if((bits&DR)&&work[i+cols+1]<0){work[i+cols+1]=d;queue[tail++]=i+cols+1}
+        if((bits&UL)&&work[i-cols-1]<0){work[i-cols-1]=d;queue[tail++]=i-cols-1}
+        if((bits&DL)&&work[i+cols-1]<0){work[i+cols-1]=d;queue[tail++]=i+cols-1}
+        if((bits&UR)&&work[i-cols+1]<0){work[i-cols+1]=d;queue[tail++]=i-cols+1}
+      }
+      if(head===tail){
+        const old=dist;dist=work;work=old;goal=pending;building=false;
       }
     }
-    if(!building)return;
-    // Keep the previous complete field while up to budget cells are processed.
-    // No full-grid BFS on every frame and no restart storm as the player moves.
-    const stop=head+budget;
-    while(head<tail&&head<stop){
-      const i=queue[head++],bits=links[i],d=work[i]+1;
-      if((bits&RIGHT)&&work[i+1]<0){work[i+1]=d;queue[tail++]=i+1}
-      if((bits&LEFT)&&work[i-1]<0){work[i-1]=d;queue[tail++]=i-1}
-      if((bits&DOWN)&&work[i+cols]<0){work[i+cols]=d;queue[tail++]=i+cols}
-      if((bits&UP)&&work[i-cols]<0){work[i-cols]=d;queue[tail++]=i-cols}
-      if((bits&DR)&&work[i+cols+1]<0){work[i+cols+1]=d;queue[tail++]=i+cols+1}
-      if((bits&UL)&&work[i-cols-1]<0){work[i-cols-1]=d;queue[tail++]=i-cols-1}
-      if((bits&DL)&&work[i+cols-1]<0){work[i+cols-1]=d;queue[tail++]=i+cols-1}
-      if((bits&UR)&&work[i-cols+1]<0){work[i-cols+1]=d;queue[tail++]=i-cols+1}
-    }
-    if(head===tail){
-      const old=dist;dist=work;work=old;goal=pending;building=false;
-    }
-  }
 
-  function target(p,player,direct=clear(p.x,p.z,player.x,player.z)){
-    if(direct)return {x:player.x,z:player.z};
-    if(goal<0)return null;
-    const i=nearest(p.x,p.z,true,dist,4);
-    if(i<0)return null; // Unreachable component: do not walk into a wall.
-    let best=i,score=Infinity;
-    const bits=links[i];
-    // Follow a strictly descending distance. Prefer the most direct heading
-    // among equally short neighbours, but only if the actual segment is clear.
-    for(const [bit,k] of [[RIGHT,i+1],[LEFT,i-1],[DOWN,i+cols],[UP,i-cols],[DR,i+cols+1],[UL,i-cols-1],[DL,i+cols-1],[UR,i-cols+1]]){
-      if(!(bits&bit)||dist[k]<0||dist[k]>=dist[i])continue;
-      const x=xAt(k),z=zAt(k);
-      if(!clear(p.x,p.z,x,z))continue;
-      const d=(x-player.x)**2+(z-player.z)**2;
-      if(d<score){best=k;score=d}
+    function target(p,player,direct=clear(p.x,p.z,player.x,player.z)){
+      if(direct)return {x:player.x,z:player.z};
+      if(goal<0)return null;
+      const i=nearest(p.x,p.z,true,dist,4);
+      if(i<0)return null; // Unreachable component: do not walk into a wall.
+      let best=i,score=Infinity;
+      const bits=links[i];
+      // Follow a strictly descending distance. Prefer the most direct heading
+      // among equally short neighbours, but only if the actual segment is clear.
+      for(const [bit,k] of [[RIGHT,i+1],[LEFT,i-1],[DOWN,i+cols],[UP,i-cols],[DR,i+cols+1],[UL,i-cols-1],[DL,i+cols-1],[UR,i-cols+1]]){
+        if(!(bits&bit)||dist[k]<0||dist[k]>=dist[i])continue;
+        const x=xAt(k),z=zAt(k);
+        if(!clear(p.x,p.z,x,z))continue;
+        const d=(x-player.x)**2+(z-player.z)**2;
+        if(d<score){best=k;score=d}
+      }
+      return {x:xAt(best),z:zAt(best)};
     }
-    return {x:xAt(best),z:zAt(best)};
+    return {update,target,resetGoal,distance:(x,z)=>dist[cell(x,z)],get goal(){return goal},get building(){return building},get builds(){return builds}};
   }
   function move(p,dx,dz,slide=true){
     const x=clamp(p.x+dx,xMin,xMax),z=clamp(p.z+dz,zMin,zMax);
@@ -176,6 +182,9 @@ export function createNavigation(bounds,obstacles,{step=.25,clearance=.26,refres
     if(clear(p.x,p.z,x,p.z))p.x=x;
     if(clear(p.x,p.z,p.x,z))p.z=z;
   }
-  return {cols,rows,total,blocked,links,cell,xAt,zAt,clear,place,update,target,move,resetGoal,
-    distance:(x,z)=>dist[cell(x,z)],get goal(){return goal},get building(){return building},get builds(){return builds}};
+  const field=createField();
+  return {cols,rows,total,blocked,links,cell,xAt,zAt,clear,place,move,
+    update:field.update,target:field.target,resetGoal:field.resetGoal,distance:field.distance,
+    forkGoal:maxSteps=>createField(maxSteps),
+    get goal(){return field.goal},get building(){return field.building},get builds(){return field.builds}};
 }

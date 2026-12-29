@@ -517,7 +517,7 @@ test('built open world connects village to terminal, both side paths and compoun
     const nav=createNavigation(map.bounds,map.obstacles);
     flood(nav,{x:0,z:0});
     assert.equal(nav.total,185297);
-    assert.ok(nav.clear(0,0,0,-160),'continuous main road');
+    assert.equal(nav.clear(0,0,0,-160),false,'traffic jam must break the direct main road');
     assert.ok(nav.distance(0,-165)>0,'reachable terminal interior');
     for(const x of [-21,21]){
       assert.ok(nav.clear(x,-10,x,-149),'connected side path '+x);
@@ -542,6 +542,100 @@ test('built open world connects village to terminal, both side paths and compoun
   }finally{globalThis.document=prev}
 });
 
+async function trafficTestMap(){
+  const original=globalThis.document;
+  const gradient=()=>({addColorStop(){}});
+  globalThis.document={createElement:()=>{const c=new Proxy({},{get:(t,k)=>k==='createRadialGradient'||k==='createLinearGradient'?gradient:()=>{},set:()=>true});return{width:0,height:0,getContext:()=>c}}};
+  try{
+    const {Scene,MeshBasicMaterial,Vector3}=await import('../vendor/three.module.min.js');
+    const {buildArea}=await import('../street/kerala.js');
+    return buildArea({scene:new Scene(),world:new MeshBasicMaterial(),uniforms:{barrel:{value:new Vector3()},lamps:{value:[new Vector3(),new Vector3()]}},detail:[]},'openworld');
+  }finally{globalThis.document=original}
+}
+test('town jam closes the direct road while two separate shortcuts remain walkable',async()=>{
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles),traffic=map.traffic;
+  assert.equal(nav.clear(0,-80,0,-86),false);
+  // Independently clear east/west routes, joining the same main road at both ends.
+  for(const x of [-21,21]){
+    const route=[[0,-55],[x,-55],[x,-114],[0,-114]];
+    for(let i=1;i<route.length;i++)assert.ok(nav.clear(...route[i-1],...route[i]),'blocked shortcut '+x);
+  }
+  for(const kind of ['car','auto','bike','lorry','bus'])assert.ok(traffic.cars.some(c=>c.kind===kind));
+  assert.ok(traffic.cars.filter(c=>c.door).length>=2);
+  assert.ok(traffic.cars.filter(c=>c.fallen).length>=2);
+  for(const car of traffic.cars){
+    assert.equal(nav.clear(car.x,car.z),false);
+    for(const o of car.colliders)assert.equal(nav.clear(o.x,o.z),false);
+    assert.ok(map.hard.includes(car.mesh));
+  }
+  for(const kind of ['poster','crate','sack','fallen-sign','cone','bag','tea-glass','newspaper'])
+    assert.ok(traffic.props.some(p=>p.kind===kind),kind);
+  assert.deepEqual(traffic.loot.map(l=>l.type).sort(),['ammo','bandage','petrol']);
+  for(const item of traffic.loot)assert.ok(nav.clear(item.point.x,item.point.z),'loot interaction point blocked');
+  const nearCount=map.sectors.filter(s=>s.near.visible).length;
+  map.updateVisibility({x:0,z:0},0,true);
+  assert.ok(map.sectors.filter(s=>s.near.visible).length<nearCount);
+});
+test('existing zombie flow field routes through the traffic jam in both directions',async()=>{
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles);
+  for(const [start,goal] of [[{x:0,z:-57},{x:0,z:-113}],[{x:0,z:-113},{x:0,z:-57}]]){
+    nav.resetGoal();
+    assert.equal(nav.clear(start.x,start.z,goal.x,goal.z),false);
+    const p=follow(nav,start,goal,2800);
+    assert.ok(Math.hypot(p.x-goal.x,p.z-goal.z)<=1,'zombie stuck in town '+JSON.stringify(p));
+  }
+});
+test('vehicle alarms flash, attract only nearby actors for five seconds and share baked navigation',async()=>{
+  const map=await trafficTestMap(),traffic=map.traffic,nav=createNavigation(map.bounds,map.obstacles);
+  const car=traffic.cars.find(c=>c.id==='pharmacy-car');
+  const player={x:0,z:-70};let horns=0,bangs=0;
+  const sound={trafficAlarm(){horns++},trafficBang(){bangs++}};
+  assert.ok(traffic.activate(car,player));
+  assert.equal(car.alarmLeft,5);
+  assert.equal(traffic.activate(car,player),false,'do not restart active alarm on repeated shots');
+  assert.match(traffic.update(.05,player,sound),/CAR ALARM/);
+  assert.ok(car.lights.every(m=>m.visible));assert.ok(horns>0&&bangs>0);
+  assert.equal(traffic.lure({x:0,z:-90}),car);
+  assert.equal(traffic.lure({x:0,z:-25}),null);
+  // The alarm goal is outside the solid wreck; field shares the original links.
+  assert.ok(nav.clear(car.point.x,car.point.z));flood(nav,{x:0,z:-57});
+  const playerGoal=nav.goal,field=nav.forkGoal(120);
+  field.update(car.point,0,10);assert.equal(field.building,true);
+  while(field.building)field.update(car.point,0,6000);
+  assert.equal(nav.goal,playerGoal);
+  const p={x:0,z:-80};
+  for(let i=0;i<900&&Math.hypot(p.x-car.point.x,p.z-car.point.z)>1;i++){
+    const q=field.target(p,car.point);assert.ok(q,'alarm approach unreachable');
+    const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);
+    if(d<1e-8)break;
+    const pace=Math.min(d,.1);nav.move(p,dx/d*pace,dz/d*pace);
+    assert.ok(nav.clear(p.x,p.z));
+  }
+  assert.ok(Math.hypot(p.x-car.point.x,p.z-car.point.z)<=1);
+  traffic.update(.25,player,sound);assert.ok(car.lights.every(m=>!m.visible));
+  traffic.update(4.71,player,sound);
+  assert.equal(car.alarmLeft,0);assert.equal(traffic.lure(player),null);
+  assert.ok(car.lights.every(m=>!m.visible));
+  assert.equal(traffic.activate(car,player),false,'alarm rearm cooldown');
+  traffic.update(3.1,player,sound);
+  traffic.bump(player.x,player.z,car.x,car.z,player);
+  assert.equal(car.alarmLeft,5,'bump triggers alarm');
+  traffic.reset();assert.equal(car.alarmLeft,0);
+  assert.match(traffic.update(.1,player,sound),/TRAPPED INFECTED/);
+});
+test('vehicle loot is explicit, reachable, one-time per run and resettable',async()=>{
+  const map=await trafficTestMap(),traffic=map.traffic,nav=createNavigation(map.bounds,map.obstacles);
+  assert.equal(traffic.nearestLoot({x:0,z:0},nav.clear),null);
+  for(const item of traffic.loot){
+    assert.equal(traffic.nearestLoot(item.point,nav.clear),item);
+    assert.equal(traffic.collect(item),item.type);assert.equal(traffic.collect(item),null);
+    assert.equal(item.mesh.visible,false);assert.equal(traffic.nearestLoot(item.point,nav.clear),null);
+  }
+  traffic.reset();
+  assert.ok(traffic.loot.every(l=>!l.taken&&l.mesh.visible));
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(main,/e.code==='KeyE'/);assert.match(main,/trafficLoot'\).onpointerdown/);
+});
 test('open world is separate and unranked, with existing menu and offline wiring intact',async()=>{
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
@@ -926,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v7'/);
+  assert.match(sw,/const VERSION='dz-v8'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -941,7 +1035,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz33'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz34'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){

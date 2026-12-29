@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {buildTownTraffic} from './traffic.js?v=dz1';
 import {Batch,random,PI,WALL,ROAD,BRICK,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT} from './geometry.js?v=dz5';
 
 // All three districts share one coordinate system. The existing village spawn
@@ -355,8 +356,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   }
   vehicle('auto',-4.9,-2.8,.25);vehicle('bike',5.2,-7.5,-.3);
   vehicle('auto',5.0,-46.7,.18);vehicle('bike',-5,-51.6,.32);
-  vehicle('car',4.9,-67.8,.12);vehicle('car',-5.1,-98.7,-.18);
-  vehicle('bike',-12.9,-90.5,.4);vehicle('auto',5.1,-107,-.18);
+  const traffic=buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicles,feature});
   vehicle('bus',-12,-137,.02);vehicle('bus',12,-143,PI);vehicle('bus',-18,-151,PI);
   vehicle('auto',18,-129,.18);vehicle('auto',21,-153,-.15);
   vehicle('bike',-24,-132,.2);
@@ -388,7 +388,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   }
   // Existing ammo/health/light pickups and explosive cylinders, unchanged
   // mechanics and count, simply placed along the new continuous route.
-  const supplies=[[-1.9,2.7],[2,-23.5],[-1.4,-46],[2.4,-66],[-2,-95],[2,-125],[-2,-155]];
+  const supplies=[[-1.9,2.7],[2,-23.5],[-1.4,-46],[2.4,-66],[3.6,-96.5],[2,-125],[-2,-155]];
   const barrelSpots=[[-5.05,-20],[4.6,-79],[-5,-146]];
   const built=finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps:lamps.slice(0,2),fire:[0,-60,0],extra:{mods:OPEN_WORLD.mods,bounds,navObstacles:[]},r,clutter:false});
   for(const c of built.supplies)sector(c.position.z).base.add(c);
@@ -409,5 +409,5 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     const key=nearest.map(a=>a[2]).join(',');
     if(key!==lastLamps){lastLamps=key;ctx.setLamps?.(nearest)}
   }
-  return {...built,sectors,features,treeSpots,vehicles,instanceTrees,updateVisibility,surfaceGrip};
+  return {...built,sectors,features,treeSpots,vehicles,instanceTrees,updateVisibility,surfaceGrip,traffic};
 }
