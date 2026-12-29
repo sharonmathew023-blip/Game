@@ -1,7 +1,7 @@
 import {opening,objective,start as stand} from './opening.js?v=dz6';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
-import {rendererFor} from './renderer.js?v=dz11';
+import {rendererFor} from './renderer.js?v=dz12';
 import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz12';
 import {createNavigation} from './navigation.js?v=dz4';
 import {createUnstuck,createMelee,assignAttackers,mayAttack,stopRadius,WAIT_RADIUS,separateCrowd} from './gameplay.js?v=dz2';
@@ -30,13 +30,14 @@ import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz4';
 import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz2';
 import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles,unlockedAreas,firstLevelOfArea} from './progress.js?v=dz3';
 import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,pullProfile,pushProfile,submitScore,fetchTop,fetchFriends,addFriend,removeFriend,friendBoard} from './cloud.js?v=dz2';
-import {settingsFrom,saveSettings} from './settings.js?v=dz5';
+import {settingsFrom,saveSettings} from './settings.js?v=dz6';
 import {qualityProfile,nextAdaptiveLevel,isLowFps} from './quality.js?v=dz1';
 import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
 import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz2';
 import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './hints.js?v=dz1';
 import {countScene,entityHealth} from './scene-check.js?v=dz1';
-import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode} from './climate.js?v=dz1';
+import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode} from './climate.js?v=dz2';
+import {createStoryClock,countdown,cleanBattery,stepBattery} from './story-clock.js?v=dz1';
 import {validateHeroName} from './name-entry.js?v=dz1';
 import {newAttempt,recordVisit,recordGoal,recordKillType,fatalCause,reachedHome,buildReport,saveBestScore,durationLabel,distanceLabel,resultText,drawSurvivalCard} from './survival-report.js?v=dz2';
 
@@ -173,17 +174,23 @@ let film=null,filmTime=0,hero={name:'',sex:'male'},checkpoint=null;
 let collected=[],equipped=null,spawnWait=0,noise=0,swing=0;
 const unstuck=createUnstuck(),melee=createMelee();let shoveTime=0,torchGrace=0;
 let attempt=newAttempt(),homeCompleted=false,reportOpen=false,survivalResult=null,sessionStoryBest=0;
-let storySeconds=0,climate=climateAt(timeMode,0),climateNext=0;
+let storySeconds=0,storyClock=createStoryClock(),climate=climateAt('story',0),climateNext=0;
+let chapterCheckpoints={},checkpointAge=0;
+function clockText(){
+  const {phase,remaining}=storyClock.phase;
+  return storyClock.held?'NIGHT · HOLD':phase.toUpperCase()+' · '+countdown(remaining);
+}
+function lightingMode(){return storyClock.stage==='explore'?timeMode:'story'}
 let hearingActivity={noise:0,speed:0,crouching:false};
 function refreshClimate(now,force=false,cinematic=false){
   if(!force&&now<climateNext)return;
   climateNext=now+150;
-  climate=cinematic?openingClimate():climateAt(timeMode,storySeconds);
+  climate=cinematic?openingClimate():climateAt(lightingMode(),storySeconds,undefined,storyClock.tick);
   ctx.setClimate(climate,weatherEffects,street.mods?.fog??1,street.mods?.rain??1);
   sound.setWeather(climate.rain);
   for(const [sprite,base] of nightGlows)sprite.material.opacity=base*climate.lights;
   if(!cinematic){
-    const label=clockLabel(climate.hour)+' · '+climate.name;
+    const label=clockText()+' · '+clockLabel(climate.hour)+' · '+climate.name;
     updateLabel('climateStatus',label);
   }
 }
@@ -194,8 +201,12 @@ try{
     checkpoint=data;hero={name:data.name,sex:data.sex};
   }
 }catch{}
-function saveStory(){
-  checkpoint={...hero,x:player.x,z:player.z,yaw,collected:[...collected],equipped,ammo,reserve,storySeconds,homeCompleted};
+function saveStory(chapter){
+  const snapshot={...hero,x:player.x,z:player.z,yaw,collected:[...collected],equipped,ammo,reserve,storySeconds,homeCompleted,
+    clock:storyClock.snapshot(),battery,torchOn};
+  if(chapter&&!chapterCheckpoints[chapter])chapterCheckpoints[chapter]=snapshot;
+  checkpoint={...snapshot,chapterCheckpoints:{...chapterCheckpoints}};
+  checkpointAge=0;
   try{localStorage.setItem(saveKey,JSON.stringify(checkpoint))}catch{}
 }
 let worldZone=null,zoneTimer=0,petrolCans=0;
@@ -243,7 +254,8 @@ function syncToggles(){
   markersToggle.textContent=mapMarkers?'ON':'OFF';markersToggle.setAttribute('aria-pressed',String(mapMarkers));
   if(lightningToggle){lightningToggle.textContent=lightningFlash?'ON':'OFF';lightningToggle.setAttribute('aria-pressed',String(lightningFlash))}
   if(motionToggle){motionToggle.textContent=reduceMotion?'ON':'OFF';motionToggle.setAttribute('aria-pressed',String(reduceMotion))}
-  timeModeInput.value=timeMode;
+  timeModeInput.value=lightingMode();
+  timeModeInput.disabled=storyClock.stage!=='explore';
   weatherToggle.textContent=weatherEffects?'ON':'OFF';weatherToggle.setAttribute('aria-pressed',String(weatherEffects));
   if(!mapMarkers){mapHint=null;$('mapInfo').textContent=''}
   if(!weaponHints){hintCard=null;$('hintCard').hidden=true}
@@ -592,7 +604,10 @@ function updateTraffic(real){
 function reset(){
   attempt=newAttempt();homeCompleted=checkpoint?.homeCompleted===true;
   reportOpen=false;survivalResult=null;$('survivalReport').hidden=true;document.body.classList.remove('reporting');
-  storySeconds=cleanStorySeconds(checkpoint?.storySeconds);refreshClimate(performance.now(),true);
+  storySeconds=cleanStorySeconds(checkpoint?.storySeconds);
+  storyClock=createStoryClock(checkpoint?.clock,homeCompleted,storySeconds);
+  chapterCheckpoints={...checkpoint?.chapterCheckpoints};checkpointAge=0;
+  refreshClimate(performance.now(),true);syncToggles();
   street.traffic?.reset();petrolCans=0;
   $('trafficLoot').hidden=$('trafficWarning').hidden=true;
   player.set(checkpoint?.x??stand.x,1.53,checkpoint?.z??stand.z);
@@ -612,7 +627,7 @@ function reset(){
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   kit=loadout();hp=100;ammoState={};
   selectGun(mode==='level'&&chosen?LEVEL_GUNS[(chosen.id-1)%6]:'rifle',true);
-  battery=100;light(true);lowFpsStreak=0;ctx.gunScene.visible=false;ammo=reserve=0;yaw=checkpoint?.yaw??Math.PI;
+  battery=cleanBattery(checkpoint?.battery);light(checkpoint?.torchOn===true);lowFpsStreak=0;ctx.gunScene.visible=false;ammo=reserve=0;yaw=checkpoint?.yaw??Math.PI;
   headshots=notice=headshotPop=shakeAmt=slowTimer=0;pitch=-.035;
   score=shots=hitShots=hpLost=runTime=0;levelDone=false;bossKills=0;lastRun=null;
   wave=1;breakTimer=-1;waveBanner=2.2;shopOpen=false;
@@ -730,7 +745,9 @@ window.addEventListener('keydown',e=>{if(film&&e.code==='Escape')film.finish()})
 document.addEventListener('visibilitychange',()=>{
   last=performance.now();
   if(film){if(document.hidden)film.stopVoice();sound.active(!document.hidden)}
+  else if(document.hidden&&running&&hp>0)saveStory();
 });
+window.addEventListener('pagehide',()=>{if(running&&hp>0&&!film)saveStory()});
 function refreshDaily(){}
 function settleRun(extra={}){
   const run={mode:mode==='daily'?'daily':mode,score,kills,wave,headshots,stars:extra.stars||0,area,duration:runTime,bossKills,levelId:chosen?chosen.id:0};
@@ -806,9 +823,9 @@ function showSurvivalReport(result,ending=null){
   updateLabel('report-area-count','AREAS VISITED · '+r.visits.length);
   updateLabel('report-area-list',r.visits.join(' · ')||'—');
   updateLabel('report-goal-list',r.goals.join(' · ')||'—');
-  updateLabel('report-primary',r.type==='death'?'RETRY CHECKPOINT':r.type==='home'?'KEEP EXPLORING':'MAIN MENU');
+  updateLabel('report-primary',r.type==='death'?'RETRY CHECKPOINT':r.type==='home'?'CONTINUE INTO NIGHT':'MAIN MENU');
   $('report-menu').hidden=r.type==='victory';
-  updateLabel('report-note',(r.type==='death'?'Retry from your last checkpoint.':r.type==='home'?'Travel objective complete. You can keep exploring.':'Story outcome recorded.')+' This attempt · '+(r.saved?'Best saved on this device.':'Best available for this session only.'));
+  updateLabel('report-note',(r.type==='death'?'Retry from your last checkpoint.':r.type==='home'?'Home reached. Continue to begin the full seven-minute night.':'Story outcome recorded.')+' This attempt · '+(r.saved?'Best saved on this device.':'Best available for this session only.'));
   el.hidden=false;$('report-title').focus({preventScroll:true});
 }
 function closeSurvivalReport(){
@@ -1117,7 +1134,7 @@ function play(on,mouse=false){
   else {$('attackWarn').hidden=true;$('dogWarn').hidden=true;$('weaponGuide').hidden=true}
   document.body.classList.toggle('started',started);
   $('settings').hidden=true;$('levels').hidden=true;$('complete').hidden=true;
-  if(on)saveStory();
+  if(on)saveStory(storyClock.stage==='arrival'?'1':storyClock.stage==='home-night'?'3':undefined);
   else if(hp>0)saveStory();
   if(on)showHintCard();else $('hintCard').hidden=true;
   fpsCount=fpsTime=0;updateLabel('fps','');
@@ -1569,13 +1586,14 @@ function hud(){
   if(waveVisible)updateLabel('wave','WAVE '+wave);
   if(mode==='level'&&chosen)updateLabel('objective','L'+chosen.id+' · WAVE '+min(wave,chosen.waves)+'/'+chosen.waves+' · ★ '+goalText(chosen.two));
   else if(mode==='daily')updateLabel('objective','DAILY · TARGET '+daily.target+' · '+score+'/'+daily.target);
-  else if(mode==='openworld'){updateLabel('next',(worldZone?.name||'KSRTC Bus Stand').toUpperCase()+' · '+clockLabel(climate.hour));updateLabel('objective',(homeCompleted?'Veedu reached · Explore freely':objective+' · '+formatDistance(objectiveDistance(player,OBJECTIVE)))+' · '+climate.name)}
+  else if(mode==='openworld'){updateLabel('next',clockText()+' · '+clockLabel(storyClock.phase.hour));updateLabel('objective',homeCompleted?(storyClock.stage==='home-night'?'Veedu · Survive the night':'Veedu reached · Explore freely'):objective+' · '+formatDistance(objectiveDistance(player,OBJECTIVE)))}
   else updateLabel('objective','ENDLESS · BEST WAVE '+(best.wave||'—'));
   if(hintCard&&!$('hintCard').hidden)updateLabel('hintDist',formatDistance(hintDistance(player,hintCard)));
   updateLabel('hp',hp);
   $('health').style.transform='scaleX('+hp/100+')';
   $('vitals').classList.toggle('critical',hp<=30);
-  updateLabel('armor',(kit.armor?'+'+kit.armor+' ARMOR · ':'')+'LIGHT '+Math.ceil(battery)+'%');
+  updateLabel('armor',(kit.armor?'+'+kit.armor+' ARMOR · ':'')+'LIGHT '+Math.ceil(battery)+'% '+(battery<=20?'LOW':torchOn?'ON':'OFF'));
+  $('armor').classList.toggle('low-battery',battery<=20);
   updateLabel('ammo',ammo);updateLabel('capacity',reserve);
   $('reload').classList.toggle('empty',ammo<=5&&!reload);
   updateLabel('load',reload?'Reloading':!ammo?'Find ammo':!reserve?'Last mag':stats.short);
@@ -1617,7 +1635,14 @@ function frame(now){
   if(running&&!levelDone){
     runTime+=real;
     if(mode==='openworld'&&!document.hidden)attempt.seconds+=Math.max(0,elapsed);
-    if(!document.hidden)storySeconds=cleanStorySeconds(storySeconds+clamp(elapsed,0,.5));
+    if(!document.hidden){
+      const seconds=clamp(elapsed,0,.5);
+      storySeconds=cleanStorySeconds(storySeconds+seconds);
+      const transition=storyClock.advance(seconds);
+      checkpointAge+=seconds;
+      if(transition==='sunrise'){saveStory('4');syncToggles();refreshClimate(now,true)}
+      else if(transition==='hold'){saveStory();refreshClimate(now,true)}
+    }
   }
   refreshClimate(now);
   if(!running&&started&&hp<=0&&retryLock>0){
@@ -1685,7 +1710,7 @@ function frame(now){
     if(!reload){[ammo,reserve]=refillMagazine(ammo,reserve,stats.mag);sound.click(.92)}
   }
   if(running){
-    battery=clamp(battery+active*(torchOn?-1.1:.4),0,100);
+    if(!document.hidden)battery=stepBattery(battery,torchOn,clamp(elapsed,0,.5));
     if(torchOn&&!battery)light(false);
     // Torch flickers and dims when an infected is very close.
     torchGrace=max(0,torchGrace-active);
@@ -1776,9 +1801,11 @@ function frame(now){
   updateTraffic(real);
   if(running&&!hp)play(false);
   if(running&&mode==='openworld'&&!homeCompleted&&hp>0&&reachedHome(player,OBJECTIVE)){
-    recordGoal(attempt,'home');homeCompleted=true;play(false);showSurvivalReport('home');
+    recordGoal(attempt,'home');homeCompleted=true;storyClock.arriveHome();
+    refreshClimate(now,true);saveStory('3');play(false);showSurvivalReport('home');
   }
   if(running){
+    if(!document.hidden&&checkpointAge>=15&&hp>0)saveStory();
     if(elapsed>0&&elapsed<1){
       fpsTime+=elapsed;fpsCount++;
       if(fpsTime>=1){

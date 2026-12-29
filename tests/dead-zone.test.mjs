@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v24'/);
+  assert.match(sw,/const VERSION='dz-v25'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1031,11 +1031,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz49',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz50',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz49'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz50'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1456,7 +1456,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz49</,'menu must show build version v dz49');
+  assert.match(html,/id="buildVer"[^>]*>v dz50</,'menu must show build version v dz50');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -1541,11 +1541,14 @@ test('local spawn populations respect quality, visibility, collision and safe ho
   }
 });
 
-test('story clock starts before sunrise, wraps and supports all four time modes',async()=>{
+test('story clock starts at sunset, wraps and supports all four lighting modes',async()=>{
   const C=await import('../street/climate.js');
-  assert.equal(C.clockHour('story',0),4.5);
-  assert.equal(C.clockHour('story',C.DAY_SECONDS),4.5);
-  assert.equal(C.clockHour('story',450),12);
+  assert.equal(C.clockHour('story',0),18);
+  assert.equal(C.clockHour('story',C.DAY_SECONDS),18);
+  assert.equal(C.clockHour('story',90),19.5);
+  assert.equal(C.clockHour('story',510),4.5);
+  assert.equal(C.clockHour('story',600),6.5);
+  assert.equal(C.DAY_SECONDS,1200);
   assert.equal(C.clockHour('day',999999),12);
   assert.equal(C.clockHour('night',0),23);
   assert.equal(C.clockHour('realtime',0,new Date(2026,11,29,15,30)),15.5);
@@ -1745,4 +1748,62 @@ test('stance anchors remain world-locked, gait advances with displacement, jump 
   const j=createJump();assert.equal(j.step(.01,true).state,'anticipate');
   let peak=0,last;for(let i=0;i<100;i++){last=j.step(.01,false);peak=Math.max(peak,last.height)}
   assert.ok(peak>.4&&peak<.6);assert.equal(last.state,'ground');assert.equal(last.height,0);
+});
+
+
+test('island clock uses exact 20Hz phase boundaries and a 24,000 tick cycle',async()=>{
+  const C=await import('../street/story-clock.js');
+  assert.deepEqual([C.DAY_TICKS,C.SUNSET_TICKS,C.NIGHT_TICKS,C.SUNRISE_TICKS,C.CYCLE_TICKS],[12000,1800,8400,1800,24000]);
+  for(const [tick,phase,seconds,hour] of [[0,'day',600,6.5],[12000,'sunset',90,18],[13800,'night',420,19.5],[22200,'sunrise',90,4.5],[24000,'day',600,6.5]]){
+    const p=C.phaseAt(tick);assert.equal(p.phase,phase);assert.equal(p.remaining,seconds*20);assert.equal(p.hour,hour);
+  }
+  assert.equal(C.countdown(8400),'07:00');
+  const clock=C.createStoryClock({version:1,tick:0,stage:'explore'});
+  for(let i=0;i<1200*60;i++)clock.advance(1/60);
+  assert.equal(clock.tick,0);
+  clock.advance(.049);assert.equal(clock.tick,0);clock.advance(.001);assert.equal(clock.tick,1);
+});
+
+test('arrival holds at night until home and then grants exactly seven minutes of night',async()=>{
+  const C=await import('../street/story-clock.js');
+  const clock=C.createStoryClock();
+  assert.equal(clock.tick,C.SUNSET_START);
+  clock.advance(89.95);assert.equal(clock.tick,C.NIGHT_START-1);
+  assert.equal(clock.advance(.05),'hold');assert.ok(clock.held);
+  clock.advance(1200);assert.equal(clock.tick,C.NIGHT_START);
+  assert.ok(clock.arriveHome());assert.ok(!clock.held);
+  clock.advance(419.95);assert.equal(clock.phase.phase,'night');assert.equal(clock.phase.remaining,1);
+  assert.equal(clock.advance(.05),'sunrise');assert.equal(clock.phase.remaining,1800);
+  assert.equal(clock.stage,'explore');assert.equal(clock.phase.phase,'sunrise');
+  assert.equal(clock.arriveHome(),false);clock.advance(90);assert.equal(clock.phase.phase,'day');
+  clock.advance(1200);assert.equal(clock.tick,0);
+  const early=C.createStoryClock();early.advance(7);early.arriveHome();
+  assert.equal(early.phase.remaining,C.NIGHT_TICKS);
+  assert.equal(early.advance(510),'sunrise');assert.equal(early.tick,0);
+});
+
+test('clock checkpoint and legacy migration preserve the correct stage without catch-up',async()=>{
+  const C=await import('../street/story-clock.js');
+  const clock=C.createStoryClock();clock.advance(500);
+  const hold=C.createStoryClock(clock.snapshot());assert.ok(hold.held);
+  hold.arriveHome();hold.advance(100);const restored=C.createStoryClock(hold.snapshot(),true);
+  assert.equal(restored.tick,C.NIGHT_START+2000);assert.equal(restored.stage,'home-night');
+  restored.advance(320);assert.equal(restored.phase.phase,'sunrise');
+  assert.ok(C.createStoryClock(null,false,99999).held);
+  assert.equal(C.createStoryClock(null,true,99999).phase.remaining,C.NIGHT_TICKS);
+  assert.equal(C.createStoryClock({version:1,tick:-1,stage:'explore'}).phase.phase,'sunset');
+});
+
+test('torch runs on active elapsed time, restores charge and supports battery pickups',async()=>{
+  const C=await import('../street/story-clock.js');
+  assert.equal(C.stepBattery(100,true,60),82);
+  assert.equal(C.stepBattery(1,true,10),0);
+  assert.equal(C.stepBattery(0,false,60),9);
+  assert.equal(C.stepBattery(99,false,60),100);
+  assert.equal(C.cleanBattery(0),0);assert.equal(C.cleanBattery(undefined),100);
+  const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+  assert.ok(sw.includes("'./street/story-clock.js'"));
+  const source=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(source,/clock:storyClock.snapshot\(\),battery,torchOn/);
+  assert.match(source,/if\(!document.hidden\)battery=stepBattery/);
 });

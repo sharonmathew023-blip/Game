@@ -1,7 +1,7 @@
 // Cache the whole offline shell. Bump VERSION after any content change.
 // Network-first keeps online players on the newest files. The new worker takes
 // over at once, clears old Dead Zone caches and reloads pages that old workers held.
-const VERSION='dz-v24';
+const VERSION='dz-v25';
 const PREFIX='dead-zone-shell-';
 const SHELL=PREFIX+VERSION;
 const ASSETS=[
@@ -13,6 +13,7 @@ const ASSETS=[
   './street/enemy-combat.js',
   './street/vehicle-detail.js',
   './street/climate.js',
+  './street/story-clock.js',
   './street/survival-report.js',
   './assets/fonts/NotoSansMalayalam-Regular.ttf',
   './street/world-layout.js',

@@ -1,4 +1,4 @@
-import {cleanTimeMode} from './climate.js?v=dz1';
+import {cleanTimeMode} from './climate.js?v=dz2';
 // Stored settings are always clamped. Bad or blocked storage keeps defaults.
 export const DEFAULT_SETTINGS={volume:.8,sensitivity:1,radar:true,weaponHints:true,mapMarkers:true,lightningFlash:true,reduceMotion:false,timeMode:'story',weatherEffects:true};
 

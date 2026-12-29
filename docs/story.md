@@ -1,55 +1,56 @@
-# DEAD ZONE
+# DEAD ZONE — Island Survival
 
-*Leave inu naattil vannathaanu. Ini veettil ethanam.*
+**Current canonical story. Supersedes all earlier versions.** One connected story survival game on an island overrun by zombies. You come home and must get your family out alive.
 
-Final story. One mode — Open World Story.
+## Kuttan (required)
 
-## Characters
+A scared dog finds the player in Chapter 1 and becomes their permanent companion. Kuttan sniffs out loot and points toward it with a bark and sniff trail. Kuttan cannot die and must never be removed.
 
-- **Hero** — The player enters a name and selects male or female. After years working outside Kerala, the hero comes home on leave.
-- **Amma** — At home, bitten and slowly turning.
-- **Achan** — At home looking after Amma, secretly bitten.
-- **Aniyathi** — The hero's sister works in the town pharmacy. She found the antidote and is missing.
+## Chapter 1 — Evening Arrival (sunset)
 
-## Opening cutscene
+Arrive by the last boat or bus. Establish the outbreak through the empty jetty, abandoned vehicles, distant screams, and the first walker. Kuttan finds the player.
 
-75 seconds, skippable, rendered in-engine with existing models, moving cameras, rain, lightning and on-screen messages. Always subtitle dialogue and make every beat understandable muted. Amma calls the male hero Monu and the female hero Molu. Aniyathi says Chetta or Chechi respectively.
+## Chapter 2 — Reach Home
 
-1. **0–12 s** — Rainy night road. A chemical factory lorry skids. A can falls and leaks green chemical. “2 divasam munne...”
-2. **12–25 s** — A street dog licks the chemical. Its eyes turn red. It runs and bites the factory watchman. He falls. Lightning, cut to black, distant screaming.
-3. **25–40 s** — Inside a KSRTC bus, the hero sleeps with a bag on their lap. Rain on the window. Phone vibrates. Amma's voice note reads “Monu/Molu, nee eppo ethum? Ivide entho preshnam undu. Aalkkar... aalkkar kadikkunnu.”
-4. **40–55 s** — The bus brakes hard. Lights flicker. The driver seat is empty, the door open, rain coming in. Outside, the bus stand is empty. A bag and slippers lie abandoned. Radio broadcast — “Purathirangaruthu. Kadikittiyavar aakramikkunnu.”
-5. **55–70 s** — Aniyathi's message types out on the phone. “Chetta/Chechi, pharmacy fridge il oru antidote undu. Blue box. Ammakku kadikittiyittundu. Time illa. Njan...” The message stops. No reply. Phone battery low.
-6. **70–75 s** — The hero stands at the bus stand with the bag. A distant zombie silhouette turns its head. DEAD ZONE appears. Objective — “Pharmacy ilekku pokuka. Antidote edukuka.”
+Fight or sneak through the village as the light fades. Use the torch when darkness falls. Find the family hiding inside the house and play an emotional reunion dialogue. Home is not completely safe: zombies are outside.
 
-Gameplay begins at the bus stand with only a bag and phone. No gun.
+## Chapter 3 — Night Survival (full night)
 
-## Chapters
+The jetty is too dark and dangerous; the family is hurt and tired. Escape must wait. Barricade doors and windows with planks. Search nearby houses for food and medicine with Kuttan. Defend the house in three waves. A screamer calls a horde; crow zombies attack the roof. Manage generator fuel and torch battery and keep the family alive. Optional sleep/skip unlocks only after all defence missions.
 
-1. **Bus Stand** — Learn movement, pick up an iron rod, face the first zombie and reach the town road.
-2. **Town Traffic Block** — Everyone abandoned damaged vehicles and ran. Weave through the jam, loot cars, avoid alarms and encounter trapped zombies. Find a vettukathi, then a gun with little ammo in a police jeep. Reach the pharmacy.
-3. **Pharmacy** — The sister is missing. Only her bag, phone and note remain. Fuel the generator with a petrol can from the traffic jam. Starting it attracts zombies. Open the fridge and take the single dose. “Ammakku ethikkanam. Vegam.”
-4. **Village** — Run home through idavazhi, the thodu bridge, mud and rain. More zombies appear. The light at home comes into view.
-5. **Veedu** — Amma is turning. Give her the antidote. She slowly recovers. The hero notices the bite on Achan's hand. Achan says “Ammaye nokkanamayirunnu.” The only dose is gone.
-6. **Paddy, Backwaters, School Camp** — The sister is at the factory making more doses. Cross flooded paddy and backwaters by boat. Pass the school camp survivors. Helping them is optional and affects the ending.
-7. **Factory** — Aniyathi is alive but injured. She has made two doses. Fight the infected watchman boss in the chemical leak area. A boss hit can break a dose.
+## Chapter 4 — Escape Plan (sunrise, then day)
 
-## Endings
+The family reveals that a boat is at the jetty. Search buildings for the key, fuel, battery, spark plug, rope, and engine part. Kuttan leads the player toward the parts. If night falls before completion, return home, survive, and continue the next day. Keep collected parts.
 
-Warn the player that time is short. Player actions determine the ending.
+## Chapter 5 — Boat Escape (daytime)
 
-### 1. Veedu
+Escort the family to the jetty, carry fuel, and defend them while the engine starts. Fight the final crow flock and brute. Escape and show a scorecard. Use a different ending if any family member has less than 40% HP.
 
-Help the camp, get the boat, reach home fast and keep both doses safe. Achan and the camp receive doses. At morning breakfast, Amma scolds the hero for muddy shoes. Everyone cries.
+## Clock rules
 
-### 2. Achante Vazhi
+20 ticks per second of active play (one tick per 50 ms). Paused menus, reports, cutscenes, and hidden pages do not advance the clock.
 
-Reach home in time with one dose broken. A mother from the camp arrives with a bitten child. One dose, two patients. Achan gives the dose to the child. “Enikku ente makkale kittiyille. Avarkkum venam.” He locks the gate from outside and rings the temple bell all night to draw the zombies away. The bell stops at morning.
+| Phase | Duration | Ticks | Cycle range |
+| --- | --- | --- | --- |
+| Day | 10 min | 12,000 | 0–11,999 |
+| Sunset | 1.5 min | 1,800 | 12,000–13,799 |
+| Night | 7 min | 8,400 | 13,800–22,199 |
+| Sunrise | 1.5 min | 1,800 | 22,200–23,999 |
+| Full cycle | 20 min | 24,000 | Wrap to 0 |
 
-### 3. Vaiki Poyi
+- Start the story at sunset.
+- Hold the clock in early night until the player reaches home. Start a full seven-minute night upon arrival at home.
+- Chapter 4 starts at sunrise. After the story, free roam loops the full cycle.
+- Save a checkpoint at every chapter start. Preserve existing save data and maintain guest/offline play.
 
-The player is too slow. The front door is open, a lamp burning. Achan's voice note says “Nee varum ennu ariyaam. Vannaal akathu kayararuthu.” Two plates of rice sit untouched. Something moves in the dark kitchen. The flashlight dies. Cut to black.
+## Build order and scope
 
-## Rules
+Complete and test one step; wait for the player's approval before the next.
 
-One connected open world with free roaming at any time. Objectives guide the player. No teleporting or level selection. Include slow normal zombies, fast low-HP runners, slow high-HP fat zombies and trapped car zombies. Provide visual warnings for muted play, subtitles for all dialogue, guest play without login and autosave checkpoints. Target low-end Android and iPhone Safari.
+1. **Day-night clock and torch (dz50):** integer tick schedule, early-night hold, full night at home, sunrise transition, saved clock and torch, compact countdown HUD. Existing home-arrival report and interim exploration remain playable. Clock-stage checkpoints at arrival, home-night and sunrise are foundations for chapters 1, 3 and 4; chapters 2 and 5 will be checkpointed when their missions exist. Existing lighting overrides are available in interim free exploration, not during arrival or the first night. Existing supply/vehicle battery pickups remain usable. Torch drains 0.30 percentage points/sec while on and slowly recovers 0.15/sec while off; balance can be tuned with the later generator/loot systems.
+2. Island map and Kuttan (expand existing companion, do not remove him).
+3. Chapters 1 and 2 (replace the existing temporary bus opening and home objective with this story).
+4. Chapter 3 (family health, barricades, food/medicine, generator, three defence waves, screamer and crow threats, sleep gate).
+5. Chapters 4 and 5 (persistent parts, multi-day survival, escort, final attack, boat escape and endings).
+
+The existing map, companion, combat and opening sequence remain available during Step 1 only as temporary playable content; this document, not the old opening, defines the final story.

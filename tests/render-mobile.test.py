@@ -47,7 +47,7 @@ HOOK = r"""({legacy,fail})=>{
 # Instrument the local test copy only. Read actual framebuffer pixels immediately
 # after drawing, while the default drawing buffer is still valid.
 PROBE = r"""
-import {lightAt,WEATHER} from './climate.js?v=dz1';
+import {lightAt,WEATHER} from './climate.js?v=dz2';
 window.__weatherFrame=(hour,id,on=true,level=0)=>{
   // Fixed player viewpoint on the paddy road for repeatable weather comparisons.
   // This hook exists only in the intercepted test module, never in production.
@@ -134,6 +134,9 @@ window.__fatalHotfix=()=>{
   if(hp<=0)play(false);
   return {hp,seconds:ticks*.05,report:reportOpen};
 };
+window.__clockState=()=>({clock:storyClock.snapshot(),phase:storyClock.phase.phase,held:storyClock.held,battery,torchOn,
+  saved:JSON.parse(localStorage.getItem(saveKey)),lighting:climate.hour,settingsLocked:timeModeInput.disabled});
+window.__clockHold=()=>{storyClock.advance(90);refreshClimate(performance.now(),true);hud();saveStory();return __clockState()};
 window.__hotfixReset=()=>{
   // Reset the independent scripted test encounter before report regression.
   reportOpen=false;$('survivalReport').hidden=true;document.body.classList.remove('reporting','dead');
@@ -167,7 +170,7 @@ window.__reportScenario=kind=>{
   }
 };
 window.__reportState=()=>({open:reportOpen,running,hp,homeCompleted,
-  x:player.x,z:player.z,checkpoint:checkpoint&&{x:checkpoint.x,z:checkpoint.z,homeCompleted:checkpoint.homeCompleted},
+  x:player.x,z:player.z,clock:storyClock.snapshot(),checkpoint:checkpoint&&{x:checkpoint.x,z:checkpoint.z,homeCompleted:checkpoint.homeCompleted,clock:checkpoint.clock,chapters:Object.keys(checkpoint.chapterCheckpoints||{})},
   result:survivalResult,attempt:{seconds:attempt.seconds,distance:attempt.distance,kills:attempt.kills,goals:[...attempt.goals]},
   best:localStorage.getItem('dz-story-best-score-v1')});
 // Deterministic mobile route rehearsal: same production movement, navigation,
@@ -384,6 +387,8 @@ def verify_report(page):
     home=page.evaluate("__reportState()")
     assert home["result"]["type"]=="home" and home["homeCompleted"] and home["checkpoint"]["homeCompleted"],home
     assert home["result"]["goals"]==["Reach home"],home
+    assert home["clock"]["stage"]=="home-night" and home["clock"]["tick"]==13800,home
+    assert "3" in home["checkpoint"]["chapters"],home
     if dest:
         page.screenshot(path=str(Path(dest)/"phase3-home.jpg"),type="jpeg",quality=91)
     page.locator("#report-primary").tap()
@@ -487,6 +492,23 @@ def run():
             page.wait_for_function("document.body.classList.contains('playing')",timeout=15000)
             page.wait_for_function("window.__dzStats?.().hordeVisible>=1",timeout=30000)
             assert page.evaluate("!!document.querySelector('#weaponGuide').offsetWidth"),tag
+            arrival=page.evaluate("__clockState()")
+            assert arrival["phase"]=="sunset" and arrival["settingsLocked"] and "1" in arrival["saved"]["chapterCheckpoints"],arrival
+            assert not arrival["torchOn"],arrival
+            if not legacy and not fail:
+                page.locator("#torch").tap()
+                page.wait_for_function("__clockState().battery<100",timeout=10000)
+                page.locator("#pause").tap()
+                frozen=page.evaluate("__clockState()")
+                assert frozen["saved"]["torchOn"] and frozen["saved"]["battery"]<100,frozen
+                page.wait_for_timeout(250)
+                assert page.evaluate("__clockState().clock.tick")==frozen["clock"]["tick"],frozen
+                page.locator("#action").tap()
+                page.wait_for_function("document.body.classList.contains('playing')")
+                held=page.evaluate("__clockHold()")
+                assert held["held"] and held["clock"]["tick"]==13800,held
+                page.locator("#torch").tap()
+                print("PASS sunset, torch drain, pause/checkpoint persistence and early-night hold",flush=True)
             world=page.evaluate("__pixelProbe('map')")
             zombie=page.evaluate("__pixelProbe('zombie')")
             assert world["different"]>50 and not world["error"],(tag,world)
