@@ -507,10 +507,90 @@ code{font-family:monospace}
 @media(max-width:700px){#weaponGuide{top:calc(var(--top) + 52px);font-size:9px}}
 @media(max-width:520px) and (min-height:400px){#weaponGuide{top:calc(var(--top) + 92px)}}
 @media(max-width:380px) and (max-height:399px){#weaponGuide{font-size:8px;padding:3px 4px;gap:3px}#weaponDirection{font-size:14px}}
+
+@font-face{font-family:"DZ Malayalam";src:url("assets/fonts/NotoSansMalayalam-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0D00-0D7F}
+/* A single report on top of the last rendered gameplay frame. No new GPU pass. */
+body.reporting>canvas{filter:blur(5px) saturate(.75) brightness(.83)}
+body.reporting aside{background:linear-gradient(112deg,#080d106e,#10181825 70%,#080e1288)}
+body.reporting header,body.reporting section,body.reporting #hintCard{display:none!important}
+#survivalReport{
+  --result:#ff8a78;position:fixed;inset:0;height:var(--hud-h);z-index:6;
+  display:flex;align-items:center;justify-content:safe center;overflow:auto;
+  padding:max(12px,calc(var(--safe-top) + 8px)) max(12px,calc(var(--safe-right) + 8px)) max(12px,calc(var(--safe-bottom) + 8px)) max(12px,calc(var(--safe-left) + 8px));
+  background:radial-gradient(ellipse at 20% 45%,#782c281d,transparent 65%);pointer-events:auto;color:#f6f3e9;text-shadow:none;
+  font:500 13px/1.25 Arial,"DZ Malayalam",system-ui,sans-serif;touch-action:pan-y
+}
+#survivalReport[data-result=home],#survivalReport[data-result=victory]{--result:#a9e6bd;background:radial-gradient(ellipse at 20% 45%,#28644329,transparent 65%)}
+.report-shell{
+  width:min(100%,1060px);margin-block:auto;display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.38fr);
+  gap:clamp(12px,2.5vw,28px);padding:clamp(14px,2.5vw,30px);
+  border:1px solid #a6ac9b38;border-top:2px solid var(--result);background:linear-gradient(125deg,#111a1bd9,#0b1112e5 52%,#14201fd9);
+  border-radius:9px;box-shadow:0 18px 65px #0008;flex:none
+}
+#survivalReport:not(.reduce-motion) .report-shell{animation:report-enter .3s ease-out both}
+@keyframes report-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#survivalReport .report-shell{animation:none!important}}
+.report-intro{display:flex;flex-direction:column;gap:8px;min-width:0;justify-content:center}
+.report-brand{font-size:10px;font-weight:800;letter-spacing:.16em;color:#c4c8be;display:flex;align-items:center;gap:8px}
+.report-brand::before{content:"";width:15px;height:3px;background:var(--result)}
+#report-title{font:1000 clamp(32px,5.9vw,65px)/.94 Arial,sans-serif;margin:6px 0 0;letter-spacing:-.055em;color:var(--result);overflow-wrap:anywhere}
+#report-ml{color:#d5d7cb;font:400 clamp(12px,2vw,16px)/1.4 "DZ Malayalam",system-ui,sans-serif}
+#report-cause{font-size:clamp(12px,1.8vw,16px);color:#f5eadb;font-weight:650}
+#report-player{color:#a8b7b2;font-size:11px;overflow-wrap:anywhere}
+.report-score{margin-top:10px;padding-top:10px;border-top:1px solid #b3c4bb30;display:grid;grid-template-columns:1fr auto;align-items:end;gap:3px 9px}
+.report-label,.report-stat span,.report-type span{display:block;font-size:10px;color:#a1b4b0;font-weight:700;letter-spacing:.055em;line-height:1.22}
+#report-score{font:900 clamp(32px,5.7vw,62px)/1 Arial,sans-serif;letter-spacing:-.055em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#report-rank{font-size:clamp(13px,2.1vw,19px);font-weight:850;color:var(--result);text-align:right}
+.report-best{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px;color:#d1dad5}
+#report-record{color:var(--result);font-weight:850}
+#report-points{grid-column:1/-1;color:#a8b7b2;font-size:10px;line-height:1.3}
+.report-details{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.report-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.report-stat{padding:10px 9px;background:#d5fff008;border:1px solid #c1d8cd1c;border-radius:4px;min-width:0}
+.report-stat strong{display:block;margin-top:5px;font:850 clamp(18px,2.7vw,28px)/1.1 Arial,"DZ Malayalam",sans-serif;letter-spacing:-.04em;color:#fff7e9;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.report-row-heading{display:flex;justify-content:space-between;align-items:center;gap:5px;border-bottom:1px solid #b2c4b929;padding-bottom:4px;font-weight:750;font-size:11px;color:#e0e7db}
+.report-kill-types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.report-type{border-left:2px solid #a6b8ac44;padding-left:7px;min-width:0}
+.report-type strong{font:850 17px/1.15 Arial,"DZ Malayalam",sans-serif;display:block;margin-bottom:3px}
+.report-breakdown{display:grid;grid-template-columns:1fr 1fr;gap:9px;color:#b8c9c1;font-size:10px;line-height:1.3}
+.report-breakdown div{min-width:0;overflow-wrap:anywhere}
+.report-breakdown b{display:block;color:#eaf0e4;font-size:10px;margin-bottom:3px}
+.report-actions{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:7px;margin-top:2px}
+.report-actions button{min-width:0;min-height:44px;padding:7px 6px;font:800 11px/1.15 Arial,"DZ Malayalam",sans-serif;letter-spacing:.035em;border:1px solid #d2ded355;background:#c4fff00a;white-space:normal;touch-action:manipulation}
+.report-actions #report-primary{background:var(--result);color:#121c18;border-color:transparent}
+.report-actions button:hover{border-color:var(--result)}
+#report-note{font-size:10px;color:#b5c0ba;line-height:1.3}
+#shareTextFallback{font:14px/1.3 system-ui,sans-serif;color:#f4f1e4;width:100%;min-height:100px;background:#121c1c;border:1px solid #b6bdb640;padding:8px;user-select:text;-webkit-user-select:text;touch-action:auto}
+#share .form-row{flex-wrap:wrap}
+#share .form-row button{min-width:80px}
+@media(max-width:570px) and (max-aspect-ratio:1/1){
+  .report-shell{grid-template-columns:1fr;gap:13px;padding:14px}
+  .report-intro{gap:5px}#report-title{font-size:clamp(35px,9vw,52px)}
+  .report-score{margin-top:4px;padding-top:7px}
+  #report-score{font-size:43px}.report-stat{padding:8px 6px}
+  .report-stat strong{font-size:20px}.report-label,.report-stat span{font-size:9px}
+  .report-details{gap:9px}
+  .report-actions{grid-template-columns:1fr 1fr}
+  #report-primary{grid-column:1/-1}
+}
+@media(max-height:460px) and (min-aspect-ratio:1/1){
+  .report-shell{gap:12px;padding:12px;grid-template-columns:minmax(0,.78fr) minmax(0,1.4fr)}
+  .report-intro{gap:5px}.report-score{margin-top:5px;padding-top:6px}
+  #report-title{font-size:clamp(28px,5.25vw,48px)}
+  #report-score{font-size:clamp(32px,5vw,44px)}
+  .report-details{gap:6px}.report-stat{padding:6px}
+  .report-stat strong{font-size:clamp(15px,2.8vw,22px);margin-top:3px}
+  .report-label,.report-stat span,.report-type span{font-size:9px}
+  .report-type strong{font-size:15px}.report-actions{gap:5px}
+}
+@media(max-width:390px) and (min-aspect-ratio:1/1){
+  .report-shell{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz46</div>
+<div id="buildVer" aria-label="Build version">v dz47</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -707,7 +787,8 @@ code{font-family:monospace}
     <div class="panel">
       <div class="panel-head"><h2 id="share-title">SHARE CARD</h2><button id="share-close">CLOSE</button></div>
       <canvas id="shareCanvas" width="900" height="1200" aria-label="Shareable score card"></canvas>
-      <div class="form-row"><button id="shareDownload">DOWNLOAD</button><button id="shareSend">SHARE</button></div>
+      <div class="form-row"><button id="shareDownload">SAVE IMAGE</button><button id="shareSend">SHARE IMAGE</button><button id="shareTextBtn">SHARE TEXT</button></div>
+      <textarea id="shareTextFallback" aria-label="Score text to copy" readonly hidden></textarea>
       <p id="shareMsg" class="panel-hint"></p>
       <button id="share-done" class="gold-btn">DONE</button>
     </div>
@@ -746,6 +827,52 @@ code{font-family:monospace}
     <button id="death-share">SHARE CARD</button>
     <button id="death-menu">MENU</button>
   </div>
+
+  <div id="survivalReport" hidden role="dialog" aria-modal="true" aria-labelledby="report-title" aria-describedby="report-cause" data-result="death">
+    <article class="report-shell">
+      <div class="report-intro">
+        <div class="report-brand">DEAD ZONE / SURVIVAL REPORT</div>
+        <h2 id="report-title" tabindex="-1">YOU DIED</h2>
+        <div id="report-ml" lang="ml">യാത്ര അവസാനിച്ചു</div>
+        <div id="report-cause">Infected attack</div>
+        <div id="report-player"></div>
+        <div class="report-score">
+          <div><span class="report-label">SURVIVAL SCORE</span><strong id="report-score">0</strong></div>
+          <div id="report-rank">Newcomer</div>
+          <div class="report-best"><span>PERSONAL BEST</span><b id="report-best">0</b><span id="report-record" hidden>NEW BEST</span></div>
+          <div id="report-points"></div>
+        </div>
+      </div>
+      <div class="report-details">
+        <div class="report-metrics">
+          <div class="report-stat"><span>SURVIVAL TIME</span><strong id="report-time">00m 00s</strong></div>
+          <div class="report-stat"><span>DISTANCE WALKED</span><strong id="report-distance">0 m</strong></div>
+          <div class="report-stat"><span>INFECTED KILLED</span><strong id="report-kills">0</strong></div>
+          <div class="report-stat"><span>HEADSHOT KILLS</span><strong id="report-headshots">0</strong></div>
+          <div class="report-stat"><span>HIT ACCURACY</span><strong id="report-accuracy">—</strong></div>
+          <div class="report-stat"><span>GUIDE OBJECTIVES</span><strong id="report-objectives">0/5</strong></div>
+        </div>
+        <div class="report-row-heading"><span>Infected eliminated</span><span id="report-hits">0/0 attacks</span></div>
+        <div class="report-kill-types">
+          <div class="report-type"><strong id="report-walker">0</strong><span>Walker</span></div>
+          <div class="report-type"><strong id="report-runner">0</strong><span>Runner</span></div>
+          <div class="report-type"><strong id="report-tank">0</strong><span>Brute</span></div>
+          <div class="report-type"><strong id="report-boss">0</strong><span>Boss</span></div>
+        </div>
+        <div class="report-breakdown">
+          <div><b id="report-area-count">AREAS VISITED · 0</b><span id="report-area-list">—</span></div>
+          <div><b>OBJECTIVES DONE</b><span id="report-goal-list">—</span></div>
+        </div>
+        <div class="report-actions">
+          <button id="report-primary" type="button">RETRY CHECKPOINT</button>
+          <button id="report-menu" type="button">MAIN MENU</button>
+          <button id="report-share" type="button">SHARE SCORE</button>
+        </div>
+        <div id="report-note">Results for this attempt. Personal best saved on this device.</div>
+      </div>
+    </article>
+  </div>
+
   <footer class="hud">
     <div id="vitals"><div id="armor"></div><strong id="hp">100</strong> HP<span class="track"><i id="health"></i></span><span class="track"><i id="stamina"></i></span></div>
     <button id="reload" aria-label="Reload" data-gun="rifle">
@@ -836,7 +963,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz46',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz47',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -849,5 +976,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz46"></script>
+<script type="module" src="street/main.js?v=dz47"></script>
 </body></html>

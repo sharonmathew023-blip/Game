@@ -35,6 +35,7 @@ import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './
 import {countScene,entityHealth} from './scene-check.js?v=dz1';
 import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode} from './climate.js?v=dz1';
 import {validateHeroName} from './name-entry.js?v=dz1';
+import {newAttempt,recordVisit,recordGoal,recordKillType,fatalCause,reachedHome,buildReport,saveBestScore,durationLabel,distanceLabel,resultText,drawSurvivalCard} from './survival-report.js?v=dz1';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const statusEl=$('status');
@@ -165,6 +166,7 @@ let best={wave:profile.bestWave,kills:profile.bestKills};
 let mode='openworld',levelId=1,chosen=null,stars=profile.stars,levelDone=false;
 let film=null,filmTime=0,hero={name:'',sex:'male'},checkpoint=null;
 let collected=[],equipped=null,spawnWait=0,noise=0,swing=0;
+let attempt=newAttempt(),homeCompleted=false,reportOpen=false,survivalResult=null,sessionStoryBest=0;
 let storySeconds=0,climate=climateAt(timeMode,0),climateNext=0;
 let hearingActivity={noise:0,speed:0,crouching:false};
 function refreshClimate(now,force=false,cinematic=false){
@@ -187,7 +189,7 @@ try{
   }
 }catch{}
 function saveStory(){
-  checkpoint={...hero,x:player.x,z:player.z,yaw,collected:[...collected],equipped,ammo,reserve,storySeconds};
+  checkpoint={...hero,x:player.x,z:player.z,yaw,collected:[...collected],equipped,ammo,reserve,storySeconds,homeCompleted};
   try{localStorage.setItem(saveKey,JSON.stringify(checkpoint))}catch{}
 }
 let worldZone=null,zoneTimer=0,petrolCans=0;
@@ -198,7 +200,7 @@ let score=0,shots=0,hitShots=0,hpLost=0,runTime=0;
 const input=controls({
   canvas,stick:$('stick'),fire:$('fire'),aim:$('aim'),reload:$('reload'),pause:$('pause'),
   sprint:$('sprint'),crouch:$('crouch'),torch:$('torch'),light:()=>light(!u.torch.value),
-  playing:()=>running,toggle:mouse=>{if(started&&hp>0&&!film)play(!running,mouse)},refill,
+  playing:()=>running,toggle:mouse=>{if(started&&hp>0&&!film&&!reportOpen)play(!running,mouse)},refill,
   sensitivity:()=>sensitivity
 });
 
@@ -305,12 +307,12 @@ function renderMap(){
   const h=Math.max(240,Math.floor((rect.height||window.innerHeight)*dpr));
   if(canvasEl.width!==w||canvasEl.height!==h){canvasEl.width=w;canvasEl.height=h}
   drawMap(g,w,h,{player:{x:player.x,z:player.z,yaw},fog,markers:mapMarkers,hint:mapHint,selected:mapSelected,objective:OBJECTIVE});
-  updateLabel('mapObjective','Objective · ലക്ഷ്യം: '+OBJECTIVE.name+' · '+formatDistance(objectiveDistance(player,OBJECTIVE)));
+  updateLabel('mapObjective',homeCompleted?'Objective done · വീട്ടിലെത്തി':('Objective · ലക്ഷ്യം: '+OBJECTIVE.name+' · '+formatDistance(objectiveDistance(player,OBJECTIVE))));
   const info=selectedInfo(mapSelected,player);
   updateLabel('mapInfo',info?info.name+' · '+info.ml+' · '+info.distanceText:'Tap a marker · മാർക്കർ തൊടുക');
 }
 function openMap(hint=null){
-  if(film)return;
+  if(film||reportOpen)return;
   if(running)play(false);
   mapHint=hint&&mapMarkers?hint:null;mapSelected=null;
   mapState.openMap(mapHint);
@@ -339,7 +341,7 @@ $('mapCanvas').addEventListener('pointerdown',e=>{
 });
 window.addEventListener('keydown',e=>{
   if(e.repeat)return;
-  if(e.code==='KeyM'&&started&&!film){mapState.open?closeMap():openMap()}
+  if(e.code==='KeyM'&&started&&!film&&!reportOpen){mapState.open?closeMap():openMap()}
   else if(e.code==='Escape'&&mapState.open)closeMap();
 });
 window.addEventListener('resize',()=>{if(mapState.open)renderMap()});
@@ -581,6 +583,8 @@ function updateTraffic(real){
   if(near)updateLabel('trafficLootLabel',next.name);else if(item)updateLabel('trafficLootLabel',LOOT[item.type].label);
 }
 function reset(){
+  attempt=newAttempt();homeCompleted=checkpoint?.homeCompleted===true;
+  reportOpen=false;survivalResult=null;$('survivalReport').hidden=true;document.body.classList.remove('reporting');
   storySeconds=cleanStorySeconds(checkpoint?.storySeconds);refreshClimate(performance.now(),true);
   street.traffic?.reset();petrolCans=0;
   $('trafficLoot').hidden=$('trafficWarning').hidden=true;
@@ -694,7 +698,7 @@ function choose(sex){
 }
 for(const b of document.querySelectorAll('[data-sex]'))b.onclick=()=>choose(b.dataset.sex);
 choose(hero.sex);
-$('restartStory').onclick=()=>{checkpoint=null;updateMenu();$('heroName').focus()};
+$('restartStory').onclick=()=>{checkpoint=null;homeCompleted=false;try{localStorage.removeItem(saveKey)}catch{}updateMenu();$('heroName').focus()};
 function begin(){
   if(film)return;
   if(started||checkpoint){play(true);return}
@@ -717,7 +721,8 @@ function begin(){
 }
 window.addEventListener('keydown',e=>{if(film&&e.code==='Escape')film.finish()});
 document.addEventListener('visibilitychange',()=>{
-  if(film){last=performance.now();if(document.hidden)film.stopVoice();sound.active(!document.hidden)}
+  last=performance.now();
+  if(film){if(document.hidden)film.stopVoice();sound.active(!document.hidden)}
 });
 function refreshDaily(){}
 function settleRun(extra={}){
@@ -770,20 +775,85 @@ function renderExtras(){
 }
 function openExtras(){renderExtras();$('extras').hidden=false}
 function closeExtras(){$('extras').hidden=true}
+function showSurvivalReport(result,ending=null){
+  if(reportOpen)return;
+  const report=buildReport(attempt,{name:hero.name,location:zoneAt(player.x,player.z)?.name||areaLabel(),score,shots,hitShots,headshots},result,ending);
+  const record=saveBestScore(localStorage,report.score,sessionStoryBest);sessionStoryBest=record.best;
+  survivalResult={...report,...record};
+  const r=survivalResult,el=$('survivalReport');
+  reportOpen=true;running=false;
+  el.dataset.result=r.type;el.classList.toggle('reduce-motion',reduceMotion);el.scrollTop=0;
+  document.body.classList.add('reporting');document.body.classList.remove('playing');
+  $('death').hidden=$('complete').hidden=true;
+  updateLabel('report-title',r.title);updateLabel('report-ml',r.malayalam);updateLabel('report-cause',r.reason);
+  updateLabel('report-player',r.name+' · '+r.location);
+  updateLabel('report-score',r.score.toLocaleString('en-IN'));updateLabel('report-rank',r.rank);
+  updateLabel('report-best',r.best.toLocaleString('en-IN'));$('report-record').hidden=!r.record;
+  updateLabel('report-points',r.combatScore+' combat + '+r.explorePoints+' exploration + '+r.goalPoints+' objectives');
+  updateLabel('report-time',durationLabel(r.seconds));updateLabel('report-distance',distanceLabel(r.distance));
+  updateLabel('report-kills',r.kills);updateLabel('report-headshots',r.headshots);
+  updateLabel('report-accuracy',r.accuracy===null?'—':r.accuracy+'%');
+  updateLabel('report-hits',r.hits+'/'+r.attacks+' attacks');
+  updateLabel('report-objectives',r.goals.length+'/'+r.goalTotal);
+  for(const [type,count] of Object.entries(r.byType))updateLabel('report-'+type,count);
+  updateLabel('report-area-count','AREAS VISITED · '+r.visits.length);
+  updateLabel('report-area-list',r.visits.join(' · ')||'—');
+  updateLabel('report-goal-list',r.goals.join(' · ')||'—');
+  updateLabel('report-primary',r.type==='death'?'RETRY CHECKPOINT':r.type==='home'?'KEEP EXPLORING':'MAIN MENU');
+  $('report-menu').hidden=r.type==='victory';
+  updateLabel('report-note',(r.type==='death'?'Retry from your last checkpoint.':r.type==='home'?'Travel objective complete. You can keep exploring.':'Story outcome recorded.')+' This attempt · '+(r.saved?'Best saved on this device.':'Best available for this session only.'));
+  el.hidden=false;$('report-title').focus({preventScroll:true});
+}
+function closeSurvivalReport(){
+  reportOpen=false;$('survivalReport').hidden=true;document.body.classList.remove('reporting');closeShare();
+}
+$('report-primary').onclick=e=>{
+  e.currentTarget.blur();const type=survivalResult?.type;
+  closeSurvivalReport();
+  if(type==='victory'){toMenu();return}
+  retryLock=0;play(true);
+};
+$('report-menu').onclick=e=>{e.currentTarget.blur();toMenu()};
+$('report-share').onclick=e=>{e.currentTarget.blur();showShare()};
+window.addEventListener('keydown',e=>{
+  if(!reportOpen)return;
+  if(e.key==='Escape'&&!$('share').hidden){e.preventDefault();closeShare();return}
+  if(e.key!=='Tab')return;
+  const dialog=$('share').hidden?$('survivalReport'):$('share');
+  const focusable=[...dialog.querySelectorAll('button:not([disabled]),textarea')].filter(o=>o.getClientRects().length);
+  const first=focusable[0],last=focusable[focusable.length-1];
+  if(e.shiftKey&&(document.activeElement===first||!focusable.includes(document.activeElement))){e.preventDefault();last?.focus()}
+  else if(!e.shiftKey&&(document.activeElement===last||!focusable.includes(document.activeElement))){e.preventDefault();first?.focus()}
+});
+let shareBlob=null,shareGeneration=0;
 function shareText(){
+  if(reportOpen&&survivalResult)return resultText(survivalResult);
   const r=lastRun;
   if(!r)return '';
   return 'I scored '+r.score+' in DEAD ZONE ('+(r.mode==='level'?'Level '+r.levelId:'wave '+r.wave+', '+r.kills+' kills')+') as '+cleanNickname(profile.nickname)+' ['+rankFor(profile.xp).name+']. Can you beat it?';
 }
 function showShare(){
-  if(!lastRun)return;
+  if(!lastRun&&!(reportOpen&&survivalResult))return;
   const box=$('shareCanvas'),context=box.getContext('2d');
   $('share').hidden=false;
   if(!context){$('shareMsg').textContent='This browser cannot draw the card.';return}
-  drawCard(context,{...lastRun,nickname:profile.nickname||'Guest',xp:profile.xp,date:todayKey()},box.width,box.height);
-  $('shareMsg').textContent='';
+  if(!reportOpen||!survivalResult)drawCard(context,{...lastRun,nickname:profile.nickname||'Guest',xp:profile.xp,date:todayKey()},box.width,box.height);
+  $('shareMsg').textContent='';$('shareTextFallback').hidden=true;
+  const generation=++shareGeneration;shareBlob=null;$('shareSend').disabled=true;$('shareDownload').disabled=true;
+  const encode=()=>{if(generation!==shareGeneration)return;
+  if(reportOpen&&survivalResult)drawSurvivalCard(context,survivalResult,box.width,box.height);
+  box.toBlob(blob=>{
+    if(generation!==shareGeneration)return;
+    shareBlob=blob;$('shareSend').disabled=$('shareDownload').disabled=!blob;
+    if(!blob)updateLabel('shareMsg','Image unavailable. You can still share text.');
+  },'image/png');};
+  if(reportOpen&&document.fonts?.ready)document.fonts.ready.then(encode,encode);else encode();
+  $('share-close').focus({preventScroll:true});
 }
-function closeShare(){$('share').hidden=true}
+function closeShare(){
+  $('share').hidden=true;$('shareTextFallback').hidden=true;shareGeneration++;shareBlob=null;
+  if(reportOpen)$('report-share').focus({preventScroll:true});
+}
 $('extrasBtn').onclick=e=>{e.currentTarget.blur();openExtras()};
 $('extras-close').onclick=e=>{e.currentTarget.blur();closeExtras()};
 $('extras-done').onclick=e=>{e.currentTarget.blur();closeExtras()};
@@ -792,34 +862,36 @@ for(const button of [$('shareBtn'),$('death-share')]){
 }
 $('share-close').onclick=e=>{e.currentTarget.blur();closeShare()};
 $('share-done').onclick=e=>{e.currentTarget.blur();closeShare()};
-$('shareDownload').onclick=e=>{
-  e.currentTarget.blur();
-  const box=$('shareCanvas');
-  box.toBlob(blob=>{
-    if(!blob){$('shareMsg').textContent='Could not make the image.';return}
-    const link=document.createElement('a');
-    link.href=URL.createObjectURL(blob);link.download='dead-zone-'+todayKey()+'.png';
-    document.body.appendChild(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(link.href),4000);
-    $('shareMsg').textContent='Saved the card. Share it with friends.';
-  },'image/png');
+function downloadShare(){
+  if(!shareBlob)return;
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(shareBlob);link.download='dead-zone-'+todayKey()+'.png';
+  document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  updateLabel('shareMsg','Image ready. Share it with friends.');
+}
+$('shareDownload').onclick=e=>{e.currentTarget.blur();downloadShare()};
+function showTextFallback(text){
+  const field=$('shareTextFallback');field.value=text;field.hidden=false;field.focus();field.select();
+  updateLabel('shareMsg','Select and copy the score text.');
+}
+$('shareTextBtn').onclick=async()=>{
+  const text=shareText();if(!text)return;
+  try{
+    if(navigator.share){await navigator.share({title:'Dead Zone score',text});return}
+    if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);updateLabel('shareMsg','Score text copied.');return}
+  }catch(error){if(error?.name==='AbortError')return}
+  showTextFallback(text);
 };
-$('shareSend').onclick=e=>{
-  e.currentTarget.blur();
-  const text=shareText();
-  if(!text)return;
-  const box=$('shareCanvas');
-  if(navigator.share){
-    box.toBlob(async blob=>{
-      try{
-        const file=blob?new File([blob],'dead-zone-score.png',{type:'image/png'}):null;
-        if(file&&navigator.canShare?.({files:[file]}))await navigator.share({title:'Dead Zone score',text,files:[file]});
-        else await navigator.share({title:'Dead Zone score',text});
-      }catch{}
-    },'image/png');
-  }else if(navigator.clipboard?.writeText){
-    navigator.clipboard.writeText(text).then(()=>{$('shareMsg').textContent='Score text copied. Download the card to share the image.'}).catch(()=>{$('shareMsg').textContent='Download the card to share it.'});
-  }else $('shareMsg').textContent='Download the card to share it.';
+$('shareSend').onclick=async()=>{
+  if(!shareBlob)return;
+  try{
+    const file=new File([shareBlob],'dead-zone-score.png',{type:'image/png'});
+    if(navigator.share&&navigator.canShare?.({files:[file]})){
+      await navigator.share({title:'Dead Zone score',text:shareText(),files:[file]});return;
+    }
+  }catch(error){if(error?.name==='AbortError')return}
+  downloadShare();
 };
 function finishLevel(){
   if(levelDone||mode!=='level'||!chosen)return;
@@ -875,6 +947,7 @@ function finishLevel(){
   }
 }
 function toMenu(){
+  closeSurvivalReport();
   running=false;started=false;levelDone=false;retryLock=0;
   document.body.classList.remove('playing','dead','started');
   $('complete').hidden=true;$('death').hidden=true;$('pause').hidden=true;$('shop').hidden=true;$('shopBtn').hidden=true;shopOpen=false;
@@ -1029,11 +1102,11 @@ $('friendAdd').onclick=async e=>{
 };
 
 function play(on,mouse=false){
-  if(film||on&&levelDone)return;
+  if(film||reportOpen||on&&levelDone)return;
   if(on&&(!started||!hp)){reset()}
   if(on&&!started){for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}spawnWait=.15}
   running=on;started=true;
-  if(on){dog.root.visible=true;equipment.root.visible=true}
+  if(on){dog.root.visible=true;equipment.root.visible=true;if(mode==='openworld')recordVisit(attempt,zoneAt(player.x,player.z)?.id)}
   else {$('dogWarn').hidden=true;$('weaponGuide').hidden=true}
   document.body.classList.toggle('started',started);
   $('settings').hidden=true;$('levels').hidden=true;$('complete').hidden=true;
@@ -1062,10 +1135,8 @@ function play(on,mouse=false){
       $('death-wave').textContent=wave;
       if(mode==='openworld'){
         // Exploration is not a ranked run; don't award XP, stars or scores.
-        $('death-best').textContent='SESSION · '+score+' PTS · '+zoneAt(player.x,player.z)?.name.toUpperCase();
-        $('death-rank').textContent='OPEN WORLD · UNRANKED';
-        $('death-note').textContent='Retry from your last checkpoint';
         lastRun=null;
+        showSurvivalReport('death');
       }else{
       $('death-best').textContent='BEST · '+profile.bestScore+' PTS · WAVE '+(profile.bestWave||'—')+' · '+profile.bestKills+' KILLS';
       const outcome=settleRun({});
@@ -1122,6 +1193,7 @@ function registerKill(a,head){
   sound.thud();
   if(mode==='openworld')spawnWait=max(spawnWait,4.5);
   kills++;if(a.kind==='boss')bossKills++;
+  if(mode==='openworld')recordKillType(attempt,a.kind);
   kit.points++;
   recordBest();
   const fresh=GUN_ORDER.find(id=>unlockedGun(id,wave,kills)&&!unlockedGun(id,wave,kills-1));
@@ -1244,7 +1316,7 @@ function destroyBarrel(barrel){
   for(const a of victims)registerKill(a,false);
   const pd=hypot(player.x-origin.x,player.z-origin.z);
   if(pd<3.5&&hp>0){
-    const before=hp;hp=takeDamage(kit,hp,Math.round(22*(1-pd/4)));hpLost+=before-hp;deadTime=.3;
+    const before=hp;hp=takeDamage(kit,hp,Math.round(22*(1-pd/4)));hpLost+=before-hp;fatalCause(attempt,'barrel',null,before,hp);deadTime=.3;
     sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.5);
   }
   for(const other of street.barrels)
@@ -1314,7 +1386,7 @@ function setStoryWeapon(id,restore=false){
 }
 function collectWeapon(w){
   if(!w||collected.includes(w.id))return;
-  collected.push(w.id);setStoryWeapon(w.id);
+  collected.push(w.id);setStoryWeapon(w.id);recordGoal(attempt,w.id);
   $('reward').textContent=w.name+' FOUND';$('effect').textContent='Equipped · keep moving';notice=2.6;sound.click(1.4);
   saveStory();$('trafficLoot').hidden=true;
 }
@@ -1399,7 +1471,7 @@ function animateWalker(a,dt){
     }
   }else if(running&&!safeWorld(player.x,player.z)&&direct&&d<=1.35&&!a.cool&&!deadTime){
     fromX=p.x;fromZ=p.z;damageTimer=1.05;
-    const before=hp;hp=takeDamage(kit,hp,Math.round((a.crawl?7:profiles[a.kind].damage)*a.bite));hpLost+=before-hp;a.cool=a.kind==='tank'?2.15:1.35;deadTime=.58;if(a.kind==='tank')navigation.move(player,x/d*.65,z/d*.65);sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);
+    const before=hp;hp=takeDamage(kit,hp,Math.round((a.crawl?7:profiles[a.kind].damage)*a.bite));hpLost+=before-hp;fatalCause(attempt,'infected',a.kind,before,hp,a.crawl);a.cool=a.kind==='tank'?2.15:1.35;deadTime=.58;if(a.kind==='tank')navigation.move(player,x/d*.65,z/d*.65);sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);
   }
   a.pose(time,moving?.91:.15,max(0,(a.cool-1)*2.84),a.flinch,0);
 }
@@ -1457,7 +1529,7 @@ function hud(){
   if(waveVisible)updateLabel('wave','WAVE '+wave);
   if(mode==='level'&&chosen)updateLabel('objective','L'+chosen.id+' · WAVE '+min(wave,chosen.waves)+'/'+chosen.waves+' · ★ '+goalText(chosen.two));
   else if(mode==='daily')updateLabel('objective','DAILY · TARGET '+daily.target+' · '+score+'/'+daily.target);
-  else if(mode==='openworld'){updateLabel('next',(worldZone?.name||'KSRTC Bus Stand').toUpperCase()+' · '+clockLabel(climate.hour));updateLabel('objective',objective+' · '+formatDistance(objectiveDistance(player,OBJECTIVE))+' · '+climate.name)}
+  else if(mode==='openworld'){updateLabel('next',(worldZone?.name||'KSRTC Bus Stand').toUpperCase()+' · '+clockLabel(climate.hour));updateLabel('objective',(homeCompleted?'Veedu reached · Explore freely':objective+' · '+formatDistance(objectiveDistance(player,OBJECTIVE)))+' · '+climate.name)}
   else updateLabel('objective','ENDLESS · BEST WAVE '+(best.wave||'—'));
   if(hintCard&&!$('hintCard').hidden)updateLabel('hintDist',formatDistance(hintDistance(player,hintCard)));
   updateLabel('hp',hp);
@@ -1474,6 +1546,7 @@ function updateWorldZone(real){
   if(area!=='openworld'||!running){popup.hidden=true;return}
   const zone=zoneAt(player.x,player.z);
   if(zone&&zone!==worldZone){
+    recordVisit(attempt,zone.id);
     if(worldZone)saveStory();
     worldZone=zone;zoneTimer=2.8;
     popup.textContent=zone.name.toUpperCase();
@@ -1486,6 +1559,8 @@ function updateWorldZone(real){
 }
 let fpsCount=0,fpsTime=0;
 function frame(now){
+  // Keep the last frame as the report backdrop; no sim, GPU work or clock ticks.
+  if(reportOpen){last=now;requestAnimationFrame(frame);return}
   const elapsed=(now-last)/1000,raw=clamp(elapsed,0,.083);
   let slow=false;
   if(running&&slowTimer>0){slowTimer=max(0,slowTimer-raw);slow=slowTimer>0}
@@ -1501,6 +1576,7 @@ function frame(now){
   }
   if(running&&!levelDone){
     runTime+=real;
+    if(mode==='openworld'&&!document.hidden)attempt.seconds+=Math.max(0,elapsed);
     if(!document.hidden)storySeconds=cleanStorySeconds(storySeconds+clamp(elapsed,0,.5));
   }
   refreshClimate(now);
@@ -1534,6 +1610,7 @@ function frame(now){
   }
   const bounds=street.bounds||{xMin:-4.95,xMax:4.95,zMin:-18,zMax:12};
   player.x=clamp(player.x,bounds.xMin,bounds.xMax);player.z=clamp(player.z,bounds.zMin,bounds.zMax);
+  if(running&&mode==='openworld')attempt.distance+=hypot(player.x-prevX,player.z-prevZ);
   const speed=active?min(6,hypot(player.x-prevX,player.z-prevZ)/active):0;
   const stride=min(1,speed/3.55);
   step+=active*speed*2.54;
@@ -1634,6 +1711,10 @@ function frame(now){
   }
   updateWorldZone(real);
   updateTraffic(real);
+  if(running&&!hp)play(false);
+  if(running&&mode==='openworld'&&!homeCompleted&&hp>0&&reachedHome(player,OBJECTIVE)){
+    recordGoal(attempt,'home');homeCompleted=true;play(false);showSurvivalReport('home');
+  }
   if(running){
     if(elapsed>0&&elapsed<1){
       fpsTime+=elapsed;fpsCount++;
