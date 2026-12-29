@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v18'/);
+  assert.match(sw,/const VERSION='dz-v19'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1031,11 +1031,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz43',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz44',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz43'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz44'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1303,13 +1303,13 @@ test('procedural textures cover every surface, tile and stay fast to generate',a
   assert.equal(cost.textures,T.TEXTURE_NAMES.length);
   assert.ok(cost.ms<2500,'texture generation is too slow: '+cost.ms+'ms');
   const renderer=await readFile(new URL('../street/renderer.js',import.meta.url),'utf8');
-  assert.match(renderer,/createProceduralTextures/);
-  assert.match(renderer,/procRoad:procUniform\('road'\)/);
+  assert.match(renderer,/createProceduralArray/);
+  assert.match(renderer,/procSurface:u\(proc\)/);
   assert.match(renderer,/getMaxAnisotropy/);
   const geometry=await readFile(new URL('../street/geometry.js',import.meta.url),'utf8');
   assert.match(geometry,/try\{t\.anisotropy=maxAniso\}catch\{\}/);
   const shader=await readFile(new URL('../street/shaders.js',import.meta.url),'utf8');
-  for(const tex of ['procRoad','procMud','procGrass','procLaterite','procPlaster','procRoof','procShutter','procPaint','procCloth'])
+  for(const tex of ['tile(0.0','tile(1.0','tile(2.0','tile(4.0','tile(5.0','tile(6.0','tile(7.0','tile(8.0','tile(9.0'])
     assert.ok(shader.includes(tex),'shader does not sample '+tex);
 });
 
@@ -1338,9 +1338,8 @@ test('quality profiles scale rain, shadows, fog and bloom; adaptive quality redu
   assert.match(renderer,/qualityProfile/);
   assert.match(renderer,/uniforms\.bloomStrength\.value=profile\.bloom/);
   assert.match(renderer,/uniforms\.simpleGrade\.value=profile\.grade==='simple'\?1:0/);
-  assert.match(renderer,/renderer\.shadowMap\.enabled=profile\.shadowMap>0/);
-  assert.match(renderer,/procConcrete:procUniform\('concrete'\)/);
-  assert.match(renderer,/procGlass:procUniform\('glass'\)/);
+  assert.match(renderer,/renderer\.shadowMap\.enabled=!compatibility&&profile\.shadowMap>0/);
+  assert.match(renderer,/createProceduralArray\(T,maxAniso\)/);
   const storm=await readFile(new URL('../street/storm.js',import.meta.url),'utf8');
   assert.match(storm,/rainSegments/);assert.match(storm,/options\.flash/);
   const audio=await readFile(new URL('../street/audio.js',import.meta.url),'utf8');
@@ -1348,7 +1347,7 @@ test('quality profiles scale rain, shadows, fog and bloom; adaptive quality redu
   const shader=await readFile(new URL('../street/shaders.js',import.meta.url),'utf8');
   assert.match(shader,/texture2D\(bloom,tex\)\.rgb\*bloomStrength/);
   assert.match(shader,/if\(simpleGrade>\.5\)/);
-  assert.match(shader,/procConcrete/);assert.match(shader,/procGlass/);
+  assert.ok(shader.includes('tile(10.0'));assert.ok(shader.includes('tile(11.0'));
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/nextAdaptiveLevel\(u\.quality\.value,fps,lowFpsStreak\)/);
   assert.match(main,/options=\{flash:\(\)=>lightningFlash\}|flash:\(\)=>lightningFlash/);
@@ -1455,18 +1454,20 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz43</,'menu must show build version v dz43');
+  assert.match(html,/id="buildVer"[^>]*>v dz44</,'menu must show build version v dz44');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
   assert.match(main,/heroName'\)\.addEventListener\('keydown'/);
   assert.match(main,/e\.key==='Enter'\|\|e\.code==='Enter'\|\|e\.keyCode===13/);
   assert.match(main,/heroName'\)\.addEventListener\('input'/);
-  assert.match(main,/\$\('start'\)\.onclick=e=>\{e\.currentTarget\.blur\(\);begin\(\)\}/);
-  assert.ok(!html.includes('<form'),'name screen is not a form; Enter handler lives on the input');
+  assert.match(main,/identity'\)\.addEventListener\('submit'/);
+  assert.match(html,/<form id="identity" novalidate>/);
+  assert.match(html,/id="start" type="submit" form="identity"/);
+  assert.match(html,/enterkeyhint="go"/);
   const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
   assert.match(sw,/await self\.skipWaiting\(\)/);
-  assert.match(sw,/keys\.filter\(k=>k!==SHELL\)\.map\(key=>caches\.delete\(key\)\)/,'must clear all old caches');
+  assert.match(sw,/keys\.filter\(k=>k\.startsWith\(PREFIX\)&&k!==SHELL\)\.map\(key=>caches\.delete\(key\)\)/,'only clear old Dead Zone caches');
   assert.match(sw,/clients\.claim\(\)/);
   assert.match(sw,/page\.navigate\(page\.url\)\.catch\(\(\)=>\{\}\)/,'old controlled pages reload without deadlocking activate');
   assert.ok(!sw.includes('await page.navigate'),'activate must not await navigation');
@@ -1479,4 +1480,21 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   assert.match(html,/reg\.update\(\)/);
   const scene=await import('../street/scene-check.js');
   assert.equal(scene.entityHealth({visible:0,sectorMeshes:0,hordeVisible:0,hard:0}),false);
+});
+
+test('surface texture layers fit mobile sampler limits and preserve every material',async()=>{
+  const {createProceduralArray,TEXTURE_NAMES,generateTextureData}=await import('../street/textures.js');
+  assert.deepEqual(TEXTURE_NAMES,['road','mud','grass','paddy','laterite','plaster','rooftile','shutter','paint','cloth','concrete','glass']);
+  const mock={DataArrayTexture:class{constructor(data,w,h,layers){Object.assign(this,{data,w,h,layers})}}};
+  const array=createProceduralArray(mock,16,8);
+  assert.equal(array.layers,12);assert.equal(array.data.length,8*8*4*12);
+  assert.equal(array.anisotropy,8);assert.equal(array.generateMipmaps,true);
+  for(const [i,name] of TEXTURE_NAMES.entries()){
+    const tile=generateTextureData(name,8);
+    for(let y=0;y<8;y++)assert.deepEqual(array.data.slice((i*64+y*8)*4,(i*64+(y+1)*8)*4),new Uint8Array(tile.slice((7-y)*8*4,(8-y)*8*4)));
+  }
+  const {surfaceFragment,safeSurfaceFragment}=await import('../street/shaders.js');
+  assert.match(surfaceFragment,/uniform highp sampler2DArray procSurface/);
+  assert.doesNotMatch(surfaceFragment,/uniform sampler2D procRoad/);
+  assert.doesNotMatch(safeSurfaceFragment,/sampler|texture2D|#include <shadowmap/);
 });

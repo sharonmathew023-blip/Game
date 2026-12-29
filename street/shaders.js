@@ -89,6 +89,8 @@ void main(){
   wp=(modelMatrix*vec4(transformed,1.)).xyz;
   #if NUM_SPOT_LIGHT_COORDS > 0
     vSpotLightCoord[0]=spotLightMatrix[0]*vec4(wp+wn*.027,1.);
+  #endif
+  #if NUM_SPOT_LIGHT_COORDS > 1
     vSpotLightCoord[1]=spotLightMatrix[1]*vec4(wp+wn*.027,1.);
   #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
@@ -117,8 +119,9 @@ export const surfaceFragment=fields+shared+skyLookup+`
 #include <shadowmap_pars_fragment>
 varying vec3 wp,wn,local;
 varying vec4 tint;
-uniform sampler2D concrete,asphalt,wallPhoto,roadPhoto;
-uniform sampler2D procRoad,procMud,procGrass,procPaddy,procLaterite,procPlaster,procRoof,procShutter,procPaint,procCloth,procConcrete,procGlass;
+uniform sampler2D concrete,asphalt;
+uniform highp sampler2DArray procSurface;
+vec4 tile(float layer,vec2 uv){return texture(procSurface,vec3(uv,layer));}
 uniform bool torch;
 uniform vec3 flashPoint;
 uniform float flash;
@@ -155,9 +158,9 @@ void main(){
   vec4 tex=texture2D(concrete,u*detail);
   vec3 norm=N;
   if(k==1||k==15){
-    vec3 wallT=texture2D(procPlaster,u*vec2(.42,.34)).rgb;
-    vec3 stoneT=texture2D(procLaterite,u*vec2(.62,.5)).rgb;
-    vec3 tileT=texture2D(procRoof,u*vec2(.9,.62)).rgb;
+    vec3 wallT=tile(5.0,u*vec2(.42,.34)).rgb;
+    vec3 stoneT=tile(4.0,u*vec2(.62,.5)).rgb;
+    vec3 tileT=tile(6.0,u*vec2(.9,.62)).rgb;
     float red=smoothstep(.1,.28,tint.r-max(tint.g,tint.b));
     float isStone=k==15?1.:0.;
     wallT=mix(wallT,stoneT,isStone);
@@ -181,15 +184,15 @@ void main(){
     vec4 a=texture2D(asphalt,wp.xz*.275);
     vec4 b=texture2D(asphalt,wp.xz*vec2(.087,.143));
     // Pick a procedural surface from the baked colour: tar, mud or grass.
-    vec3 roadT=texture2D(procRoad,wp.xz*.26).rgb;
-    vec3 mudT=texture2D(procMud,wp.xz*.36).rgb;
-    vec3 grassT=texture2D(procGrass,wp.xz*.5).rgb;
+    vec3 roadT=tile(0.0,wp.xz*.26).rgb;
+    vec3 mudT=tile(1.0,wp.xz*.36).rgb;
+    vec3 grassT=tile(2.0,wp.xz*.5).rgb;
     float brown=smoothstep(.1,.38,(tint.r-tint.g)*1.9+(tint.r-tint.b)*.85);
     float green=smoothstep(.05,.2,tint.g-tint.r);
     vec3 groundT=mix(roadT,mudT,brown);
     groundT=mix(groundT,grassT,green);
     // Stained concrete slabs across the bus stand yard.
-    if(wp.z<-112.)groundT=mix(groundT,texture2D(procConcrete,wp.xz*.34).rgb,.62);
+    if(wp.z<-112.)groundT=mix(groundT,tile(10.0,wp.xz*.34).rgb,.62);
     c*=.5+groundT*1.42;
     float puddle=noise(wp.xz*vec2(.6,.76))+b.a*.76+.28*noise(wp.xz*3.2);
     wet=1.-smoothstep(.82,1.26,puddle);
@@ -216,24 +219,24 @@ void main(){
     c*=.55+.58*a.b+.14*tex.b;
     if(k==7){
       // Scratched vehicle paint and worn steel.
-      c*=.68+.48*texture2D(procPaint,u*vec2(.85,.7)).rgb;
+      c*=.68+.48*tile(8.0,u*vec2(.85,.7)).rgb;
     }else{
       // Dark neutral metal gets shutter slat shading, rust keeps its grain.
       float sat=max(tint.r,max(tint.g,tint.b))-min(tint.r,min(tint.g,tint.b));
       float grey=1.-smoothstep(.04,.1,sat);
-      vec3 shut=texture2D(procShutter,u*vec2(.7,.55)).rgb;
+      vec3 shut=tile(7.0,u*vec2(.7,.55)).rgb;
       c*=mix(vec3(1.),.52+shut*.72,grey*.85);
     }
     norm=normalize(N+((a.x-.5)*T+(a.y-.5)*B)*(k==3?.72:.21));
     gloss=1.-rough;
   }else if(k==4){
     gloss=1.; rough=.15;
-    c*=.72+.44*texture2D(procGlass,u*.9).rgb;
+    c*=.72+.44*tile(11.0,u*.9).rgb;
   }else if(k==5||k==6){
     float gash=1.-smoothstep(.18,.38,tex.b+.27*(noise(u*17.)-.54));
     c*=.51+.71*tex.z;
-    if(k==6)c*=.78+.34*texture2D(procCloth,u*1.35).r;
-    else c*=.86+.24*texture2D(procPlaster,u*.9).r;
+    if(k==6)c*=.78+.34*tile(9.0,u*1.35).r;
+    else c*=.86+.24*tile(5.0,u*.9).r;
     c=mix(c,vec3(.248,.026,.021),gash*.97);
     norm=normalize(N+((tex.x-.5)*T+(tex.y-.5)*B)*.34);
     gloss=k==5?.23:.034;
@@ -346,7 +349,8 @@ void main(){
   float stepSize=lengthToPixel/float(taps);
   float shift=hash(gl_FragCoord.xy);
   vec3 p=cameraPosition+ray*stepSize*shift;
-  for(int i=0;i<taps;i++) {
+  for(int i=0;i<16;i++) {
+    if(i>=taps)break;
     vec2 uv=p.xz+vec2(.34,-.14)*time;
     float a=texture2D(field,uv*.0017+p.y*.0025).g;
     float b=texture2D(field,uv*.0046+vec2(p.y,.08*time)*.008).b;
@@ -410,7 +414,8 @@ void main(){
     if(dot(delta,delta)>.000002){
       float weight=1.;
       int taps=quality==0?3:7;
-      for(int i=1;i<=taps;i++){
+      for(int i=1;i<=7;i++){
+        if(i>taps)break;
         vec2 at=tex+delta*(float(i)/float(taps)-.5);
         float w=step(.25,viewZ(at));
         c+=texture2D(image,at).rgb*w;
@@ -447,3 +452,57 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`;
 
+
+// Portable direct rendering: no depth sampler, arrays, shadow samplers or HDR
+// framebuffer required. Preserve the same geometry, skinning, paint, torch and fog.
+export const safeSurfaceFragment=`
+varying vec3 wp,wn,local;
+varying vec4 tint;
+uniform bool torch,viewModel;
+uniform float lightning,time,fog;
+uniform vec3 lamps[2];
+uniform vec2 power;
+void main(){
+  vec3 n=normalize(wn);
+  vec3 d=cameraPosition-wp;
+  float dist=length(d);
+  vec3 eye=d/max(.005,dist);
+  vec3 light=vec3(.28,.32,.38)+vec3(.14,.18,.23)*max(0.,dot(n,normalize(vec3(.3,.8,-.4))));
+  for(int i=0;i<2;i++){
+    vec3 l=lamps[i]-wp;
+    light+=vec3(.42,.62,.55)*power[i]*(.36+.64*max(0.,dot(n,normalize(l+vec3(.0001)))))/(1.+.08*dot(l,l));
+  }
+  if(torch&&!viewModel){
+    vec3 forward=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+    float beam=smoothstep(.82,.98,dot(-eye,forward));
+    light+=vec3(.85,.78,.61)*beam*(.30+.70*max(0.,dot(n,eye)))/(1.+.013*dist*dist);
+  }
+  light+=vec3(.43,.55,.78)*lightning;
+  vec3 col=tint.rgb*light;
+  if(tint.a>=7.5&&tint.a<13.5)col=tint.rgb*.9;
+  float mist=(1.-exp(-dist*.023*max(.2,fog)))*.84;
+  col=mix(col,vec3(.075,.128,.117),viewModel?0.:mist);
+  gl_FragColor=vec4(clamp(col,0.,1.),1.);
+}`;
+
+
+// Three r160's skinning chunk uses texelFetch even on WebGL 1. Sample the
+// four texel centres of each bone matrix with GLSL ES 1.00 instead.
+export const legacySurfaceVertex=surfaceVertex.replace('#include <skinning_pars_vertex>',`
+#ifdef USE_SKINNING
+uniform mat4 bindMatrix,bindMatrixInverse;
+uniform highp sampler2D boneTexture;
+uniform float legacyBoneSize;
+mat4 getBoneMatrix(const in float i){
+  float j=i*4.;
+  float x=mod(j,legacyBoneSize);
+  float y=floor(j/legacyBoneSize);
+  float d=1./legacyBoneSize;
+  float v=(y+.5)*d;
+  return mat4(texture2D(boneTexture,vec2((x+.5)*d,v)),
+              texture2D(boneTexture,vec2((x+1.5)*d,v)),
+              texture2D(boneTexture,vec2((x+2.5)*d,v)),
+              texture2D(boneTexture,vec2((x+3.5)*d,v)));
+}
+#endif
+`);

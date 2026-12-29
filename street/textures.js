@@ -243,3 +243,25 @@ export function generationCost(size=TEXTURE_SIZE){
   for(const name of TEXTURE_NAMES){generateTextureData(name,size);pixels+=size*size}
   return {ms:Date.now()-started,pixels,textures:TEXTURE_NAMES.length};
 }
+
+// WebGL 2 texture array: each repeating material gets its own layer and mipmaps,
+// but all twelve layers occupy just ONE fragment texture unit.
+export function createProceduralArray(THREE,maxAnisotropy=1,size=TEXTURE_SIZE){
+  const data=new Uint8Array(size*size*4*TEXTURE_NAMES.length);
+  for(const [i,name] of TEXTURE_NAMES.entries()){
+    const tile=generateTextureData(name,size);
+    // Match CanvasTexture's flipped Y orientation.
+    for(let y=0;y<size;y++){
+      const stride=size*4;
+      data.set(tile.subarray(y*stride,(y+1)*stride),(i*size+size-1-y)*stride);
+    }
+  }
+  const texture=new THREE.DataArrayTexture(data,size,size,TEXTURE_NAMES.length);
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.magFilter=THREE.LinearFilter;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps=true;
+  texture.anisotropy=Math.max(1,Math.min(8,Math.floor(Number(maxAnisotropy)||1)));
+  texture.needsUpdate=true;
+  return texture;
+}

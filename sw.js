@@ -1,7 +1,7 @@
 // Cache the whole offline shell. Bump VERSION after any content change.
 // Network-first keeps online players on the newest files. The new worker takes
-// over at once, clears ALL old caches and reloads pages that old workers held.
-const VERSION='dz-v18';
+// over at once, clears old Dead Zone caches and reloads pages that old workers held.
+const VERSION='dz-v19';
 const PREFIX='dead-zone-shell-';
 const SHELL=PREFIX+VERSION;
 const ASSETS=[
@@ -74,8 +74,8 @@ self.addEventListener('install',event=>{
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     const keys=await caches.keys();
-    // Delete every old cache, not only our own prefix.
-    await Promise.all(keys.filter(k=>k!==SHELL).map(key=>caches.delete(key)));
+    // Keep other apps on the same GitHub Pages origin intact.
+    await Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==SHELL).map(key=>caches.delete(key)));
     await self.clients.claim();
     const pages=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     for(const page of pages){try{page.postMessage({type:'DZ_SW_ACTIVATED',version:VERSION})}catch{}}

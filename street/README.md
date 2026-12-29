@@ -1,6 +1,6 @@
 # Dead Zone
 
-Serve the repository root with `python -m http.server 8000` and open http://localhost:8000. The street uses WebGL 2, local Three.js, procedural geometry and [bundled assets](../assets/README.md). Classic launches the original game separately and still needs its CDNs.
+Serve the repository root with `python -m http.server 8000` and open http://localhost:8000. The street uses WebGL 2 or a compatibility renderer, local Three.js, procedural geometry and [bundled assets](../assets/README.md). Classic launches the original game separately and still needs its CDNs.
 
 ## Controls
 

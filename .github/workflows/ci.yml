@@ -7,6 +7,8 @@ on:
       - '.github/workflows/ci.yml'
       - 'tests/**'
       - 'sw.js'
+      - 'street/**'
+      - 'assets/**'
   pull_request:
     branches: [main]
     paths:
@@ -14,12 +16,14 @@ on:
       - '.github/workflows/ci.yml'
       - 'tests/**'
       - 'sw.js'
+      - 'street/**'
+      - 'assets/**'
 permissions:
   contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Validate HTML structure and essential metadata
@@ -89,7 +93,9 @@ jobs:
         run: |
           if command -v google-chrome >/dev/null; then
             HUD_CHROME="$(command -v google-chrome)" python tests/hud-layout.test.py
+            HUD_CHROME="$(command -v google-chrome)" python tests/render-mobile.test.py
           else
             python -m playwright install --with-deps chromium
             python tests/hud-layout.test.py
+            python tests/render-mobile.test.py
           fi
