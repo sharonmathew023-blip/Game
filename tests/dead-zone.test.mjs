@@ -1020,7 +1020,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v21'/);
+  assert.match(sw,/const VERSION='dz-v22'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1031,11 +1031,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz46',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz47',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz46'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz47'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1456,7 +1456,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz46</,'menu must show build version v dz46');
+  assert.match(html,/id="buildVer"[^>]*>v dz47</,'menu must show build version v dz47');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -1602,4 +1602,55 @@ test('time mode and weather effects persist independently across settings writes
   const renderer=await readFile(new URL('../street/renderer.js',import.meta.url),'utf8');
   assert.match(renderer,/quality.value>0&&uniforms.weatherEffects.value/);
   assert.match(renderer,/if\(uniforms.bloomStrength.value>0\)/);
+});
+
+test('story report counts actual attacks, kill types, distinct areas and new objectives',async()=>{
+  const R=await import('../street/survival-report.js');
+  const a=R.newAttempt();a.seconds=203.4;a.distance=168.6;
+  for(const zone of ['busstand','town','town','pharmacy','bogus'])R.recordVisit(a,zone);
+  for(const goal of ['iron-rod','iron-rod','rifle','unknown'])R.recordGoal(a,goal);
+  for(const kind of ['walker','walker','runner','tank','boss','invalid'])R.recordKillType(a,kind);
+  R.fatalCause(a,'infected','walker',20,5);
+  R.fatalCause(a,'infected','runner',5,0);
+  R.fatalCause(a,'barrel',null,1,0);
+  const r=R.buildReport(a,{name:'Sharon',location:'Town',score:1800,shots:8,hitShots:5,headshots:2});
+  assert.equal(r.reason,'Runner attack');assert.equal(r.kills,5);
+  assert.deepEqual(r.byType,{walker:2,runner:1,tank:1,boss:1});
+  assert.equal(r.visits.length,3);assert.equal(r.goals.length,2);assert.equal(r.accuracy,63);
+  assert.equal(r.headshots,2);assert.equal(r.score,2150);assert.equal(r.rank,'Survivor');
+  assert.equal(R.durationLabel(r.seconds),'03m 23s');assert.equal(R.distanceLabel(r.distance),'169 m');
+  assert.equal(R.buildReport(R.newAttempt(),{shots:0,hitShots:5,headshots:8}).accuracy,null);
+  assert.equal(R.buildReport(R.newAttempt(),{shots:1,hitShots:8}).accuracy,100);
+  assert.match(R.resultText({...r,best:2500}),/Runner attack/);
+  assert.match(R.resultText({...r,best:2500}),/5\/8 attacks/);
+});
+
+test('guest survival report best score is finite, monotonic and separate from ranked profile',async()=>{
+  const R=await import('../street/survival-report.js');
+  const values=new Map([['dz-profile-v2','keep existing profile']]);
+  const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+  assert.deepEqual(R.saveBestScore(storage,1000),{best:1000,previous:0,record:true,saved:true});
+  assert.deepEqual(R.saveBestScore(storage,500),{best:1000,previous:1000,record:false,saved:true});
+  assert.equal(R.bestScoreFrom(storage),1000);
+  assert.equal(values.get('dz-profile-v2'),'keep existing profile');
+  assert.equal(R.saveBestScore({getItem(){throw Error()},setItem(){throw Error()}},42).saved,false);
+  assert.equal(R.saveBestScore({getItem(){throw Error()},setItem(){throw Error()}},10,42).best,42);
+  values.set(R.BEST_KEY,'NaN');assert.equal(R.bestScoreFrom(storage),0);
+  assert.deepEqual(R.newAttempt().kills,{walker:0,runner:0,tank:0,boss:0});
+});
+
+test('home report completes on reachable compound lane, not the solid house or outside road',async()=>{
+  const R=await import('../street/survival-report.js');
+  const {OBJECTIVE}=await import('../street/map.js');
+  const p={x:-12.4,z:-43};
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});
+  flood(nav,{x:0,z:-154},900);
+  assert.ok(nav.clear(p.x,p.z)&&nav.distance(p.x,p.z)>=0);
+  assert.ok(R.reachedHome(p,OBJECTIVE));assert.ok(!R.reachedHome({x:0,z:-43},OBJECTIVE));
+  assert.ok(!R.reachedHome({x:-19,z:-39.6},OBJECTIVE));
+  const attempt=R.newAttempt();R.recordGoal(attempt,'home');
+  const home=R.buildReport(attempt,{score:0},'home');
+  assert.equal(home.title,'HOME REACHED');assert.equal(home.score,300);
+  for(const id of ['veedu','achante','vaiki'])assert.equal(R.buildReport(attempt,{},'victory',id).title,'STORY COMPLETE');
+  assert.notEqual(R.buildReport(attempt,{},'victory','invented').title,'STORY COMPLETE');
 });

@@ -72,6 +72,36 @@ window.__weatherFrame=(hour,id,on=true,level=0)=>{
   const drops=ctx.scene.children.find(x=>x.isLineSegments&&x.material.uniforms?.rainAmount);
   return {brightness:brightness/256,drops:drops.geometry.drawRange.count,volume:u.volumeEnabled.value,error:gl.getError()};
 };
+window.__reportScenario=kind=>{
+  if(kind==='prepare'){
+    // Scripted test encounter. Set the positions and exercise production pickup,
+    // kill, damage and report code; no test hooks ship in the game.
+    for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
+    spawnWait=600;
+    player.set(2.4,1.53,-149);updateWorldZone(0);collectWeapon(STORY_WEAPONS[0]);
+    player.set(-4.2,1.53,-94);updateWorldZone(0);collectWeapon(STORY_WEAPONS[1]);
+    player.set(4.1,1.53,-91);collectWeapon(STORY_WEAPONS[2]);
+    player.set(0,1.53,-72);updateWorldZone(0);
+    player.set(0,1.53,-30);updateWorldZone(0);
+    for(const kind of ['walker','walker','runner','tank']){
+      const a=horde.find(a=>a.kind===kind&&a.hp<=0);
+      spawn(a,0,-25);a.hp=0;registerKill(a,kind==='walker');
+    }
+    attempt.seconds=203;attempt.distance=168.6;shots=8;hitShots=5;
+    // Front of camera, within actual attack range, clear pavement.
+    const a=horde.find(a=>a.kind==='runner'&&a.hp<=0);
+    spawn(a,0,-29.25);a.navPlaced=true;a.cool=0;
+    hp=1;kit.armor=0;deadTime=0;camera.rotation.set(0,Math.PI,0);yaw=Math.PI;pitch=0;
+    street.updateVisibility(player,u.quality.value,true);
+  }else if(kind==='home'){
+    player.set(-12.4,1.53,-43);street.updateVisibility(player,u.quality.value,true);
+    return navigation.clear(player.x,player.z);
+  }
+};
+window.__reportState=()=>({open:reportOpen,running,hp,homeCompleted,
+  x:player.x,z:player.z,checkpoint:checkpoint&&{x:checkpoint.x,z:checkpoint.z,homeCompleted:checkpoint.homeCompleted},
+  result:survivalResult,attempt:{seconds:attempt.seconds,distance:attempt.distance,kills:attempt.kills,goals:[...attempt.goals]},
+  best:localStorage.getItem('dz-story-best-score-v1')});
 window.__pixelProbe=kind=>{
   const gl=ctx.renderer.getContext();
   const pixels=()=>{ctx.render(time,0);const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
@@ -118,6 +148,81 @@ window.__pixelProbe=kind=>{
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+def verify_report(page):
+    # Use the actual app's death handling after a controlled encounter.
+    page.evaluate("__weatherFrame(18,'clear')")
+    page.evaluate("__reportScenario('prepare')")
+    page.locator("#survivalReport").wait_for(state="visible",timeout=30000)
+    page.evaluate("document.fonts.ready")
+    assert page.evaluate("""document.fonts.check('14px "DZ Malayalam"','വീട്ടിലെത്തി')""")
+    state=page.evaluate("__reportState()")
+    assert state["result"]["type"]=="death" and state["result"]["reason"]=="Runner attack",state
+    assert state["result"]["byType"]=={"walker":2,"runner":1,"tank":1,"boss":0},state
+    assert state["result"]["accuracy"]==63 and state["result"]["headshots"]==2,state
+    assert state["result"]["goals"]==["Iron rod","Vettukathi","Rifle"],state
+    assert int(state["best"])==state["result"]["score"],state
+    dest=os.environ.get("DZ_REPORT_SHOTS")
+    for width,height in [(360,640),(390,844),(412,915),(844,390),(915,300),(1280,720)]:
+        page.set_viewport_size({"width":width,"height":height})
+        page.evaluate("""()=>{const r=document.querySelector('#survivalReport');
+          document.documentElement.style.setProperty('--safe-left','12px');
+          document.documentElement.style.setProperty('--safe-bottom','12px');r.scrollTop=0;}""")
+        page.wait_for_timeout(80)
+        # Report can scroll on short viewports, but never horizontally and all
+        # of the three actions need 44-pixel hit areas, clear of one another.
+        layout=page.evaluate("""()=>{
+          const r=document.querySelector('#survivalReport'),buttons=[...r.querySelectorAll('.report-actions button')];
+          const rects=buttons.map(b=>{const x=b.getBoundingClientRect();return {x:x.x,y:x.y,w:x.width,h:x.height,right:x.right,bottom:x.bottom}});
+          return {width:r.clientWidth,scroll:r.scrollWidth,rects,
+            overlap:rects.some((a,i)=>rects.some((b,j)=>i<j&&a.x<b.right-.3&&a.right>b.x+.3&&a.y<b.bottom-.3&&a.bottom>b.y+.3))}
+        }""")
+        assert layout["scroll"]<=layout["width"]+1 and not layout["overlap"],(width,height,layout)
+        assert all(b["h"]>=44 and b["w"]>=44 for b in layout["rects"]),(width,height,layout)
+        for id in ["report-primary","report-menu","report-share"]:
+            page.locator("#"+id).scroll_into_view_if_needed()
+            assert page.locator("#"+id).evaluate("""b=>{const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}"""),(width,height,id)
+        if dest and (width,height) in [(390,844),(844,390)]:
+            page.evaluate("document.querySelector('#survivalReport').scrollTop=0")
+            page.screenshot(path=str(Path(dest)/f"phase3-death-{width}.jpg"),type="jpeg",quality=91)
+    page.set_viewport_size({"width":844,"height":390})
+    page.locator("#report-share").tap()
+    page.locator("#share").wait_for(state="visible")
+    page.wait_for_function("!document.querySelector('#shareDownload').disabled")
+    with page.expect_download() as download:
+        page.locator("#shareDownload").tap()
+    file=download.value.path()
+    assert file and Path(file).read_bytes().startswith(b"\x89PNG"),"share PNG not generated"
+    if dest:download.value.save_as(str(Path(dest)/"phase3-export.png"))
+    # Exercise text fallback without native share or clipboard permissions.
+    page.evaluate("""()=>{Object.defineProperty(navigator,'share',{value:undefined,configurable:true});
+        Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true})}""")
+    page.locator("#shareTextBtn").tap()
+    assert "Runner attack" in page.locator("#shareTextFallback").input_value()
+    if dest:
+        page.locator("#shareTextFallback").evaluate("e=>e.hidden=true")
+        page.screenshot(path=str(Path(dest)/"phase3-share.jpg"),type="jpeg",quality=91)
+    page.locator("#share-done").tap()
+    # Check time/distance frozen while a report is open, even after sharing.
+    assert page.evaluate("__reportState().attempt.seconds")==state["attempt"]["seconds"]
+    page.locator("#report-primary").tap()
+    page.wait_for_function("__reportState().running")
+    retry=page.evaluate("__reportState()")
+    assert retry["hp"]==100 and retry["attempt"]["kills"]=={"walker":0,"runner":0,"tank":0,"boss":0},retry
+    assert abs(retry["x"]-state["checkpoint"]["x"])<.1 and abs(retry["z"]-state["checkpoint"]["z"])<.1,retry
+    assert retry["best"]==state["best"],retry
+    assert page.evaluate("__reportScenario('home')")
+    page.locator("#survivalReport").wait_for(state="visible",timeout=20000)
+    home=page.evaluate("__reportState()")
+    assert home["result"]["type"]=="home" and home["homeCompleted"] and home["checkpoint"]["homeCompleted"],home
+    assert home["result"]["goals"]==["Reach home"],home
+    if dest:
+        page.screenshot(path=str(Path(dest)/"phase3-home.jpg"),type="jpeg",quality=91)
+    page.locator("#report-primary").tap()
+    page.wait_for_function("__reportState().running")
+    page.wait_for_timeout(200)
+    assert not page.locator("#survivalReport").is_visible(),"home repeated"
+    print("PASS mobile death report, all six layouts, local best, PNG/text export, checkpoint retry and reachable home report",flush=True)
 
 def run():
     server=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=str(ROOT)))
@@ -179,6 +284,7 @@ def run():
                 for label,hour,condition in [('morning',6.5,'clear'),('noon',12,'clear'),('evening',18,'clear'),('night',23,'clear'),('rain',12,'heavy')]:
                     page.evaluate(f"__weatherFrame({hour},'{condition}')")
                     page.screenshot(path=str(dest/f"phase2-{label}.jpg"),type="jpeg",quality=91,timeout=30000)
+            if not legacy and not fail:verify_report(page)
             audit=page.evaluate("window.gpuAudit")
             surfaces=[s for s in audit["programs"] if s["surface"]]
             graphics=page.evaluate("__dzGraphics()")
