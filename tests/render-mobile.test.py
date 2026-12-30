@@ -506,8 +506,10 @@ window.__buildingProof=(id,action)=>{
       reached.push({ok,up,floor:buildingFloor,height:buildingY,x:player.x,z:player.z});
       if(!ok||!up)break;
     }
-    const p=dog.root.position.clone(),state=updateCompanion(.05,1);
-    reached[reached.length-1].dogWait=state==='KUTTAN · WAITING BELOW'&&dog.root.visible&&dog.root.position.distanceTo(p)===0;
+    let state='';
+    for(let i=0;i<420;i++)state=updateCompanion(.05,1);
+    reached[reached.length-1].dogClimbed=dog.root.visible&&Math.abs(dog.root.position.y-buildingY)<.25&&Math.hypot(dog.root.position.x-player.x,dog.root.position.z-player.z)<3;
+    reached[reached.length-1].dogY=dog.root.position.y;
     yaw=Math.PI/2;pitch=.10;draw(false);
     return reached;
   }
@@ -887,7 +889,7 @@ def run():
                     entered=page.evaluate(f"__buildingProof('{name}','setup')")
                     assert entered["entered"] and entered["alive"]==1,entered
                     climbs=page.evaluate(f"__buildingProof('{name}','stairs')")
-                    assert len(climbs)==2 and all(c["up"] for c in climbs) and climbs[-1]["height"]==5.7 and climbs[-1]["dogWait"],climbs
+                    assert len(climbs)==2 and all(c["up"] for c in climbs) and climbs[-1]["height"]==5.7 and climbs[-1]["dogClimbed"],climbs
                     saved=page.evaluate(f"__buildingProof('{name}','save')")
                     assert saved=={"floor":2,"height":5.7,"unchanged":True,"savedFloor":2,"expected":2},saved
                     down=page.evaluate(f"__buildingProof('{name}','descent')")
@@ -904,7 +906,7 @@ def run():
                 assert dawn["reached"] and dawn["hp"]<100 and dawn["contained"],dawn
                 dawn_escape=page.evaluate("__buildingProof('medical-store','escape')")
                 assert dawn_escape["exit"] and dawn_escape["before"]==dawn_escape["after"] and dawn_escape["contained"] and dawn_escape["outdoors"]==0,dawn_escape
-                print("PASS three real building stair routes, dog waits below, saved floors and indoor-only sunrise/day attacks",inside,escape,dawn_escape,flush=True)
+                print("PASS three real building stair routes, Kuttan climbs with the player, saved floors and indoor-only sunrise/day attacks",inside,escape,dawn_escape,flush=True)
                 proof_dir=os.environ.get("DZ_STEALTH_SHOTS")
                 for kind in ["sunset","quiet","suspicious","alert","glass"]:
                     result=page.evaluate(f"__stealthScene('{kind}')")

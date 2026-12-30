@@ -48,20 +48,25 @@ export function companion(ctx){
   }
   function whistle(sound){recall=3;sound.whistle?.()}
   function update(dt,player,nav,horde,objective,sound,yaw,speed=0,lootHint=null,opts={}){
+    const night=!!opts.night;const indoor=!!opts.indoor;
+    if(Number.isFinite(opts.y))p.y=opts.y;
     root.visible=true;phase+=dt;bark=Math.max(0,bark-dt);recall=Math.max(0,recall-dt);
-    const night=!!opts.night;
     lootScratch=lootHint||(night&&dangerState)?lootScratch+dt:(lootScratch=0);
     const d=Math.hypot(p.x-player.x,p.z-player.z),ox=p.x,oz=p.z;
     const c=Math.cos(yaw),s=Math.sin(yaw);
-    let goal={x:player.x+c*side*1.45+s*.7,z:player.z-s*side*1.45+c*.7};
-    if(!nav.clear(goal.x,goal.z)||!nav.clear(player.x,player.z,goal.x,goal.z)){
-      const other={x:player.x-c*side*1.45+s*.7,z:player.z+s*side*1.45+c*.7};
-      if(nav.clear(other.x,other.z)&&nav.clear(player.x,player.z,other.x,other.z)){side=-side;goal=other}else goal={x:player.x+s*1.8,z:player.z+c*1.8};
+    let goal;
+    if(opts.goal)goal={x:opts.goal.x,z:opts.goal.z};
+    else {
+      goal={x:player.x+c*side*1.45+s*.7,z:player.z-s*side*1.45+c*.7};
+      if(!nav.clear(goal.x,goal.z)||!nav.clear(player.x,player.z,goal.x,goal.z)){
+        const other={x:player.x-c*side*1.45+s*.7,z:player.z+s*side*1.45+c*.7};
+        if(nav.clear(other.x,other.z)&&nav.clear(player.x,player.z,other.x,other.z)){side=-side;goal=other}else goal={x:player.x+s*1.8,z:player.z+c*1.8};
+      }
     }
     const gd=Math.hypot(goal.x-p.x,goal.z-p.z);
     let moving=false,turn=0;
-    if((speed>.15||d>2.35||d<.85||recall>0)&&gd>.20){
-      let target=nav.clear(p.x,p.z,goal.x,goal.z)?goal:nav.target(p,player,false);
+    if((indoor||speed>.15||d>2.35||d<.85||recall>0)&&gd>.20){
+      let target=nav.clear(p.x,p.z,goal.x,goal.z)?goal:nav.target(p,goal,false);
       if(target){
         const dx=target.x-p.x,dz=target.z-p.z,l=Math.hypot(dx,dz);
         if(l>.01){
@@ -69,13 +74,13 @@ export function companion(ctx){
           turn=Math.atan2(Math.sin(Math.atan2(dx,dz)-root.rotation.y),Math.cos(Math.atan2(dx,dz)-root.rotation.y));
           root.rotation.y+=turn*ease(dt,13);
           nav.move(p,dx/l*step,dz/l*step);
-          if(Math.hypot(p.x-player.x,p.z-player.z)<.85){p.x=ox;p.z=oz}
+          if(!indoor&&Math.hypot(p.x-player.x,p.z-player.z)<.85){p.x=ox;p.z=oz}
           moving=Math.hypot(p.x-ox,p.z-oz)>.001;
         }
       }
     }
     stuck=d>2.8&&!moving?stuck+dt:Math.max(0,stuck-dt*2);
-    if(d>8||stuck>2.2)behind(player,nav,yaw);
+    if(!indoor&&(d>8||stuck>2.2))behind(player,nav,yaw);
     const danger=horde.some(a=>a.hp>0&&Math.hypot(a.mesh.position.x-p.x,a.mesh.position.z-p.z)<8);
     dangerState=danger;
     if(danger&&!bark){bark=5;if(!night)sound.bark(d);else sound.scratch?.(d)}

@@ -16,11 +16,11 @@ export const WRECKS=[
   {id:'hotel-car',kind:'car',x:-1.4,z:-104.2,yaw:-.49,color:0x423d36,door:1,loot:'bandage',alarm:true},
   {id:'abandoned-auto-b',kind:'auto',x:1.7,z:-110.0,yaw:-.67},
   // More abandoned jams: bus stand approach, paddy road and outer shoulder.
-  {id:'busstand-car',kind:'car',x:2.55,z:-121.0,yaw:-.18,color:0x6c6a5c},
-  {id:'busstand-auto',kind:'auto',x:-2.6,z:-126.5,yaw:.42},
-  {id:'paddy-car',kind:'car',x:-18.5,z:52.9,yaw:PI/2+.05,color:0x7d7868},
-  {id:'paddy-auto',kind:'auto',x:20.0,z:51.1,yaw:PI/2-.08},
-  {id:'outer-auto',kind:'auto',x:37.2,z:-70.0,yaw:.2}
+  {id:'busstand-car',kind:'car',x:2.55,z:-121.0,yaw:-.18,color:0x6c6a5c,loot:'petrol'},
+  {id:'busstand-auto',kind:'auto',x:-2.6,z:-126.5,yaw:.42,loot:'petrol'},
+  {id:'paddy-car',kind:'car',x:-18.5,z:52.9,yaw:PI/2+.05,color:0x7d7868,loot:'petrol'},
+  {id:'paddy-auto',kind:'auto',x:20.0,z:51.1,yaw:PI/2-.08,loot:'petrol'},
+  {id:'outer-auto',kind:'auto',x:37.2,z:-70.0,yaw:.2,loot:'petrol'}
 ];
 export const LOOT={
   ammo:{label:'AMMO +36',amount:36},
@@ -200,7 +200,7 @@ export function buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicle
     return mesh;
   }
   for(const spec of WRECKS){
-    const car={...spec,colliders:[],alarmLeft:0,rearm:0,flash:false,trapPhase:0,bangWait:0,lights:[]};
+    const car={...spec,colliders:[],alarmLeft:0,rearm:0,flash:false,trapPhase:0,bangWait:0,lights:[],hits:0,dead:false,protected:!!(spec.protected||spec.quest||spec.kind==='boat')};
     const s=sector(car.z),root=new T.Group();root.position.set(car.x,0,car.z);root.rotation.y=car.yaw;s.base.add(root);
     car.root=root;
     const a=model(car),mesh=addMesh(root,a.geometry,car);car.mesh=mesh;
@@ -301,11 +301,18 @@ export function buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicle
   function reset(){
     active.length=0;
     for(const car of cars){
-      car.alarmLeft=car.rearm=car.trapPhase=car.bangWait=0;car.flash=false;car.field=null;
+      car.alarmLeft=car.rearm=car.trapPhase=car.bangWait=0;car.flash=false;car.field=null;car.hits=0;car.dead=false;
       for(const m of car.lights)m.visible=false;
       if(car.infected){car.infected.hands.position.x=car.trap*.48;car.infected.head.rotation.z=0}
     }
     for(const item of loot){item.taken=false;item.mesh.visible=true}
+  }
+  // Three shots to any ordinary wreck. Protected boat/quest vehicles never break.
+  function damage(car){ 
+    if(!car||car.dead||car.protected)return false;
+    car.hits=(car.hits||0)+1;
+    if(car.hits<3)return false;
+    car.dead=true;return true;
   }
   function activate(car,p){
     if(!triggerAlarm(car))return false;
@@ -378,5 +385,5 @@ export function buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicle
     if(!loot.includes(item)||item.taken)return null;
     item.taken=true;item.mesh.visible=false;return item.type;
   }
-  return {cars,loot,props,active,reset,activate,bump,update,lure,setInfectedVisible,nearestLoot,collect};
+  return {cars,loot,props,active,reset,activate,damage,bump,update,lure,setInfectedVisible,nearestLoot,collect};
 }

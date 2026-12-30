@@ -475,10 +475,10 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     tree('palm',side*r(48.8,58),z,r(.9,1.2));tree('banana',side*r(48.5,55),z+3,.94);
     if(z%3===0)tree('palm',side*46.7,z+1,.95);
     if(Math.round(z)%4===0){
-      // Distant low-detail houses on the far side of the wooded embankment.
-      b.box(side*61,2.1,z,5.5,3.2,5.7,0x827c66,WALL);
-      b.box(side*61,3.88,z,6.1,.21,6.2,0x784937,WALL);
-      b.box(side*58.2,2.3,z,.07,.65,1.1,0x253c31,GLASS);
+      // Distant low-detail houses sit on the ground, never as pale floating blocks.
+      b.box(side*61,1.6,z,5.5,3.2,5.7,0x5b5442,WALL);
+      b.box(side*61,3.38,z,6.1,.21,6.2,0x5e3a2d,WALL);
+      b.box(side*58.2,1.8,z,.07,.65,1.1,0x253c31,GLASS);
     }
   }
   for(const z of [-190,70]){
@@ -497,10 +497,12 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   const palmGeometry=palmBatch.geometry(),bananaGeometry=bananaBatch.geometry();
   // Cheap far-away silhouettes: one trunk and a few leaf blades, no fronds.
   const simplePalmBatch=new Batch(),simpleBananaBatch=new Batch();
-  simplePalmBatch.rod([0,0,0],[.08,5.7,0],.14,0x6f5a44,CLOTH,.1,5);
-  for(let i=0;i<5;i++){const a=i*PI*2/5;simplePalmBatch.box(Math.cos(a)*.85,5.72,Math.sin(a)*.85,1.85,.06,.45,0x2f6a34,CLOTH,0,-a,.34)}
-  simpleBananaBatch.rod([0,0,0],[0,1.25,0],.085,0x6f7a44,CLOTH,.07,5);
-  for(let i=0;i<4;i++){const a=i*PI/2+.4;simpleBananaBatch.box(Math.cos(a)*.58,1.7,Math.sin(a)*.58,1.5,.05,.4,0x4a8434,CLOTH,0,-a,.4)}
+  // Match the detailed palm/banana crown height so the far crowns stay attached
+  // to the trunk instead of hovering above it at the LOD switch.
+  simplePalmBatch.rod([0,0,0],[.08,5.9,0],.14,0x6f5a44,CLOTH,.1,5);
+  for(let i=0;i<5;i++){const a=i*PI*2/5;simplePalmBatch.box(.08+Math.cos(a)*.78,5.92,Math.sin(a)*.78,1.8,.06,.45,0x2f6a34,CLOTH,0,-a,.28)}
+  simpleBananaBatch.rod([0,0,0],[0,2.2,0],.085,0x6f7a44,CLOTH,.07,5);
+  for(let i=0;i<4;i++){const a=i*PI/2+.4;simpleBananaBatch.box(Math.cos(a)*.6,2.12,Math.sin(a)*.6,1.55,.05,.42,0x4a8434,CLOTH,0,-a,.36)}
   const simplePalm=simplePalmBatch.geometry(),simpleBanana=simpleBananaBatch.geometry();
   const dummy=new T.Object3D();
   function instances(s,spots,geometry,simpleGeometry){

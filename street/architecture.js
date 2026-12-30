@@ -66,7 +66,19 @@ export function architecture(spec,{mass,detail,sign,roof,feature,obstacles}){
       b.box(propX,y+ph+.04,propZ,pW+.08,.08,pD+.08,r.kind==='house'?0x8c8f76:s.trim,CLOTH);
       if(r.kind==='school')b.box(x+side*(w/2-.14),y+1.7,z,.06,.90,1.85,0x34483f,PAINT);
     }
-    b.box(x,y+h-.06,z,w+.06,.12,d+.06,s.trim,PAINT);
+    // The ceiling must carry the same stair opening as the slab above it.
+    // A full-width ceiling box covers the hole from below and blocks the view
+    // between storeys, so every floor and the roof get a real cut opening.
+    const ceilHole=levels>1?stairFor(r,i):null;
+    if(!ceilHole)b.box(x,y+h-.06,z,w+.06,.12,d+.06,s.trim,PAINT);
+    else {
+      const cy=y+h-.06,th=.12,x0=left-.03,x1=right+.03,z0=back-.03,z1=front+.03;
+      const hz0=ceilHole.z-ceilHole.half,hz1=ceilHole.z+ceilHole.half;
+      b.box(x,cy,(z0+hz0)/2,x1-x0,th,hz0-z0,s.trim,PAINT);
+      b.box(x,cy,(hz1+z1)/2,x1-x0,th,z1-hz1,s.trim,PAINT);
+      if(ceilHole.start>x0)b.box((x0+ceilHole.start)/2,cy,ceilHole.z,ceilHole.start-x0,th,hz1-hz0,s.trim,PAINT);
+      if(x1>ceilHole.end)b.box((ceilHole.end+x1)/2,cy,ceilHole.z,x1-ceilHole.end,th,hz1-hz0,s.trim,PAINT);
+    }
     if(i>0)slab(y,stairFor(r,i-1));
   }
   if(levels>1){
