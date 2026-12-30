@@ -91,7 +91,3 @@ export function hearingRadius(climate,{noise=0,speed=0,crouching=false}={}){
 export function detectsPlayer(climate,distance,lineOfSight,activity){
   return distance<=hearingRadius(climate,activity)||(lineOfSight&&distance<=climate.visibility);
 }
-// Daytime infected stay passive until a shot, loud engine noise or a touch wakes them.
-export function zombiePassive(climate,noise=0){
-  return climate.day>.55&&noise<3;
-}

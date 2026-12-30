@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {buildTownTraffic} from './traffic.js?v=dz57';
+import {buildTownTraffic} from './traffic.js?v=dz59';
 import {buildWorldHazards} from './hazards.js?v=dz57';
 import {plate,wheelDetail,sideSeam,jeepGeometry,bodyShell,sideLabel} from './vehicle-detail.js?v=dz1';
 import {Batch,random,PI,WALL,ROAD,BRICK,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT} from './geometry.js?v=dz6';

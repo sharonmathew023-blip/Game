@@ -2,11 +2,11 @@ import {opening,objective,start as stand} from './opening.js?v=dz6';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
 import {rendererFor} from './renderer.js?v=dz12';
-import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz57';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz59';
 import {createNavigation} from './navigation.js?v=dz4';
 import {createUnstuck,createMelee,assignAttackers,mayAttack,stopRadius,WAIT_RADIUS,separateCrowd} from './gameplay.js?v=dz51';
-import {zoneAt} from './open-world.js?v=dz57';
-import {LOOT} from './traffic.js?v=dz57';
+import {zoneAt} from './open-world.js?v=dz59';
+import {LOOT} from './traffic.js?v=dz59';
 import {zombie,loadModels,bodyScaleFor} from './models.js?v=dz8';
 import {ragdolls} from './ragdolls.js?v=dz1';
 import {infected} from './infected.js?v=dz7';
@@ -18,7 +18,7 @@ import {armory} from './weapon.js?v=dz57';
 import {scopeFor,nextScopeMode,inventoryWeapons,inventoryItems} from './arsenal.js?v=dz57';
 import {createGuide} from './guide.js?v=dz57';
 import {spread,refillMagazine} from './ballistics.js';
-import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer,encounterDirector} from './spawns.js?v=dz54';
+import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer,encounterDirector,outdoorThreats,shelterEntry} from './spawns.js?v=dz59';
 import {createJump,ease} from './motion.js?v=dz1';
 import {attackFor,standOff,resetAttack,advanceEnemyAttack,canLand} from './enemy-combat.js?v=dz1';
 import {safeWorld,TERRACES,terraceNear,nearestRefugee,BOAT_FINALE,boatFinaleNear} from './world-layout.js?v=dz57';
@@ -38,7 +38,7 @@ import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selec
 import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz57';
 import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './hints.js?v=dz1';
 import {countScene,entityHealth} from './scene-check.js?v=dz1';
-import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode,zombiePassive} from './climate.js?v=dz57';
+import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode,clockHour} from './climate.js?v=dz59';
 import {createStoryClock,countdown,cleanBattery,stepBattery} from './story-clock.js?v=dz1';
 import {validateHeroName} from './name-entry.js?v=dz1';
 import {newAttempt,recordVisit,recordGoal,recordKillType,fatalCause,reachedHome,buildReport,saveBestScore,durationLabel,distanceLabel,resultText,drawSurvivalCard} from './survival-report.js?v=dz2';
@@ -185,6 +185,26 @@ function clockText(){
   return storyClock.held?'NIGHT · HOLD':phase.toUpperCase()+' · '+countdown(remaining);
 }
 function lightingMode(){return storyClock.stage==='explore'?timeMode:'story'}
+function outdoorThreatsAllowed(){
+  if(mode!=='openworld')return true;
+  const lighting=lightingMode();
+  return outdoorThreats(storyClock.phase.phase,lighting,lighting==='realtime'?clockHour(lighting):0);
+}
+let daylightCleared=false;
+function enforceOutdoorPhase(){
+  if(outdoorThreatsAllowed()){
+    if(daylightCleared){encounters.reset();spawnWait=.15;daylightCleared=false}
+    street.traffic?.setInfectedVisible(true);
+    return true;
+  }
+  daylightCleared=true;
+  // Recall live actors, not kills. Cancel windups, ranged attacks and alerts.
+  for(const a of horde)if(a.hp>0){a.hp=0;a.mesh.visible=a.shade.visible=false;resetAttack(a);a.alertLeft=0;a.attackSlot=false;a.snarled=false}
+  for(const shot of acid)if(shot.left||shot.mesh.visible){shot.left=0;shot.mesh.visible=false}
+  enemyWarning=0;
+  street.traffic?.setInfectedVisible(false);
+  return false;
+}
 let hearingActivity={noise:0,speed:0,crouching:false};
 function refreshClimate(now,force=false,cinematic=false){
   if(!force&&now<climateNext)return;
@@ -692,7 +712,7 @@ window.addEventListener('keydown',e=>{if(e.code==='KeyT'&&!e.repeat&&running&&mo
 function updateTraffic(real){
   const btn=$('trafficLoot'),warning=$('trafficWarning'),traffic=street.traffic;
   if(!running||!traffic){btn.hidden=warning.hidden=true;return}
-  const status=traffic.update(real,player,sound);
+  const status=traffic.update(real,player,sound,outdoorThreatsAllowed());
   if(shopOpen){btn.hidden=warning.hidden=true;return}
   warning.hidden=!status;if(status)updateLabel('trafficWarning',status);
   const item=traffic.nearestLoot(player,ensureNavigation().clear);
@@ -707,7 +727,7 @@ function reset(){
   storyClock=createStoryClock(checkpoint?.clock,homeCompleted,storySeconds);
   chapterCheckpoints={...checkpoint?.chapterCheckpoints};checkpointAge=0;
   refreshClimate(performance.now(),true);syncToggles();
-  street.traffic?.reset();petrolCans=0;
+  street.traffic?.reset();street.traffic?.setInfectedVisible(outdoorThreatsAllowed());daylightCleared=false;petrolCans=0;
   terrace=null;terraceY=0;beaconCool=0;contactedRefugees=[];scopeMode='normal';guideField=null;guideNav=null;boatEngineOn=false;boatWake=false;sound.setEngine(false);
   $('inventory').hidden=true;$('scope').hidden=true;$('terrace').hidden=true;$('beacon').hidden=true;
   $('trafficLoot').hidden=$('trafficWarning').hidden=true;
@@ -1242,7 +1262,7 @@ function play(on,mouse=false){
   if(on)saveStory(storyClock.stage==='arrival'?'1':storyClock.stage==='home-night'?'3':undefined);
   else if(hp>0)saveStory();
   if(on)showHintCard();else $('hintCard').hidden=true;
-  fpsCount=fpsTime=0;updateLabel('fps','');
+  fpsCount=fpsTime=0;
   document.body.classList.toggle('playing',on);
   syncOrientationUI();
   if(on)radarNext=0;
@@ -1491,6 +1511,7 @@ function navigate(now){
   }
 }
 function populateWorld(dt){
+  if(!enforceOutdoorPhase())return;
   const zone=zoneAt(player.x,player.z)?.id||'village',changed=encounters.enter(zone);
   if(changed)spawnWait=Math.min(spawnWait,.15);
   let alive=horde.filter(a=>a.hp>0);
@@ -1522,10 +1543,13 @@ function populateWorld(dt){
     if(!old)return;
     retire(old);
   }
-  const spot=localEntry(player,yaw,street.bounds,navigation,horde,safeWorld,Math.random,(x,z)=>zoneAt(x,z)?.id===zone,zone==='town'&&encounters.pending>=4?'direct':!!encounters.pending);
+  const accept=(x,z)=>zoneAt(x,z)?.id===zone,requiredEntry=zone==='town'&&encounters.pending>=4?'direct':!!encounters.pending;
+  const sunset=storyClock.phase.phase==='sunset';
+  const spot=sunset?shelterEntry(player,yaw,street.bounds,navigation,horde,safeWorld,street.features||[],street.treeSpots||[],Math.random,accept,requiredEntry):
+    localEntry(player,yaw,street.bounds,navigation,horde,safeWorld,Math.random,accept,requiredEntry);
   if(!spot){spawnWait=.4;return}
   const actor=horde.find(a=>a.hp<=0&&a.kind===kind);
-  if(actor){spawn(actor,...spot);actor.spawnZone=zone;if(encounters.pending)actor.alertLeft=18;encounters.spawned(kind);spawnWait=encounters.pending?.55:alive.length<cap-2?1.1:3.8+Math.random()*3}
+  if(actor){spawn(actor,...spot);actor.spawnZone=zone;actor.spawnOrigin=spot[2];if(encounters.pending||!sunset)actor.alertLeft=18;encounters.spawned(kind);spawnWait=encounters.pending?.55:alive.length<cap-2?(sunset?1.1:.85):(sunset?3.8:2.5)+Math.random()*3}
 }
 function setStoryWeapon(id,restore=false){
   equipped=id;const w=STORY_WEAPONS.find(a=>a.id===id),firearm=!!GUNS[id];
@@ -1573,7 +1597,7 @@ function meleeHit(){
   if(!victim.hp){spawnWait=max(spawnWait,5);ray.ray.direction.set(-Math.sin(yaw),0,-Math.cos(yaw));registerKill(victim,false)}
 }
 function enemyDamage(a){
-  if(!running||hp<=0||deadTime||terrace||safeWorld(player.x,player.z))return;
+  if(!running||hp<=0||deadTime||terrace||!outdoorThreatsAllowed()||safeWorld(player.x,player.z))return;
   const p=a.mesh.position;fromX=p.x;fromZ=p.z;damageTimer=1.05;
   const before=hp;hp=takeDamage(kit,hp,Math.round((a.crawl&&a.kind!=='crawler'?7:profiles[a.kind].damage)*a.bite));hpLost+=before-hp;
   fatalCause(attempt,'infected',a.kind,before,hp,a.crawl);deadTime=.58;
@@ -1583,6 +1607,7 @@ function enemyDamage(a){
   sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.55);hud();
 }
 function updateAcid(dt){
+  if(!outdoorThreatsAllowed()){for(const shot of acid){shot.left=0;shot.mesh.visible=false}return}
   for(const shot of acid){
     if(!shot.left)continue;
     shot.left=Math.max(0,shot.left-dt);
@@ -1594,6 +1619,7 @@ function updateAcid(dt){
 function animateWalker(a,dt){
   const p=a.mesh.position;
   if(a.hp<=0){a.fall+=dt;return}
+  if(running&&!outdoorThreatsAllowed())return;
   if(hypot(p.x-player.x,p.z-player.z)>40)return;
   a.down=clamp(a.down+dt*(a.crawl?3:0));
   a.route='street';
@@ -1605,8 +1631,7 @@ function animateWalker(a,dt){
   const car=running&&!(d<2.0&&direct)?street.traffic?.lure(p):null;
   if(running){
     if(mode==='openworld'){
-      if(zombiePassive(climate,noise)&&(a.alertLeft||0)<=0){/* passive in daylight */}
-      else if(a.alertLeft>0||detectsPlayer(climate,d,direct,hearingActivity))a.alertLeft=Math.max(a.alertLeft||0,9);
+      if(detectsPlayer(climate,d,direct,hearingActivity))a.alertLeft=Math.max(a.alertLeft||0,9);
       else a.alertLeft=Math.max(0,(a.alertLeft||0)-dt);
     }else if(detectsPlayer(climate,d,direct,hearingActivity))a.alertLeft=Math.max(a.alertLeft||0,9);
     else a.alertLeft=Math.max(0,(a.alertLeft||0)-dt);
@@ -1631,7 +1656,7 @@ function animateWalker(a,dt){
   const turn=Math.atan2(Math.sin(heading-oldYaw),Math.cos(heading-oldYaw));
   a.mesh.rotation.y+=turn*ease(dt,9);
   const def=attackFor(a);
-  const allowed=running&&hp>0&&!safeWorld(player.x,player.z)&&!!(a.attackSlot||def.ranged);
+  const allowed=running&&hp>0&&outdoorThreatsAllowed()&&!safeWorld(player.x,player.z)&&!!(a.attackSlot||def.ranged);
   advanceEnemyAttack(a,dt,player,allowed,navigation.clear,
     spec=>{sound.snarl(a);if(d<10){updateLabel('attackWarn',spec.label+' · DODGE');enemyWarning=spec.wind+.25}},
     (spec,target)=>{
@@ -1777,6 +1802,7 @@ function frame(now){
     }
   }
   refreshClimate(now);
+  if(started&&mode==='openworld')enforceOutdoorPhase();
   if(!running&&started&&hp<=0&&retryLock>0){
     retryLock=max(0,retryLock-raw);
     if(retryLock<=0)$('retry').disabled=false;
@@ -1875,7 +1901,7 @@ function frame(now){
       if(sprint&&speed>1.5)noise=2;
       if(homeCompleted&&storyClock.stage!=='home-night'&&boatFinaleNear(player.x,player.z)){
         noise=Math.max(noise,BOAT_FINALE.noise);
-        if(!boatEngineOn){
+        if(!boatEngineOn&&outdoorThreatsAllowed()){
           for(const a of horde)if(a.hp>0&&hypot(a.mesh.position.x-BOAT_FINALE.x,a.mesh.position.z-BOAT_FINALE.z)<=BOAT_FINALE.wakeRadius)a.alertLeft=Math.max(a.alertLeft||0,9);
           if(!boatWake){boatWake=true;$('reward').textContent='BOAT ENGINE NOISE';$('effect').textContent='The infected wake up';notice=2.6}
         }
@@ -1966,7 +1992,7 @@ function frame(now){
       fpsTime+=elapsed;fpsCount++;
       if(fpsTime>=1){
         const fps=Math.round(fpsCount/fpsTime);
-        updateLabel('fps',fps+' FPS');updateLabel('fpsBadge',fps+' FPS');fpsCount=fpsTime=0;
+        fpsCount=fpsTime=0;
         // Adaptive quality: step one effect level down if FPS stays low.
         lowFpsStreak=isLowFps(fps)?lowFpsStreak+1:0;
         const next=nextAdaptiveLevel(u.quality.value,fps,lowFpsStreak);

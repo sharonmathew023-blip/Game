@@ -577,7 +577,6 @@
                         </div>
                         <div class="flex items-center justify-between w-full px-1 mt-0.5 text-[0.58rem] font-mono">
                             <span class="text-cyan-400 font-bold">RADAR</span>
-                            <span id="hud-fps" class="text-emerald-400">60 FPS</span>
                         </div>
                     </div>
 
@@ -2382,8 +2381,6 @@
          * 8. MAIN REAL-TIME UPDATE LOOP
          * ============================================================================ */
         let lastTime = performance.now();
-        let fpsFrameCount = 0;
-        let fpsAccumTime = 0;
 
         function updateStorm(dt) {
             gameState.stormTimer -= dt;
@@ -2399,17 +2396,6 @@
         function updateGame(dt) {
             if (gameState.status !== 'playing') return;
             updateStorm(dt);
-
-            // Live FPS Telemetry Counter
-            fpsFrameCount++;
-            fpsAccumTime += dt;
-            if (fpsAccumTime >= 0.5) {
-                const currentFps = Math.min(144, Math.round(fpsFrameCount / fpsAccumTime));
-                const fpsEl = document.getElementById('hud-fps');
-                if (fpsEl) fpsEl.textContent = `${currentFps} FPS`;
-                fpsFrameCount = 0;
-                fpsAccumTime = 0;
-            }
 
             // 1. Cooldowns & Timers
             if (player.fireCooldown > 0) player.fireCooldown -= dt;

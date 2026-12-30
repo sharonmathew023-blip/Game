@@ -275,6 +275,93 @@ window.__motionProof=(kind)=>{
   ctx.render(time,0);window.__freeze=true;
   return motion;
 };
+// Exercise the production spawn, recall, attack and projectile code at the
+// real clock's 20 ticks/s. Clock/position are accelerated only in this harness.
+window.__daylightProof=()=>{
+  __hotfixReset();homeCompleted=true;timeMode='story';preset(0);
+  const point={x:0,z:-145},dt=.05;
+  player.set(point.x,1.53,point.z);yaw=-Math.PI/2;pitch=0;
+  storyClock=createStoryClock({version:1,tick:22199,stage:'explore'});
+  const a=horde.find(a=>a.kind==='runner'),spitter=horde.find(a=>a.kind==='spitter');
+  for(const b of horde){b.hp=0;b.mesh.visible=b.shade.visible=false}
+  spawn(a,point.x,point.z-1.2);a.alertLeft=18;a.attackSlot=true;a.wind=.01;a.attackTarget={...point};
+  spawn(spitter,point.x,point.z-4);spitter.alertLeft=18;
+  Object.assign(acid[0],{a:spitter,left:.01,x:point.x,z:point.z-4,tx:point.x,tz:point.z});acid[0].mesh.visible=true;
+  const alarm=street.traffic.cars.find(c=>c.alarm);
+  street.traffic.activate(alarm,player);
+  const results=[];
+  for(const start of [22200,400]){
+    let maxAlive=0,maxVisible=0,maxShots=0,maxWind=0,maxTraps=0,damage=0,phases={};
+    // First interval crosses dawn into day (sunrise is canonically 90s).
+    if(start===22200)storyClock.advance(dt);else storyClock=createStoryClock({version:1,tick:start,stage:'explore'});
+    for(let i=0;i<2400;i++){
+      const phase=storyClock.phase.phase;phases[phase]=(phases[phase]||0)+1;
+      // Move between bus stand, town, pharmacy and village. Test all quality
+      // caps and maximum noise including the boat/engine and alarm path.
+      if(i%600===0){
+        const p=[point,{x:0,z:-104},{x:0,z:-72},{x:0,z:-30}][i/600];
+        player.set(p.x,1.53,p.z);u.quality.value=i%1800===0?0:i%1800===600?1:2;
+      }
+      noise=5;hearingActivity={noise:5,speed:4,crouching:false};
+      deadTime=0;enforceOutdoorPhase();populateWorld(dt);
+      for(const b of horde)animateWalker(b,dt);
+      updateAcid(dt);enemyDamage(a); // a stale callback must also be harmless.
+      street.traffic.update(dt,player,sound,outdoorThreatsAllowed());
+      maxAlive=Math.max(maxAlive,horde.filter(b=>b.hp>0).length);
+      maxVisible=Math.max(maxVisible,horde.filter(b=>b.mesh.visible||b.shade.visible).length);
+      maxShots=Math.max(maxShots,acid.filter(b=>b.left||b.mesh.visible).length);
+      maxWind=Math.max(maxWind,horde.filter(b=>b.wind>0).length);
+      maxTraps=Math.max(maxTraps,street.traffic.cars.filter(c=>c.infected&&(c.infected.head.visible||c.infected.body.visible||c.infected.hands.visible)).length);
+      damage=Math.max(damage,100-hp);storyClock.advance(dt);
+    }
+    results.push({start,phases,maxAlive,maxVisible,maxShots,maxWind,maxTraps,damage});
+  }
+  preset(0);return results;
+};
+window.__daylightScene=(phase)=>{
+  window.__freeze=true;__hotfixReset();window.__freeze=true;homeCompleted=true;timeMode='story';preset(0);
+  const point={x:0,z:-145},dt=.05;
+  player.set(point.x,1.53,point.z);yaw=-Math.PI/2;pitch=0;
+  if(!ensureNavigation().clear(point.x,point.z))throw Error('proof location blocked');
+  for(const b of horde){b.hp=0;b.mesh.visible=b.shade.visible=false}
+  encounters.reset();spawnWait=0;daylightCleared=false;enemyWarning=0;
+  storyClock=createStoryClock({version:1,tick:12090,stage:'explore'});
+  const oldRandom=Math.random;let seed=59;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  refreshClimate(performance.now(),true);
+  let now=performance.now();
+  // Seed a real dusk encounter from the production cover-biased spawn logic.
+  for(let i=0;i<65;i++){
+    now+=50;navigate(now);populateWorld(dt);
+    assignAttackers(horde,player,0,0,navigation.clear);
+    for(const b of horde)animateWalker(b,dt);
+  }
+  const living=horde.filter(b=>b.hp>0);
+  const chosen=living.filter(b=>b.spawnOrigin==='bus'&&navigation.clear(point.x,point.z,b.mesh.position.x,b.mesh.position.z))[0]||
+    living.filter(b=>navigation.clear(point.x,point.z,b.mesh.position.x,b.mesh.position.z))[0]||living[0];
+  if(!chosen)throw Error('no dusk actor');
+  yaw=Math.atan2(point.x-chosen.mesh.position.x,point.z-chosen.mesh.position.z);pitch=-.045;
+  const origin=chosen.spawnOrigin;
+  // All three screenshots use the same seeded scene and camera.
+  if(phase==='sunrise'){
+    storyClock=createStoryClock({version:1,tick:23100,stage:'explore'});enforceOutdoorPhase();
+  }else if(phase==='night'){
+    storyClock=createStoryClock({version:1,tick:16000,stage:'explore'});
+    for(let i=0;i<260&&hp===100;i++){
+      now+=50;time+=dt;deadTime=Math.max(0,deadTime-dt);
+      navigate(now);populateWorld(dt);assignAttackers(horde,player,0,0,navigation.clear);
+      separateCrowd(horde,player,navigation,dt,safeWorld);
+      for(const b of horde)animateWalker(b,dt);
+      updateAcid(dt);
+    }
+  }
+  Math.random=oldRandom;storySeconds=70;refreshClimate(performance.now(),true);light(phase==='night');
+  u.torch.value=phase==='night';camera.rotation.set(pitch,yaw,0);
+  street.updateVisibility(player,u.quality.value,true);updateWorldZone(0);
+  $('zonePopup').hidden=true;$('weaponGuide').hidden=true;$('dogWarn').hidden=true;$('trafficLoot').hidden=true;
+  $('attackWarn').hidden=phase!=='night'||enemyWarning<=0;
+  hud();drawRadar(performance.now()+1000);ctx.render(time,0);
+  return {phase:storyClock.phase.phase,x:player.x,z:player.z,yaw,origin,alive:horde.filter(b=>b.hp>0).length,hp,warning:enemyWarning};
+};
 window.__pixelProbe=kind=>{
   const gl=ctx.renderer.getContext();
   const pixels=()=>{ctx.render(time,0);const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
@@ -557,6 +644,25 @@ def run():
             if not legacy and not fail:
                 verify_hotfix(page)
                 verify_report(page)
+                samples=page.evaluate("__daylightProof()")
+                assert samples[0]["phases"]=={"sunrise":1800,"day":600},samples
+                assert samples[1]["phases"]=={"day":2400},samples
+                assert all(not any(v[k] for k in ["maxAlive","maxVisible","maxShots","maxWind","maxTraps","damage"]) for v in samples),samples
+                assert not page.locator("#fps,#fpsBadge").count()
+                print("PASS 120 seconds from sunrise + 120 seconds daytime, all outdoor infected and attacks zero",samples,flush=True)
+                dest=os.environ.get("DZ_DAYLIGHT_SHOTS")
+                proofs=[]
+                for phase in ["sunrise","sunset","night"]:
+                    info=page.evaluate(f"__daylightScene('{phase}')")
+                    assert info["phase"]==phase,info
+                    assert (info["alive"]==0 and info["hp"]==100) if phase=="sunrise" else (info["alive"]>0 and (phase!="night" or info["hp"]<100)),info
+                    proofs.append(info)
+                    if dest:
+                        Path(dest).mkdir(parents=True,exist_ok=True)
+                        page.screenshot(path=str(Path(dest)/f"dz59-{phase}.jpg"),type="jpeg",quality=83,timeout=30000)
+                assert all(abs(v["x"]-proofs[0]["x"])<.01 and abs(v["z"]-proofs[0]["z"])<.01 and abs(v["yaw"]-proofs[0]["yaw"])<.01 for v in proofs),proofs
+                print("PASS same-location sunrise, dusk emergence and night damage",proofs,flush=True)
+                page.evaluate("window.__freeze=false")
             audit=page.evaluate("window.gpuAudit")
             surfaces=[s for s in audit["programs"] if s["surface"]]
             graphics=page.evaluate("__dzGraphics()")
