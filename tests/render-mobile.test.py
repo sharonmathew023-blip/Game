@@ -856,13 +856,13 @@ def run():
                 for phase in ["sunrise","sunset","night"]:
                     info=page.evaluate(f"__daylightScene('{phase}')")
                     assert info["phase"]==phase,info
-                    assert (info["alive"]==0 and info["hp"]==100) if phase=="sunrise" else (info["alive"]>0 and (phase!="night" or info["hp"]<100)),info
+                    assert (info["alive"]==0 and info["hp"]==100) if phase=="sunrise" else (info["alive"]>0 and info["hp"]==100),info  # night infected are blind: a silent player takes no damage
                     proofs.append(info)
                     if dest:
                         Path(dest).mkdir(parents=True,exist_ok=True)
                         page.screenshot(path=str(Path(dest)/f"dz59-{phase}.jpg"),type="jpeg",quality=83,timeout=30000)
                 assert all(abs(v["x"]-proofs[0]["x"])<.01 and abs(v["z"]-proofs[0]["z"])<.01 and abs(v["yaw"]-proofs[0]["yaw"])<.01 for v in proofs),proofs
-                print("PASS same-location sunrise, dusk emergence and night damage",proofs,flush=True)
+                print("PASS same-location sunrise, dusk emergence and blind night infected",proofs,flush=True)
                 health_dest=os.environ.get("DZ_HEALTH_SHOTS")
                 if health_dest:Path(health_dest).mkdir(parents=True,exist_ok=True)
                 for action,expected in [("start",88),("pause",88),("wait",88),("pause",88),("heal",98),("bag",98)]:
