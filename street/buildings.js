@@ -13,6 +13,12 @@ export function roomContains(room,x,z,inset=.22){
   return !!room&&x>room.x-room.w/2+inset&&x<room.x+room.w/2-inset&&z>room.z-room.d/2+inset&&z<room.z+room.d/2-inset;
 }
 export function roomAt(rooms,x,z,inset=.22){return rooms?.find(r=>roomContains(r,x,z,inset))||null}
+// Ground-floor loot container sits against the entrance-side wall near the front.
+export function lootSpot(room){
+  if(!room)return null;
+  const side=room.side||1;
+  return {x:room.x-side*(room.w/2-.52),z:room.z+room.d*.18,floor:0,y:0,w:.42,d:.74,h:.88};
+}
 export function stairFor(room,floor){
   if(!room||floor<0||floor>=room.levels)return null;
   const start=room.x-room.w/2+1.05,end=room.x+room.w/2-1.05;

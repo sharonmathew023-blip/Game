@@ -630,6 +630,8 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
 .inv-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;padding:9px 12px;border:1px solid #ffffff1c;background:#ffffff08;font:700 12px ui-monospace,monospace;letter-spacing:.05em}
 .inv-row.on{border-color:#ffb45d;color:#ffd79b}
 .inv-row small{color:#9eaaa4;font-weight:600;letter-spacing:.08em}
+.inv-row.heal{border-color:#8ee0c655}
+.inv-use{min-height:34px;padding:0 12px;border:1px solid #ffb45d88;border-radius:3px;background:#2a1d0d;color:#ffd08f;font:700 11px ui-monospace,monospace;letter-spacing:.08em;touch-action:manipulation}
 .inv-section{font:700 10px ui-monospace,monospace;letter-spacing:.14em;color:#8ee0c6;margin-top:6px}
 #actionButtons{display:flex;align-items:center;gap:8px;flex:none}
 .playing #actionButtons .hud{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
@@ -643,7 +645,7 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz61</div>
+<div id="buildVer" aria-label="Build version">v dz62</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -772,7 +774,7 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
     </div>
   </div>
   <div id="trafficWarning" class="hud" role="status" aria-live="polite" hidden></div>
-  <button id="trafficLoot" type="button" aria-label="Pick up vehicle loot" hidden><span id="trafficLootLabel">AMMO</span><small><span class="desktop">E · </span>PICK UP</small></button>
+  <button id="trafficLoot" type="button" aria-label="Pick up vehicle loot" hidden><span id="trafficLootLabel">AMMO</span><small><span class="desktop">E · </span><span id="trafficLootAction">PICK UP</span></small></button>
   <button id="weapon" aria-label="Switch gun">RIFLE</button>
   <button id="shopBtn" hidden>SHOP · 0 PTS</button>
   <div id="touch">
@@ -1040,7 +1042,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz61',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz62',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -1053,5 +1055,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz61"></script>
+<script type="module" src="street/main.js?v=dz62"></script>
 </body></html>

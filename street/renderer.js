@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { field, weathering, v, min, max, clamp, sin, cos, setMaxAnisotropy } from './geometry.js?v=dz6';
-import * as shader from './shaders.js?v=dz61';
+import * as shader from './shaders.js?v=dz62';
 import {createProceduralArray} from './textures.js?v=dz3';
 import {openingClimate} from './climate.js?v=dz2';
 import {qualityProfile} from './quality.js?v=dz1';

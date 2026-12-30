@@ -1,13 +1,13 @@
-import {roomAt,roomContains,stairFor,onStair,buildingElevation,advanceFloor,indoorActorAllowed} from './buildings.js?v=dz61';
+import {roomAt,roomContains,stairFor,onStair,buildingElevation,advanceFloor,indoorActorAllowed} from './buildings.js?v=dz62';
 import {displayHealth,createHealthRecovery} from './health.js?v=dz60';
 import {opening,objective,start as stand} from './opening.js?v=dz6';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
-import {rendererFor} from './renderer.js?v=dz61';
-import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz61';
+import {rendererFor} from './renderer.js?v=dz62';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz62';
 import {createNavigation} from './navigation.js?v=dz4';
 import {createUnstuck,createMelee,assignAttackers,mayAttack,stopRadius,WAIT_RADIUS,separateCrowd} from './gameplay.js?v=dz51';
-import {zoneAt} from './open-world.js?v=dz61';
+import {zoneAt} from './open-world.js?v=dz62';
 import {LOOT} from './traffic.js?v=dz59';
 import {zombie,loadModels,bodyScaleFor} from './models.js?v=dz8';
 import {ragdolls} from './ragdolls.js?v=dz1';
@@ -24,11 +24,12 @@ import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer,encounterDire
 import {createJump,ease} from './motion.js?v=dz1';
 import {attackFor,standOff,resetAttack,advanceEnemyAttack,canLand} from './enemy-combat.js?v=dz1';
 import {safeWorld,TERRACES,terraceNear,nearestRefugee,BOAT_FINALE,boatFinaleNear} from './world-layout.js?v=dz57';
-import {companion} from './companion.js?v=dz2';
+import {companion} from './companion.js?v=dz62';
+import {LOOT_ITEMS,lootTarget,searchLoot,createLootState,addLootToBag,cleanBag,bagRows,useHealItem,lootSummary,nearestUnsearchedLoot,createLootMarkers,mapLootMarkers} from './loot.js?v=dz62';
 import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz57';
 import {streetAudio} from './audio.js?v=dz57';
 import {controls} from './controls.js?v=dz8';
-import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz61';
+import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz62';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
 import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz57';
 import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz2';
@@ -37,7 +38,7 @@ import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,p
 import {settingsFrom,saveSettings} from './settings.js?v=dz57';
 import {qualityProfile,nextAdaptiveLevel,isLowFps} from './quality.js?v=dz1';
 import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
-import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz61';
+import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz62';
 import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './hints.js?v=dz1';
 import {countScene,entityHealth} from './scene-check.js?v=dz1';
 import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode,clockHour} from './climate.js?v=dz59';
@@ -131,6 +132,8 @@ let fsLandscape=(()=>{try{const v=localStorage.getItem('dz-fullscreen-landscape'
 let torchOn=false,lowFpsStreak=0;
 let hintDismissed=loadDismissed(localStorage),hintCard=null;
 const mapState=createMapState(),fog=loadFog(localStorage);
+const lootMarkers=street.buildings?createLootMarkers(ctx,street.buildings):null;
+if(lootMarkers)street.root.add(lootMarkers.root);
 let mapHint=null,mapSelected=null,fogTimer=0,fogSaved=0;
 const radarCanvas=$('radar'),radarCtx=radarCanvas.getContext('2d');
 let radarNext=0;
@@ -182,7 +185,7 @@ saveProfile(localStorage,profile);
 let best={wave:profile.bestWave,kills:profile.bestKills};
 let mode='openworld',levelId=1,chosen=null,stars=profile.stars,levelDone=false;
 let film=null,filmTime=0,hero={name:'',sex:'male'},checkpoint=null;
-let collected=[],equipped=null,spawnWait=0,noise=0,swing=0;
+let collected=[],equipped=null,spawnWait=0,noise=0,swing=0,bag=cleanBag(),lootState=createLootState();
 const unstuck=createUnstuck(),melee=createMelee();let shoveTime=0,torchGrace=0;
 let attempt=newAttempt(),homeCompleted=false,reportOpen=false,survivalResult=null,sessionStoryBest=0;
 let storySeconds=0,storyClock=createStoryClock(),climate=climateAt('story',0),climateNext=0;
@@ -255,7 +258,10 @@ function moveBuildingPlayer(dx,dz,dt){
 function updateCompanion(dt,speed){
   let state;
   if(buildingY>.55||terrace){dog.root.visible=true;state='KUTTAN · WAITING BELOW'}
-  else state=dog.update(dt,player,navigation,horde,null,sound,yaw,speed);
+  else {
+    const hint=buildingY<=.55&&mode==='openworld'?nearestUnsearchedLoot(player.x,player.z,lootState,street.buildings,7):null;
+    state=dog.update(dt,player,navigation,horde,null,sound,yaw,speed,hint);
+  }
   $('dogWarn').hidden=!state;if(state)updateLabel('dogWarn',state);
   return state;
 }
@@ -315,7 +321,8 @@ try{
 }catch{}
 function saveStory(chapter){
   const snapshot={...hero,x:player.x,z:player.z,yaw,collected:[...collected],equipped,ammo,reserve,storySeconds,homeCompleted,
-    clock:storyClock.snapshot(),battery,torchOn,buildingId:buildingRoom?.id,buildingFloor};
+    clock:storyClock.snapshot(),battery,torchOn,buildingId:buildingRoom?.id,buildingFloor,
+    bag:{...bag},searched:lootState.searched};
   if(chapter&&!chapterCheckpoints[chapter])chapterCheckpoints[chapter]=snapshot;
   checkpoint={...snapshot,chapterCheckpoints:{...chapterCheckpoints}};
   checkpointAge=0;
@@ -444,7 +451,8 @@ function renderMap(){
   const w=Math.max(240,Math.floor((rect.width||window.innerWidth)*dpr));
   const h=Math.max(240,Math.floor((rect.height||window.innerHeight)*dpr));
   if(canvasEl.width!==w||canvasEl.height!==h){canvasEl.width=w;canvasEl.height=h}
-  drawMap(g,w,h,{player:{x:player.x,z:player.z,yaw},fog,markers:mapMarkers,hint:mapHint,selected:mapSelected,objective:OBJECTIVE});
+  drawMap(g,w,h,{player:{x:player.x,z:player.z,yaw},fog,markers:mapMarkers,hint:mapHint,selected:mapSelected,objective:OBJECTIVE,
+    loot:mode==='openworld'?mapLootMarkers(street.buildings||[],lootState):[]});
   updateLabel('mapObjective',homeCompleted?'Objective done · വീട്ടിലെത്തി':('Objective · ലക്ഷ്യം: '+OBJECTIVE.name+' · '+formatDistance(objectiveDistance(player,OBJECTIVE))));
   const info=selectedInfo(mapSelected,player);
   updateLabel('mapInfo',info?info.name+' · '+info.ml+' · '+info.distanceText:'Tap a marker · മാർക്കർ തൊടുക');
@@ -582,6 +590,38 @@ function renderInventory(){
     const value=document.createElement('small');value.textContent=item.value;
     el.append(name,value);box.appendChild(el);
   }
+  section('LOOT BAG');
+  const lootRows=bagRows(bag);
+  if(!lootRows.length){
+    const el=document.createElement('div');el.className='inv-row';
+    const name=document.createElement('span');name.textContent='EMPTY';
+    const value=document.createElement('small');value.textContent='Search buildings';
+    el.append(name,value);box.appendChild(el);
+  }
+  for(const item of lootRows){
+    const el=document.createElement('div');el.className='inv-row'+(item.usable?' heal':'');
+    const name=document.createElement('span');name.textContent=item.label;
+    const value=document.createElement('small');value.textContent='x'+item.count;
+    el.append(name,value);
+    if(item.usable){
+      const btn=document.createElement('button');btn.type='button';btn.className='inv-use';btn.textContent='USE';
+      btn.setAttribute('aria-label','Use '+item.label);
+      btn.onclick=()=>{btn.blur();useBagItem(item.id)};
+      el.appendChild(btn);
+    }
+    box.appendChild(el);
+  }
+}
+function useBagItem(id){
+  if(!running&&started&&!hp)return;
+  const result=useHealItem(bag,hp,id);
+  if(!result.used){
+    if(result.reason==='full'){$('reward').textContent='HEALTH FULL';$('effect').textContent='Health is already full';notice=1.6}
+    return;
+  }
+  hp=result.hp;
+  $('reward').textContent='ITEM USED';$('effect').textContent=result.message;notice=1.8;
+  sound.click(1.2);hud();saveStory();renderInventory();
 }
 function openInventory(){if(!started||film||reportOpen)return;renderInventory();$('inventory').hidden=false}
 function closeInventory(){$('inventory').hidden=true}
@@ -744,18 +784,53 @@ function beginWave(n){
 }
 // Vehicle loot is an explicit, once-per-run pickup. Petrol remains a carried
 // session item for a later survival mechanic; it never alters campaign progress.
+function nearbyLootTarget(){
+  if(!running||buildingFloor!==0||buildingY>.35)return null;
+  return lootTarget(buildingRoom,player,buildingFloor,buildingY,lootState);
+}
+function applyLootItems(found){
+  for(const id of found){
+    const def=LOOT_ITEMS[id];if(!def)continue;
+    if(def.weapon){
+      const w=STORY_WEAPONS.find(a=>a.id===def.weapon);
+      if(w&&!collected.includes(w.id)){collected.push(w.id);setStoryWeapon(w.id);recordGoal(attempt,w.id)}
+    }else if(def.ammo){
+      reserve=min(144,reserve+def.ammo);if(GUNS[equipped]&&!ammo)refill();
+    }else if(def.battery){
+      battery=100;
+    }
+  }
+}
+function searchBuildingLoot(target){
+  if(!target)return;
+  if(target.searched){
+    $('reward').textContent='EMPTY';$('effect').textContent=target.room.name+' · already searched';notice=1.5;
+    sound.click(.9);return;
+  }
+  const result=searchLoot(lootState,target.room);
+  if(!result.ok)return;
+  bag=addLootToBag(bag,result.found);
+  applyLootItems(result.found);
+  $('reward').textContent='SEARCHED · '+target.room.name.toUpperCase();
+  $('effect').textContent='Found '+lootSummary(result.found);notice=2.6;
+  sound.click(1.4);saveStory();if(!$('inventory').hidden)renderInventory();
+}
 function interactTraffic(){
-  if(!running||shopOpen||!street.traffic||buildingY>.55)return;
-  const next=nextWeapon(collected);if(pickupInReach(player,next,ensureNavigation().clear)){collectWeapon(next);return}
+  if(!running||shopOpen)return;
+  if(buildingY<.55&&street.traffic){
+    const next=nextWeapon(collected);if(pickupInReach(player,next,ensureNavigation().clear)){collectWeapon(next);return}
+  }
+  const target=nearbyLootTarget();if(target){searchBuildingLoot(target);return}
+  if(!street.traffic||buildingY>.55)return;
   const item=street.traffic.nearestLoot(player,ensureNavigation().clear);
   if(!item)return;
-  if((item.type==='ammo'&&reserve>=144)||(item.type==='bandage'&&hp>=100)||(item.type==='battery'&&battery>=100)){
-    $('reward').textContent=item.type==='ammo'?'RESERVE FULL':item.type==='bandage'?'HEALTH FULL':'TORCH FULL';$('effect').textContent='Leave supplies for later';notice=1.5;return;
+  if((item.type==='ammo'&&reserve>=144)||(item.type==='battery'&&battery>=100)){
+    $('reward').textContent=item.type==='ammo'?'RESERVE FULL':'TORCH FULL';$('effect').textContent='Leave supplies for later';notice=1.5;return;
   }
   const type=street.traffic.collect(item);if(!type)return;
   let message;
   if(type==='ammo'){const gain=Math.min(LOOT.ammo.amount,144-reserve);reserve+=gain;message='+'+gain+' reserve rounds';if(!ammo)refill()}
-  else if(type==='bandage'){const gain=Math.min(LOOT.bandage.amount,100-hp);hp+=gain;message='+'+displayHealth(gain)+' HP'}
+  else if(type==='bandage'){bag=addLootToBag(bag,['bandage']);message='Bandage added to bag';saveStory();if(!$('inventory').hidden)renderInventory()}
   else if(type==='battery'){battery=100;message='Torch battery full'}
   else{petrolCans++;message='Carried petrol cans: '+petrolCans}
   $('reward').textContent='VEHICLE LOOT';$('effect').textContent=message;notice=1.8;
@@ -799,14 +874,19 @@ $('beacon').onclick=e=>{e.currentTarget.blur();useBeacon()};
 window.addEventListener('keydown',e=>{if(e.code==='KeyT'&&!e.repeat&&running&&mode==='openworld'&&!film&&!reportOpen)toggleTerrace()});
 function updateTraffic(real){
   const btn=$('trafficLoot'),warning=$('trafficWarning'),traffic=street.traffic;
-  if(!running||!traffic){btn.hidden=warning.hidden=true;return}
-  const status=traffic.update(real,player,sound,outdoorThreatsAllowed());
+  if(!running){btn.hidden=warning.hidden=true;return}
+  const status=traffic?traffic.update(real,player,sound,outdoorThreatsAllowed()):null;
   if(shopOpen||buildingY>.55){btn.hidden=warning.hidden=true;return}
   warning.hidden=!status;if(status)updateLabel('trafficWarning',status);
-  const item=traffic.nearestLoot(player,ensureNavigation().clear);
+  const loot=nearbyLootTarget();
+  const item=traffic?traffic.nearestLoot(player,ensureNavigation().clear):null;
   const next=nextWeapon(collected),near=pickupInReach(player,next,ensureNavigation().clear);
-  btn.hidden=!item&&!near;
-  if(near)updateLabel('trafficLootLabel',next.name);else if(item)updateLabel('trafficLootLabel',LOOT[item.type].label);
+  btn.hidden=!loot&&!item&&!near;
+  btn.setAttribute('aria-label',loot?(loot.searched?'Empty container: ':'Search building: ')+loot.room.name:near?'Pick up '+next.name:'Pick up vehicle loot');
+  if(near){updateLabel('trafficLootLabel',next.name);updateLabel('trafficLootAction','PICK UP')}
+  else if(loot){updateLabel('trafficLootLabel',loot.searched?'EMPTY':'SEARCH');updateLabel('trafficLootAction',loot.room.name.toUpperCase())}
+  else if(item){updateLabel('trafficLootLabel',LOOT[item.type].label);updateLabel('trafficLootAction','PICK UP')}
+  else updateLabel('trafficLootAction','PICK UP');
 }
 function reset(){
   attempt=newAttempt();homeCompleted=checkpoint?.homeCompleted===true;
@@ -852,8 +932,10 @@ function reset(){
   const legacy=checkpoint&&!Array.isArray(checkpoint.collected)&&Math.hypot(player.x-stand.x,player.z-stand.z)>22;
   collected=Array.isArray(checkpoint?.collected)?checkpoint.collected.filter(id=>STORY_WEAPONS.some(w=>w.id===id)):legacy?['iron-rod']:[];
   equipped=collected.includes(checkpoint?.equipped)?checkpoint.equipped:legacy?'iron-rod':null;
+  bag=cleanBag(checkpoint?.bag);lootState=createLootState({searched:checkpoint?.searched});
   setStoryWeapon(equipped,true);
   restoreBuilding();dog.reset(player,ensureNavigation(),yaw);equipment.root.visible=false;
+  lootMarkers?.update(player,lootState,0,false);
   street.updateVisibility(player,u.quality.value,true);
 
 }
@@ -2076,6 +2158,7 @@ function frame(now){
   sound.update(active,speed,hp,stance>.5);
   fx.update(dt,time);weather(dt,area==='openworld'?player:null);
   street.updateVisibility?.(player,u.quality.value);
+  lootMarkers?.update(player,lootState,time,area==='openworld'&&started);
   if(running&&area==='openworld'){
     // Fog of war clears around the player as they explore, saved in short bursts.
     fogTimer+=real;fogSaved+=real;

@@ -1,4 +1,4 @@
-import {BUILDING_SITES} from './buildings.js?v=dz61';
+import {BUILDING_SITES} from './buildings.js?v=dz62';
 // Full-screen route map logic: world coordinates, places, roads, bridges, fog
 // of war and touch picking. Drawing uses a plain 2D canvas, separate from the
 // enemy radar and without any WebGL pass.
@@ -38,6 +38,8 @@ export const MAP_LEGEND=[
   {ml:'ഇടവഴി',en:'Shortcut',color:'#8d8870'},
   {ml:'തോട് പാലം',en:'Thodu bridge',color:'#69b8a4'},
   {ml:'സ്ഥലം',en:'Place',color:'#8ee0c6'},
+  {ml:'തിരയൽ',en:'Loot',color:'#ffd166'},
+  {ml:'തിരഞ്ഞു',en:'Searched',color:'#6f7772'},
   {ml:'ലക്ഷ്യം',en:'Objective',color:'#ffb45d'},
   {ml:'നീ',en:'You',color:'#ffffff'}
 ];
@@ -154,7 +156,7 @@ export function resetFog(fog){
 
 // ---- Canvas drawing --------------------------------------------------------
 export function drawMap(g,width,height,state){
-  const {player={x:0,z:0,yaw:Math.PI},fog=createFog(),markers=true,hint=null,selected=null,objective=OBJECTIVE}=state;
+  const {player={x:0,z:0,yaw:Math.PI},fog=createFog(),markers=true,hint=null,selected=null,objective=OBJECTIVE,loot=[]}=state;
   const t=mapTransform(width,height);
   g.clearRect(0,0,width,height);
   // Base terrain.
@@ -189,6 +191,15 @@ export function drawMap(g,width,height,state){
   }
   // Markers.
   const circle=(x,y,r,fill,stroke)=>{g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=1.5;g.stroke()}};
+  if(markers)for(const b of loot){
+    const x=t.x(b.x),y=t.y(b.z);
+    if(b.searched){circle(x,y,3,'#6f7772','#18201d')}
+    else{
+      circle(x,y,5.5,'#ffd166','#2a1a04');
+      g.fillStyle='#221400';g.font='700 10px Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';
+      g.fillText('?',x,y+.5);g.textBaseline='alphabetic';
+    }
+  }
   for(const p of MAP_PLACES){
     const x=t.x(p.x),y=t.y(p.z);
     if(p.type==='zone'){

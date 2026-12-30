@@ -1,5 +1,5 @@
 import {WALL,BRICK,STEEL,CLOTH,GLASS,PAINT,RUST,ROAD,PI} from './geometry.js?v=dz6';
-import {STOREY,stairFor} from './buildings.js?v=dz61';
+import {STOREY,stairFor,lootSpot} from './buildings.js?v=dz62';
 const styles={
   house:{wall:0xb8ab90,trim:0x75604e,roof:0x8f412e,floor:0x8b7459},
   shop:{wall:0xb0a07b,trim:0x4c5550,roof:0x6e7770,floor:0x77746a},
@@ -129,6 +129,17 @@ export function architecture(spec,{mass,detail,sign,roof,feature,obstacles}){
   }
   if(r.kind==='house'&&levels===1)b.box(x,STOREY-.08,z,w,.14,d,s.floor,WALL);
   if(r.kind!=='house'||levels>1||r.ml)sign(r.ml||'വീട്',r.name,fx-side*(levels>1||r.kind==='fish'||r.kind==='boat'?.16:1.13),levels>1?2.94:2.63,z,Math.min(d-.30,4.8),.55,-side*PI/2,{bg:r.kind==='pharmacy'?'#d5e2d3':'#dfd1a9',ink:r.kind==='panchayat'?'#314b67':'#3c584b',border:'#534b3e'});
+  // Searchable loot container: a cupboard/sideboard on the ground floor,
+  // inside the entrance-side wall and clear of the door lane.
+  const loot=lootSpot(r);
+  if(loot){
+    const face=loot.x+side*.215;
+    b.box(loot.x,.44,loot.z,loot.w,.82,loot.d,s.trim,WALL);
+    b.box(loot.x,.88,loot.z,loot.w+.06,.08,loot.d+.06,0x8d6b48,CLOTH);
+    b.box(face,.46,loot.z,.025,.68,loot.d-.12,0x6f5740,CLOTH);
+    b.box(face+side*.015,.50,loot.z,.025,.075,.07,0xc9b37a,STEEL);
+    b.box(loot.x,.12,loot.z,loot.w+.04,.09,loot.d+.04,0x4d4034,CLOTH);
+  }
   // Weather damage stays visual, no scattered collision in the door lane.
   for(const q of [-1,1])f.box(x+q*w*.34,.31,z+d/2+.10,.9,.43,.035,s.trim,BRICK);
   obstacles.push(...r.colliders[0]);
