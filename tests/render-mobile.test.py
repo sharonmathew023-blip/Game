@@ -149,9 +149,11 @@ window.__reportScenario=kind=>{
     // kill, damage and report code; no test hooks ship in the game.
     for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
     encounters.enter('village');spawnWait=600;
-    player.set(2.4,1.53,-149);updateWorldZone(0);collectWeapon(STORY_WEAPONS[0]);
-    player.set(-4.2,1.53,-94);updateWorldZone(0);collectWeapon(STORY_WEAPONS[1]);
-    player.set(4.1,1.53,-91);collectWeapon(STORY_WEAPONS[2]);
+    // Select by weapon ID; the pistol inserted before the rifle changed array indices.
+    for(const id of ['iron-rod','vettukathi','rifle']){
+      const w=STORY_WEAPONS.find(w=>w.id===id);
+      player.set(w.x,1.53,w.z);updateWorldZone(0);collectWeapon(w);
+    }
     player.set(0,1.53,-72);updateWorldZone(0);
     player.set(0,1.53,-30);updateWorldZone(0);
     for(const kind of ['walker','walker','runner','tank']){

@@ -14,7 +14,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTROLS = ["radar","sprint","crouch","jump","stick","audio","whistle","torch","pause","tally","belongings","trafficLoot"]
+CONTROLS = ["radar","sprint","crouch","jump","stick","audio","whistle","torch","mapBtn","pause","tally","belongings","trafficLoot","inventoryBtn","beacon","terrace"]
 MOBILE_SIZES = [
     (360, 640, (0, 0, 0, 0)),
     (390, 844, (0, 47, 0, 34)),
@@ -61,10 +61,12 @@ def playing(page, safe=(0, 0, 0, 0)):
         ['left','top','right','bottom'].forEach((key,i)=>
             r.style.setProperty('--safe-'+key,safe[i]+'px'));
         document.body.classList.add('ready','playing','started','mode-openworld');
-        for(const id of ['radar','pause','shopBtn','trafficLoot'])document.getElementById(id).hidden=false;
+        for(const id of ['radar','pause','shopBtn','trafficLoot','inventoryBtn','beacon','terrace'])document.getElementById(id).hidden=false;
         document.getElementById('next').textContent='QUICK RELOAD · 3/6';
         document.getElementById('objective').textContent='L20 · WAVE 10/10 · ★ HEADSHOTS 20/20';
         document.getElementById('weapon').textContent='SHOTGUN';
+        document.getElementById('beacon').textContent='SIGNAL 20';
+        document.getElementById('terrace').textContent='CLIMB';
     }""", safe)
 
 
@@ -112,17 +114,31 @@ def verify(page, width, height, safe, mobile):
           document.body.classList.add('armed');
           document.body.classList.toggle('gun-armed',kind==='gun');
           document.getElementById('weaponGuide').hidden=false;
+          document.getElementById('scopeBtn').hidden=kind!=='gun';
+          document.getElementById('scopeBtn').textContent='SCOPE · THERMAL';
           document.getElementById('weaponDistance').textContent='VETTUKATHI · 110 m';
         }""",armed)
-        ids=CONTROLS+["fire","aim","reload","weaponGuide"]
+        ids=CONTROLS+["fire","aim","reload","weaponGuide","scopeBtn"]
         active=page.evaluate("""ids=>Object.fromEntries(ids.flatMap(id=>{
           const r=document.getElementById(id).getBoundingClientRect();
           return r.width&&r.height?[[id,{left:r.left,top:r.top,right:r.right,bottom:r.bottom}]]:[]
         }))""",ids)
         for (name,a),(other,b) in itertools.combinations(active.items(),2):
             assert not overlaps(a,b),(tag,armed,name,other,a,b)
-        if mobile: assert "fire" in active,(tag,armed)
-    page.evaluate("document.body.classList.remove('armed','gun-armed');document.getElementById('weaponGuide').hidden=true")
+        if mobile:
+            assert "fire" in active,(tag,armed)
+        assert ("scopeBtn" in active)==(armed=="gun"),(tag,armed)
+        for name,a in active.items():
+            left,top,right,bottom=safe
+            assert a["left"]>=left-.1 and a["right"]<=width-right+.1 and a["top"]>=top-.1 and a["bottom"]<=height-bottom+.1,(tag,armed,name,a)
+        if mobile:
+            covered=page.evaluate("""rects=>Object.entries(rects)
+              .filter(([id])=>!['radar','tally','belongings','weaponGuide'].includes(id))
+              .filter(([id,r])=>!document.getElementById(id).contains(
+                document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2)))
+              .map(([id])=>id)""",active)
+            assert not covered,(tag,armed,"blocked touch targets",covered)
+    page.evaluate("document.body.classList.remove('armed','gun-armed');document.getElementById('weaponGuide').hidden=true;document.getElementById('scopeBtn').hidden=true")
     print("PASS", tag, "mobile" if mobile else "desktop", flush=True)
 
 
