@@ -158,7 +158,51 @@ export function effects(ctx) {
   }
   uniforms.lamps.value.forEach((p,i)=>halo(p.clone().add(v(0,-.156,0)),4.7,2.54,0x93ffef,.25,3+i));
   halo(uniforms.barrel.value,2.89,3.23,0xff7016,.56,5);
+  // Visible weapon effects: flame-gun jets and expanding shockwave rings.
+  const flames=Array.from({length:14},()=>{
+    const s=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xff7a22,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}));
+    s.visible=false;s.renderOrder=4;scene.add(s);return {s,life:0,dir:new T.Vector3(),vel:0};
+  });
+  let flameNext=0;
+  function flame(pos,dir){
+    for(let k=0;k<3;k++){
+      const f=flames[flameNext];flameNext=(flameNext+1)%flames.length;
+      f.s.position.copy(pos).addScaledVector(dir,.55+k*.08).add(v(r(-.07,.07),r(-.07,.06),r(-.07,.07)));
+      f.dir.copy(dir).add(v(r(-.17,.17),r(-.10,.15),r(-.17,.17))).normalize();
+      f.life=f.max=.36+k*.07;f.vel=r(5.2,7.4);
+      f.s.material.color.setHex(k===0?0xffc45a:k===1?0xff8a24:0xff4b12);
+      f.s.visible=true;
+    }
+  }
+  const waveMat=()=>new T.MeshBasicMaterial({color:0xaef4ff,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending});
+  const waves=Array.from({length:5},()=>{
+    const m=new T.Mesh(new T.RingGeometry(.72,.95,36),waveMat());m.visible=false;m.renderOrder=4;scene.add(m);return {m,life:0,max:1};
+  });
+  let waveNext=0;
+  function wave(pos,dir){
+    const w=waves[waveNext];waveNext=(waveNext+1)%waves.length;
+    w.m.position.copy(pos).addScaledVector(dir,1.4);
+    w.m.quaternion.setFromUnitVectors(v(0,0,1),dir.clone().normalize());
+    w.life=w.max=.42;w.m.scale.setScalar(.25);w.m.material.opacity=.96;w.m.visible=true;
+  }
   function update(dt,t){
+    for(const f of flames){
+      if(f.life<=0)continue;
+      f.life-=dt;
+      if(f.life<=0){f.s.visible=false;continue}
+      f.s.position.addScaledVector(f.dir,f.vel*dt);
+      const q=1-f.life/f.max;
+      f.s.scale.setScalar(.30+q*1.05);
+      f.s.material.opacity=(1-q)*.92;
+    }
+    for(const w of waves){
+      if(w.life<=0)continue;
+      w.life-=dt;
+      if(w.life<=0){w.m.visible=false;continue}
+      const q=1-w.life/w.max;
+      w.m.scale.setScalar(.25+q*3.2);
+      w.m.material.opacity=(1-q)*.96;
+    }
     points.material.uniforms.screen.value=ctx.renderer.domElement.height*.92;
     for(const {s,intensity,kind} of bulbs){
       s.material.opacity=intensity*(kind===5?.76+.2*sin(t*12):kind===3||kind===4?uniforms.power.value.getComponent(kind-3):1);
@@ -176,6 +220,8 @@ export function effects(ctx) {
   function blast(origin){
     smoke(origin);smoke(origin);smoke(origin);burst(origin,false,true);
   }
+  // Visible weapon effects: flame-gun jets and expanding shockwave rings.
+  // No crows on dead bodies; evening crows live in crows.js and use wires/roofs.
   const feather=new T.MeshBasicMaterial({color:0x151b21});
   const form=new Batch().oval(0,.20,0,.115,.14,.22,0).oval(0,.33,.14,.095,.10,.10,0)
     .rod([0,.33,.20],[0,.315,.365],.045,0,0,.005,5).box(0,.16,-.23,.14,.04,.24,0,0,.25);
@@ -210,8 +256,10 @@ export function effects(ctx) {
     cawWait=Math.max(0,cawWait-dt);
     if(dt>0&&!cawWait&&nearest<22&&remaining>170){sound.caw(nearest);cawWait=6+Math.random()*4}
   }
-  return {update,stamp,burst,smoke,blast,dusk,reset(){
+  return {update,stamp,burst,smoke,blast,flame,wave,dusk,reset(){
     ring.forEach(m=>m.visible=false);info.fill(0,0,free*4);
     for(const bird of flock)bird.visible=false;cawWait=0;
+    for(const f of flames){f.life=0;f.s.visible=false}
+    for(const w of waves){w.life=0;w.m.visible=false}
   }};
 }

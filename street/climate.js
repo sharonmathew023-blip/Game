@@ -89,5 +89,6 @@ export function hearingRadius(climate,{noise=0,speed=0,crouching=false}={}){
   return (noise>3?29:noise>0?22:crouching?7.5:speed>.5?17:13)*climate.hearing;
 }
 export function detectsPlayer(climate,distance,lineOfSight,activity){
-  return distance<=hearingRadius(climate,activity)||(lineOfSight&&distance<=climate.visibility);
+  // Infected are blind. Distance, rain and activity decide sound detection only.
+  return distance<=hearingRadius(climate,activity);
 }

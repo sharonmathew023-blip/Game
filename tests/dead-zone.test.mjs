@@ -86,7 +86,8 @@ test('daylight is safe regardless of noise or lighting overrides, and terrace/re
   assert.match(main,/hologramGuide&&running&&mode==='openworld'/);
   assert.match(main,/scopeFor\(GUNS\[equipped\]\?equipped:gunId\)\.zoom/);
   assert.doesNotMatch(main,/fx\.crow/);
-  assert.match(main,/if\(!enforceOutdoorPhase\(\)\)\{populateIndoor\(\);return\}/);
+  assert.match(main,/populateIndoor\(\);\s*if\(!enforceOutdoorPhase\(\)\)\{return\}/);
+  assert.match(main,/stepIndoorActor\(a,room,dt\)/,'indoor infected roam in daylight and leave at night');
   assert.doesNotMatch(html,/id="fps(?:Badge)?"/);
   assert.doesNotMatch(main,/updateLabel\('fps(?:Badge)?'/);
   assert.match(main,/boatFinaleNear\(player\.x,player\.z\)/);
@@ -645,7 +646,8 @@ test('town jam closes the direct road while two separate shortcuts remain walkab
   }
   for(const kind of ['poster','crate','sack','fallen-sign','cone','bag','tea-glass','newspaper'])
     assert.ok(traffic.props.some(p=>p.kind===kind),kind);
-  assert.deepEqual(traffic.loot.map(l=>l.type).sort(),['ammo','bandage','battery','petrol']);
+  assert.deepEqual([...new Set(traffic.loot.map(l=>l.type))].sort(),['ammo','bandage','battery','petrol']);
+  assert.ok(traffic.loot.filter(l=>l.type==='petrol').length>=3,'petrol cans around town');
   for(const item of traffic.loot)assert.ok(nav.clear(item.point.x,item.point.z),'loot interaction point blocked');
   const nearCount=map.sectors.filter(s=>s.near.visible).length;
   map.updateVisibility({x:0,z:0},0,true);
@@ -1125,7 +1127,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v39'/);
+  assert.match(sw,/const VERSION='dz-v40'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -2115,7 +2117,7 @@ test('perched crows depart during the final seconds of sunset, never on kills or
   }
 });
 
-test('darkness conceals quiet movement, hearing targets the source and contact still bites',async()=>{
+test('blind infected: torchlight and sight never alert, hearing and touch do',async()=>{
   const {observe,strideNoise}=await import('../street/stealth.js');
   assert.equal(strideNoise(1,false,.3,false),0);
   assert.equal(strideNoise(1.6,true,1,false),0);
@@ -2124,13 +2126,15 @@ test('darkness conceals quiet movement, hearing targets the source and contact s
   const a={mesh:{position:{x:0,z:0}}},p={x:0,z:2};
   for(let i=0;i<200;i++)assert.equal(observe(a,.05,2,true,false,p,null),false);
   assert.equal(a.state,'unaware');
+  // Bright torch and clear line of sight at close range do not alert.
+  assert.equal(observe(a,.1,2,true,true,p,null),false);assert.equal(a.state,'unaware');
   const glass={x:4,z:3,radius:12};
   assert.equal(observe(a,.1,2,true,false,p,glass),false);assert.equal(a.state,'suspicious');
   p.z=7;assert.equal(a.focus.x,4);
-  assert.ok(observe(a,.1,7,true,true,p,null));assert.equal(a.state,'alert');
-  p.z=11;assert.equal(observe(a,.1,11,false,true,p,null),false);assert.equal(a.focus.z,7);
-  observe(a,6,11,true,false,p,null);assert.equal(a.state,'unaware');assert.equal(a.focus,null);
-  assert.ok(observe(a,.01,1.4,true,false,p,null));
+  assert.equal(observe(a,.1,7,4,true,true,p,null),false);
+  observe(a,6,7,true,false,p,null);assert.equal(a.state,'unaware');assert.equal(a.focus,null);
+  // Only direct physical touch gives the player away.
+  p.z=1.4;assert.ok(observe(a,.01,1.4,true,true,p,null));assert.equal(a.state,'alert');
   assert.equal(observe(a,.01,1.4,false,false,p,null),false);
 });
 
@@ -2157,13 +2161,15 @@ test('street sounds trigger once per crossing, stone lands at a clear point and 
 test('stone redirects a lit pursuit despite footsteps until contact or timeout',async()=>{
   const {observe}=await import('../street/stealth.js');
   const a={mesh:{position:{x:0,z:0}}},p={x:0,z:5},stone={kind:'stone',x:-6,z:1,radius:20};
-  assert.ok(observe(a,.05,5,true,true,p,null));
+  // A lit player is not seen; physical touch starts the pursuit.
+  assert.equal(observe(a,.05,5,true,true,p,null),false);
+  assert.ok(observe(a,.05,1.4,true,false,p,null));
   for(let i=0;i<70;i++){
     assert.equal(observe(a,.05,5,true,true,p,i?{kind:'step',...p,radius:18}:stone),false);
     assert.equal(a.focus,stone);assert.equal(a.state,'suspicious');
   }
-  assert.ok(observe(a,1,5,true,true,p,null));
-  observe(a,.05,5,true,true,p,{...stone});
+  assert.equal(observe(a,1,5,4,true,true,p,null),false);
+  assert.equal(observe(a,.05,5,4,true,true,p,{...stone}),false);
   assert.ok(observe(a,.05,1,true,false,p,null));
 });
 

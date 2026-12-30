@@ -168,8 +168,12 @@ void main(){
   int k=int(tint.a+.5);
   vec3 nn=abs(N);
   vec3 coord=(viewModel||k==5||k==6)?local:wp;
-  vec2 u=nn.y>.65?coord.xz:(nn.x>nn.z?coord.zy:coord.xy);
-  vec3 T=nn.y>.65?vec3(1,0,0):(nn.x>nn.z?vec3(0,0,1):vec3(1,0,0));
+  // Project wall UVs along the true horizontal tangent. Picking a single
+  // world axis stretches textures on rotated walls. Use uniform world scale
+  // and a gentler normal perturbation to stop the noisy, smeared look.
+  vec3 horiz=(!viewModel&&(k==1||k==15))?normalize(vec3(-wn.z,0.,wn.x)+vec3(1e-5,0.,0.)):vec3(0,0,1);
+  vec2 u=nn.y>.65?coord.xz:(!viewModel&&(k==1||k==15))?vec2(dot(coord,horiz),coord.y):(nn.x>nn.z?coord.zy:coord.xy);
+  vec3 T=nn.y>.65?vec3(1,0,0):horiz;
   vec3 B=nn.y>.65?vec3(0,0,1):vec3(0,1,0);
   bool ground=(k==2||k==14);
   float rough=.76,gloss=.08,wet=0.;
@@ -184,10 +188,12 @@ void main(){
     float isStone=k==15?1.:0.;
     wallT=mix(wallT,stoneT,isStone);
     wallT=mix(wallT,tileT,red*(1.-isStone));
-    c*=.32+wallT*1.28;
-    float weather=texture2D(concrete,u*vec2(.107,.032)).z;
-    c*=max(.09,tex.z*1.25+weather*.94-.58);
-    c*=.79+.28*smoothstep(.08,.65,weather);
+    c*=.45+wallT*1.1;
+    float weather=texture2D(concrete,u*.11).z;
+    // Use slow weather staining and a little fine grain only. The old strong
+    // concrete crack layer made walls look noisy and stretched.
+    c*=.82+weather*.3;
+    c*=.93+.1*tex.z;
     vec2 perturb=tex.xy-.5;
     if(k==15) {
       vec2 grid=u*vec2(2.7,6.6);
@@ -198,7 +204,7 @@ void main(){
       c=mix(c,vec3(.25,.23,.203),(1.-smoothstep(.015,.058,min(edge.x*2.,edge.y)))*.56);
       perturb+=sign(.5-f)*(1.-smoothstep(vec2(.025),vec2(.094),edge))*.35;
     }
-    norm=normalize(N+1.48*(T*perturb.x+B*perturb.y));
+    norm=normalize(N+.3*(T*perturb.x+B*perturb.y));
   }else if(ground){
     vec4 a=texture2D(asphalt,wp.xz*.275);
     vec4 b=texture2D(asphalt,wp.xz*vec2(.087,.143));

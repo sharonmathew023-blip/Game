@@ -1,5 +1,6 @@
 // Searchable building loot: pure data and rules shared by the game, map and tests.
 import * as T from '../vendor/three.module.min.js';
+import {Batch,STEEL,CLOTH,GLASS,PAINT,RUST,LIGHT} from './geometry.js?v=dz6';
 import {STOREY,roomContains,lootSpot} from './buildings.js?v=dz62';
 
 export const SEARCH_RADIUS=1.78;
@@ -179,28 +180,82 @@ export function mapLootMarkers(buildings,state){
   });
 }
 
-// A cheap emissive diamond shows the unsearched container without a new light.
+// Real, readable item models on a supply crate at each unsearched loot spot.
+function itemModel(b,id,x,y,z){
+  const box=(w,h,d,c,k,dy=0)=>b.box(x,y+dy,z,w,h,d,c,k);
+  switch(id){
+    case 'medicine':
+      box(.17,.105,.12,0xe3e1d6,CLOTH);box(.10,.012,.03,0xb43a30,PAINT,.009);box(.03,.012,.09,0xb43a30,PAINT,.01);break;
+    case 'bandage':
+      b.rod([x,y+.035,z-.07],[x,y+.035,z+.07],.048,0xe4dcc2,CLOTH,.048,12);
+      box(.02,.05,.11,0xb43a30,PAINT,.02);break;
+    case 'food':
+      b.rod([x,y+.055,z-.045],[x,y+.055,z+.045],.06,0xa9b0ae,STEEL,.06,14);
+      b.rod([x,y+.055,z-.02],[x,y+.055,z+.02],.0615,0xc79a45,PAINT,.0615,14);break;
+    case 'water':
+      box(.075,.15,.075,0x7fb6c9,GLASS,.075);box(.04,.03,.04,0x2d5f86,PAINT,.03);break;
+    case 'matches':
+      box(.12,.035,.08,0xd6aa4f,CLOTH,.0175);box(.055,.005,.075,0x47332a,RUST,.006);break;
+    case 'battery':
+      b.rod([x,y+.02,z],[x,y+.14,z],.038,0x36433a,RUST,.038,12);
+      box(.035,.016,.035,0xc3c8c1,STEEL,.008);break;
+    case 'bag':
+      b.oval(x,y+.105,z,.17,.12,.095,0x7d6544,CLOTH);
+      b.rod([x-.06,y+.20,z],[x+.06,y+.20,z],.012,0x55432e,CLOTH,.012,8);break;
+    case 'clue':
+      box(.16,.012,.21,0xe4dfc8,CLOTH,.006);
+      for(let i=0;i<3;i++)box(.11,.004,.012,0x57524a,PAINT,.008+i*.004,-(i-1)*.045);break;
+    case 'fuel':
+      box(.15,.23,.10,0xa7412f,RUST,.115);
+      b.rod([x+.045,y+.23,z-.03],[x+.045,y+.27,z-.03],.024,0x3e3730,STEEL,.024,10);
+      b.rod([x-.02,y+.22,z],[x+.02,y+.22,z],.018,0x3e3730,STEEL,.018,8);break;
+    case 'rope':
+      for(let i=0;i<3;i++)b.rod([x-.09+i*.03,y+.035,z-.08],[x-.09+i*.03,y+.035,z+.08],.03,0xb39a68,CLOTH,.03,10);break;
+    case 'boat-parts':
+      box(.24,.035,.09,0x7a5c3d,CLOTH,.06);
+      for(let i=0;i<2;i++)b.rod([x-.10+i*.12,y+.10,z],[x-.10+i*.12,y+.16,z],.028,0x8d9693,STEEL,.028,10);break;
+    case 'key':
+      box(.15,.022,.035,0xc3a24d,STEEL,.03);box(.05,.022,.07,0xc3a24d,STEEL,.03);break;
+    case 'knife':
+      box(.22,.018,.035,0xc7d0cd,STEEL,.04);box(.09,.028,.04,0x4b3526,CLOTH,.04);break;
+    case 'iron-rod':
+      b.rod([x-.02,y+.03,z-.20],[x+.02,y+.03,z+.20],.024,0x5b605e,STEEL,.024,10);break;
+    case 'pistol':
+      box(.17,.045,.045,0x3c4142,STEEL,.07);box(.05,.09,.04,0x2c2f30,STEEL,.045);break;
+    case 'rifle':
+      box(.30,.045,.04,0x5d4a34,CLOTH,.06);b.rod([x+.08,y+.085,z],[x+.30,y+.085,z],.014,0x34393a,STEEL,.014,8);break;
+    case 'ammo':
+      box(.20,.11,.14,0x4f5d43,STEEL,.055);box(.21,.02,.15,0xc4a45d,STEEL,.01);
+      for(let i=-1;i<=1;i++)box(.025,.03,.025,0xd6b571,PAINT,.02,-0,i*.04);break;
+    case 'torch':
+      b.rod([x,y+.055,z-.10],[x,y+.055,z+.09],.036,0x343a3b,STEEL,.036,12);
+      box(.065,.065,.03,0xffd57a,LIGHT,.09);break;
+    default:
+      box(.16,.10,.12,0x8b7a5f,CLOTH,.05);
+  }
+}
 export function createLootMarkers(ctx,buildings){
-  const root=new T.Group();root.name='LootGlints';
-  const geometry=new T.OctahedronGeometry(.085,0);
-  const material=new T.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:.9,depthWrite:false});
+  const root=new T.Group();root.name='LootModels';
   const marks=(buildings||[]).map(building=>{
     const spot=lootSpot(building,0);
-    const mesh=new T.Mesh(geometry,material);
-    mesh.position.set(spot.x,1.2,spot.z);
-    mesh.visible=false;root.add(mesh);
-    return {building,spot,mesh};
+    const group=new T.Group();group.position.set(spot.x,0,spot.z);
+    const b=new Batch();
+    // Items sit on top of the sideboard that architecture.js already builds at
+    // the loot spot (top at y=.92).
+    const items=lootForBuilding(building).slice(0,4);
+    items.forEach((id,i)=>{
+      const col=i%2,row=Math.floor(i/2);
+      itemModel(b,id,col?.095:-.095,.93,-.23+row*.34);
+    });
+    b.mesh(group,ctx.world,false);
+    group.visible=false;root.add(group);
+    return {building,spot,mesh:group};
   });
   function update(player,state,time,active=true){
     for(const mark of marks){
       const on=active&&!isLootSearched(state,mark.building.id);
       const d=Math.hypot(player.x-mark.spot.x,player.z-mark.spot.z);
       mark.mesh.visible=on&&d<20;
-      if(!mark.mesh.visible)continue;
-      mark.mesh.position.y=1.14+Math.sin(time*4+mark.spot.x)*.055;
-      mark.mesh.rotation.y=time*2.2;
-      const s=1+.16*Math.sin(time*6+mark.spot.z);
-      mark.mesh.scale.setScalar(s);
     }
   }
   return {root,update,marks};

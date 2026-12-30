@@ -77,7 +77,7 @@ function buildCarbine(b,mag,r){
     b.box(s*.018,.124,-.746,.006,.004,.011,wear);
   }
   b.box(0,.092,-.75,.006,.043,.011,iron,STEEL);
-  b.box(0,.115,-.745,.004,.004,.005,copper,EYE);
+  b.box(0,.115,-.745,.004,.004,.005,copper,STEEL);
   // Reflex sight. Open frame, chamfers, rear face screws and two status LEDs.
   b.box(0,.078,-.377,.108,.028,.135,rubber,STEEL);
   b.box(0,.097,-.381,.096,.022,.109,parker,STEEL);
@@ -125,7 +125,7 @@ function buildShotgun(b,mag,r){
   for(let j=0;j<7;j++)b.box(0,-.018,-.49-j*.024,.086,.062,.008,woodDark,CLOTH);
   b.box(0,.069,-.42,.062,.014,.34,iron,STEEL);
   for(let j=0;j<20;j++)b.box(0,.079,-.27-j*.016,.052,.008,.009,j%3?parker:iron,STEEL);
-  b.bead(0,.061,-.885,.012,.012,.012,copper,EYE);
+  b.bead(0,.061,-.885,.012,.012,.012,copper,STEEL);
   b.box(.052,.002,-.30,.008,.042,.075,rubber,STEEL);
   b.box(.048,.026,-.30,.012,.012,.06,brassTone(),STEEL);
   // Side shell carrier with five spare shells.
@@ -193,7 +193,7 @@ function buildPistol(b,mag,r){
   b.box(0,-.06,-.19,.068,.04,.27,iron,STEEL);
   tube(0,-.012,-.33,-.43,.022,iron,STEEL,10);
   b.box(0,.045,-.36,.028,.015,.16,rubber,STEEL);
-  b.bead(0,.055,-.43,.011,.011,.011,copper,EYE);
+  b.bead(0,.055,-.43,.011,.011,.011,copper,STEEL);
   b.box(0,-.1,-.09,.058,.16,.082,grip,STEEL,-.24);
   b.box(0,-.1,-.09,.062,.035,.09,rubber,STEEL,-.24);
   mag.box(0,-.145,-.085,.05,.15,.066,iron,STEEL,-.24);
@@ -214,7 +214,7 @@ function buildFlamegun(b,mag,r){
     b.rod([s*.085,.02,-.25],[s*.085,-.02,-.5],.015,iron,STEEL,.012,6);
   }
   for(let j=0;j<3;j++)tube(0,.01,-.55-j*.11,-.57-j*.11,.036,rubber,STEEL,12);
-  b.bead(0,.055,-.99,.018,.018,.018,0xff9a3a,EYE);
+  b.bead(0,.055,-.99,.018,.018,.018,0xb0602a,STEEL);
   b.box(0,-.085,-.12,.058,.13,.085,grip,STEEL);
   mag.box(0,-.06,-.34,.055,.09,.11,iron,STEEL);
   addArm(b);
@@ -228,11 +228,69 @@ function buildShockwave(b,mag,r){
   tube(0,.012,-.46,-.86,.058,iron,STEEL,16);
   for(let j=0;j<4;j++)tube(0,.012,-.53-j*.09,-.555-j*.09,.075,copper,j%2?EYE:STEEL,16);
   tube(0,.012,-.86,-.92,.09,parker,STEEL,16);
-  b.bead(0,.012,-.925,.075,.075,.02,0x8fd4cc,EYE);
+  b.bead(0,.012,-.925,.075,.075,.02,0x3a6762,STEEL);
   b.box(0,.085,-.3,.07,.025,.22,rubber,STEEL);
   b.box(0,-.1,-.12,.065,.14,.085,grip,STEEL);
   mag.box(0,-.12,-.31,.068,.19,.12,iron,STEEL);
   for(const s of [-1,1])b.box(s*.07,.04,-.5,.018,.03,.075,rubber,STEEL);
+  addArm(b);
+}
+
+function buildSmg(b,mag,r){
+  const tube=(x,y,from,to,radius,c=iron,k=STEEL,sides=10)=>b.rod([x,y,from],[x,y,to],radius,c,k,radius,sides);
+  // Compact machine pistol: stubby shroud, folded stock and straight box magazine.
+  b.box(0,-.006,-.24,.085,.11,.30,parker,STEEL);
+  b.box(0,-.04,-.24,.075,.05,.24,iron,STEEL);
+  tube(0,.004,-.39,-.63,.020,iron,STEEL,10);
+  tube(0,.004,-.59,-.65,.036,rubber,STEEL,10);
+  for(let j=0;j<3;j++)b.box(0,.004,-.43-j*.06,.092,.07,.045,rubber,STEEL);
+  mag.box(0,-.18,-.27,.06,.22,.085,iron,STEEL,.06);
+  b.box(0,-.12,-.11,.055,.16,.075,grip,STEEL,-.18);
+  b.box(0,.065,-.30,.036,.012,.22,iron,STEEL);
+  b.box(0,.078,-.48,.02,.035,.035,rubber,STEEL);
+  b.rod([0,.03,-.08],[0,.05,.09],.015,wear,STEEL,.012,6);
+  b.rod([0,.05,.09],[0,-.03,-.06],.015,wear,STEEL,.012,6);
+  addArm(b);
+}
+function buildDmr(b,mag,r){
+  const tube=(x,y,from,to,radius,c=iron,k=STEEL,sides=12)=>b.rod([x,y,from],[x,y,to],radius,c,k,radius,sides);
+  // Wooden marksman rifle: long tapered stock, slim barrel and compact scope.
+  b.box(0,-.05,-.03,.08,.13,.22,wood,CLOTH,.07);
+  b.box(0,-.01,-.06,.07,.04,.2,woodDark,CLOTH,.07);
+  b.box(0,-.065,-.17,.066,.07,.15,grip,STEEL);
+  b.box(0,-.012,-.32,.078,.10,.34,parker,STEEL);
+  b.box(0,-.036,-.32,.072,.045,.27,iron,STEEL);
+  tube(0,.014,-.48,-1.01,.018,iron,STEEL,12);
+  tube(0,.014,-.98,-1.05,.026,parker,STEEL,12);
+  for(let j=0;j<2;j++)b.box(0,.014,-1.02-j*.02,.055,.05,.012,rubber,STEEL);
+  tube(0,.108,-.34,-.56,.032,rubber,STEEL,12);
+  tube(0,.108,-.32,-.355,.038,parker,STEEL,12);
+  tube(0,.108,-.545,-.58,.038,parker,STEEL,12);
+  b.bead(0,.108,-.32,.031,.031,.008,0x4c99a8,EYE);
+  for(const z of [-.40,-.51])b.box(0,.07,z,.03,.048,.03,iron,STEEL);
+  mag.box(0,-.07,-.36,.05,.12,.14,iron,STEEL);
+  b.rod([.04,.03,-.30],[.10,.01,-.27],.011,wear,STEEL,.009,8);
+  b.box(0,-.085,-.25,.03,.008,.08,iron,STEEL);
+  addArm(b);
+}
+function buildLmg(b,mag,r){
+  const tube=(x,y,from,to,radius,c=iron,k=STEEL,sides=12)=>b.rod([x,y,from],[x,y,to],radius,c,k,radius,sides);
+  // Belt-fed support gun: bulky receiver, drum box, carry handle and bipod.
+  b.box(0,-.02,-.28,.13,.16,.46,parker,STEEL);
+  b.box(0,-.07,-.28,.12,.07,.42,iron,STEEL);
+  tube(0,.016,-.5,-1.0,.028,iron,STEEL,12);
+  tube(0,.016,-.42,-.72,.062,rubber,STEEL,12);
+  for(let j=0;j<5;j++)b.box(0,.016,-.47-j*.055,.14,.09,.022,rubber,STEEL);
+  tube(0,.016,-.97,-1.04,.04,parker,STEEL,12);
+  mag.box(0,-.20,-.27,.19,.24,.20,0x4b5347,STEEL);
+  mag.box(0,-.20,-.27,.20,.04,.21,brassTone(),STEEL);
+  b.box(0,-.13,-.10,.065,.16,.085,grip,STEEL);
+  b.rod([-.06,.09,-.48],[-.06,.15,-.48],.014,iron,STEEL,.014,6);
+  b.rod([.06,.09,-.48],[.06,.15,-.48],.014,iron,STEEL,.014,6);
+  b.rod([-.06,.15,-.48],[.06,.15,-.48],.018,iron,STEEL,.018,6);
+  for(const s of [-1,1])b.rod([s*.02,.02,-.92],[s*.26,-.22,-.92],.012,iron,STEEL,.008,6);
+  b.box(0,.10,-.44,.04,.025,.30,iron,STEEL);
+  b.box(0,.065,-.58,.035,.045,.04,iron,STEEL);
   addArm(b);
 }
 
@@ -354,6 +412,21 @@ export function armory(ctx){
       muzzle:[0,.012,-.94],eject:[.05,.03,-.18],
       view:{y:.008,z:-.018,kick:1.65},
       shell:{length:.028,radius:.0095,color:0x8fd4cc,cap:0xd8e6e2}
+    }),
+    smg:mount(ctx,'smg',6721,buildSmg,{
+      muzzle:[0,.004,-.65],eject:[.045,.02,-.24],
+      view:{z:-.01,kick:.9},
+      shell:{length:.015,radius:.006,color:0xf0b752,cap:0xf5d78a}
+    }),
+    dmr:mount(ctx,'dmr',7127,buildDmr,{
+      muzzle:[0,.014,-1.05],eject:[.048,.028,-.32],
+      view:{x:-.012,y:.01,z:-.012,kick:1.3},
+      shell:{length:.025,radius:.007,color:0xe0b458,cap:0xf5d78a}
+    }),
+    lmg:mount(ctx,'lmg',7549,buildLmg,{
+      muzzle:[0,.016,-1.04],eject:[.055,.03,-.30],
+      view:{y:-.004,z:-.014,kick:1.25},
+      shell:{length:.024,radius:.008,color:0xe0b458,cap:0xf5d78a}
     })
   };
 }

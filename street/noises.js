@@ -129,8 +129,8 @@ export function createNoiseFx(ctx,streetRoot){
   function projectile(from,to,kind='stone'){
     const p=projs[pnext];pnext=(pnext+1)%projs.length;
     p.x0=from.x;p.z0=from.z;p.x1=to.x;p.z1=to.z;p.life=p.max=.45;p.kind=kind;
-    p.mat.color.setHex(kind==='bottle'?0x9fe0c4:0xc8cfc8);
-    p.mesh.visible=true;p.mesh.scale.setScalar(kind==='bottle'?1.2:1);
+    p.mat.color.setHex(kind==='bottle'?0x9fe0c4:kind==='grenade'?0x6c7a55:0xc8cfc8);
+    p.mesh.visible=true;p.mesh.scale.setScalar(kind==='bottle'||kind==='grenade'?1.25:1);
   }
   function update(dt){
     for(const r of rings){

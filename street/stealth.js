@@ -86,21 +86,17 @@ function setAlert(z,x,z2){
 // Direct aggro from damage, shove, a scream or a scripted event.
 export function alertZombie(z,x,z2){setAlert(z,x,z2);return z}
 
-// Advance one zombie. world={player:{x,z,light,crouching,speed},noises,clear?}
+// Advance one zombie. world={player:{x,z,crouching,speed},noises,clear?}
+// Zombies are blind: only sound (and direct physical touch) can reveal the player.
+// Torch light and line of sight never alert them.
 export function stepStealth(z,world,dt){
   const player=world.player||{};
   const px=Number.isFinite(player.x)?player.x:z.x,pz=Number.isFinite(player.z)?player.z:z.z;
-  const dx=px-z.x,dz=pz-z.z,d=Math.hypot(dx,dz);
+  const d=Math.hypot(px-z.x,pz-z.z);
   const sense=senseFor(z.kind);
-  const clear=world.clear||null;
-  const line=!clear||d<.001||clear(z.x,z.z,px,pz);
-  const light=!!player.light&&d<=sense.light&&line;
-  const forward=d>1e-6?(dx*Math.sin(z.yaw||0)+dz*Math.cos(z.yaw||0))/d:1;
-  const front=d<=FRONT_RADIUS&&forward>=FRONT_DOT;
-  const touch=d<=TOUCH_RADIUS;
-  if(light||front||touch){
+  if(d<=TOUCH_RADIUS){
     setAlert(z,px,pz);
-    z.perceived=light?'light':touch?'touch':'front';
+    z.perceived='touch';
     return z.state;
   }
   // Heard noises. Each event is handled once per zombie.
@@ -180,7 +176,7 @@ export function strideNoise(speed,crouch,tilt,sprint){
 }
 export function observe(a,dt,d,clear,light,player,cue){
   const p=a.mesh.position;
-  const contact=clear&&d<=1.5,visible=clear&&light&&d<=21;
+  const contact=clear&&d<=1.5;
   const heard=cue&&cue!==a.heard&&Math.hypot(p.x-cue.x,p.z-cue.z)<=cue.radius;
   if(heard)a.heard=cue;
   // Give the impact time to pull a pursuer away, even with a lit torch.
@@ -189,7 +185,7 @@ export function observe(a,dt,d,clear,light,player,cue){
   if(heard&&cue.kind==='stone'){a.lured=4;a.focus=cue;a.memory=8;a.state='suspicious'}
   if(contact||heard&&cue.kind==='shot')a.lured=0;
   if(a.lured>0)return false;
-  if(contact||visible){
+  if(contact){
     a.state='alert';a.memory=5;a.focus={x:player.x,z:player.z};
     return true;
   }
@@ -201,7 +197,7 @@ export function observe(a,dt,d,clear,light,player,cue){
     if(!a.memory){a.state='unaware';a.focus=null}
     else if(a.memory<=4)a.state='suspicious';
   }
-  // Attack only on confirmed contact/light, or when the player is still
+  // Attack only on confirmed touch, or when the player is still
   // at the loud source with an unobstructed approach.
   return !!(clear&&a.state==='alert'&&a.focus?.loud&&Math.hypot(player.x-a.focus.x,player.z-a.focus.z)<.9);
 }
