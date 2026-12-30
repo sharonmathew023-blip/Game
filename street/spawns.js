@@ -46,6 +46,24 @@ export function entry(serial,player,yaw,obstacles,horde,random=Math.random,bound
   return [random()*3-1.5,mid-random()*4,'street'];
 }
 
+// The story clock, not brightness, governs outdoor infection. A daylight
+// lighting override is also safe; a night preview cannot override story dawn.
+export function outdoorThreats(phase,lighting='story',hour=0){
+  if(phase!=='sunset'&&phase!=='night')return false;
+  return lighting!=='day'&&!(lighting==='realtime'&&hour>=4.5&&hour<18);
+}
+
+// Prefer clear, hidden exits at existing buildings, buses and tree cover.
+export function shelterEntry(player,yaw,bounds,nav,horde,safe,features,trees,random=Math.random,accept=()=>true,encounter=false){
+  const radius={house:6.5,school:9,bus:6,forest:2.8};
+  const nearby=[...features.filter(f=>f.id in radius),...trees.map(t=>({id:'forest',x:t.x,z:t.z}))]
+    .filter(f=>Math.hypot(f.x-player.x,f.z-player.z)<28);
+  const cover=(x,z)=>nearby.find(f=>Math.hypot(x-f.x,z-f.z)<radius[f.id]);
+  const spot=localEntry(player,yaw,bounds,nav,horde,safe,random,(x,z)=>accept(x,z)&&!!cover(x,z),encounter);
+  if(spot){spot[2]=cover(spot[0],spot[1]).id;return spot}
+  return localEntry(player,yaw,bounds,nav,horde,safe,random,accept,encounter);
+}
+
 // Local population rather than fixed encounters. No spawn in the camera's
 // forward half-plane unless solid geometry actually obstructs the sightline.
 export function worldPopulation(zone,quality){

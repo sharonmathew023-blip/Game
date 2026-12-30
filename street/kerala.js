@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {Batch, drawn, random, sin, cos, PI, WALL, ROAD, RUST, GLASS, STEEL, LIGHT, NEON, PAINT, BRICK, CLOTH} from './geometry.js?v=dz6';
 import {group, plane, iron, dark} from './blocks.js?v=dz5';
-import {OPEN_WORLD,buildOpenWorld} from './open-world.js?v=dz57';
+import {OPEN_WORLD,buildOpenWorld} from './open-world.js?v=dz59';
 
 // Four monsoon areas, each with its own bounds, mood and cover.
 // navObstacles augment existing player collision footprints for infected only.

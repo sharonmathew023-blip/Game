@@ -148,13 +148,13 @@ function trapped(parent,world,side){
   head.box(side*.13,.035,.047,.035,.035,.047,0xddbb7e,EYE);
   head.box(side*.142,-.078,0,.035,.045,.105,0x382b24,SKIN);
   const headMesh=head.mesh(parent,world,false);headMesh.position.set(side*.53,1.23,.19);
-  body.mesh(parent,world,false);
+  const bodyMesh=body.mesh(parent,world,false);
   for(const z of [-.12,.12]){
     arms.rod([0,0,z],[side*.25,.07,z*.85],.055,0xa9ae94,SKIN,.065,6);
     arms.bead(side*.25,.07,z*.85,.074,.074,.066,0xc4c2a4,SKIN);
   }
   const hands=arms.mesh(parent,world,false);hands.position.set(side*.48,1.11,.20);
-  return {head:headMesh,hands,side};
+  return {head:headMesh,body:bodyMesh,hands,side};
 }
 function lootMesh(parent,world,type){
   const b=new Batch();
@@ -318,7 +318,17 @@ export function buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicle
   function bump(x,z,tx,tz,p){
     for(const car of cars)if(car.alarm&&car.colliders.some(o=>touchesBox(x,z,tx,tz,o)))activate(car,p);
   }
-  function update(dt,p,sound){
+  let infectedVisible=true;
+  function setInfectedVisible(on){
+    if(infectedVisible===on)return;
+    infectedVisible=on;
+    for(const car of cars)if(car.infected){
+      const {head,body,hands}=car.infected;
+      head.visible=body.visible=hands.visible=on;
+    }
+  }
+  function update(dt,p,sound,threats=true){
+    setInfectedVisible(threats);
     let warning=null;
     for(const car of cars){
       car.rearm=Math.max(0,car.rearm-dt);
@@ -330,9 +340,9 @@ export function buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicle
           car.flash=flash;for(const m of car.lights)m.visible=flash;
           if(flash&&d<HEARING)sound?.trafficAlarm(d);
         }
-        if(car.alarmLeft>0)warning='⚠ CAR ALARM · INFECTED ATTRACTED';
+        if(car.alarmLeft>0)warning=threats?'⚠ CAR ALARM · INFECTED ATTRACTED':'⚠ CAR ALARM';
       }
-      if(car.infected&&d<4.3){
+      if(threats&&car.infected&&d<4.3){
         car.trapPhase+=dt;
         const hit=Math.pow(Math.max(0,Math.sin(car.trapPhase*9)),6);
         car.infected.hands.position.x=car.trap*(.48+hit*.13);
@@ -347,6 +357,7 @@ export function buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicle
     return warning;
   }
   function lure(p){
+    if(!infectedVisible)return null;
     let best=null,dist=HEARING;
     for(const car of active){
       const d=distance(p,car.x,car.z);
@@ -367,5 +378,5 @@ export function buildTownTraffic(ctx,{sector,vehicleModel,obstacles,hard,vehicle
     if(!loot.includes(item)||item.taken)return null;
     item.taken=true;item.mesh.visible=false;return item.type;
   }
-  return {cars,loot,props,active,reset,activate,bump,update,lure,nearestLoot,collect};
+  return {cars,loot,props,active,reset,activate,bump,update,lure,setInfectedVisible,nearestLoot,collect};
 }
