@@ -1,3 +1,5 @@
+import {architecture} from './architecture.js?v=dz61';
+import {BUILDING_SITES,roomContains,stairFor} from './buildings.js?v=dz61';
 import * as T from '../vendor/three.module.min.js';
 import {buildTownTraffic} from './traffic.js?v=dz59';
 import {buildWorldHazards} from './hazards.js?v=dz57';
@@ -20,7 +22,7 @@ const SECTOR=20;
 export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,finish}){
   const {scene,world}=ctx,{bounds}=OPEN_WORLD,r=random(9127),root=group(scene);
   root.visible=false;
-  const obstacles=[],hard=[],glass=[],lamps=[],sectors=[],features=[],treeSpots=[],vehicles=[];
+  const obstacles=[],hard=[],glass=[],lamps=[],sectors=[],features=[],treeSpots=[],vehicles=[],buildings=[];
   let instanceTrees=0;
   for(let z=bounds.zMax;z>bounds.zMin;z-=SECTOR){
     const hi=z,lo=Math.max(bounds.zMin,z-SECTOR),base=group(root),near=group(base),signs=group(base);
@@ -41,6 +43,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     return signBoard(sector(z).signs,text,sub,x,y,z,w,h,yaw,style);
   }
   function tree(kind,x,z,scale=1){
+    if([...buildings,...BUILDING_SITES].some(b=>roomContains(b,x,z,-.45)||Math.hypot(x-(b.x-b.side*(b.w/2+.9)),z-b.z)<1.55))return;
     const s=sector(z),spot={x,z,scale,yaw:r(0,PI*2)};
     (kind==='palm'?s.palms:s.bananas).push(spot);
     const width=(kind==='palm'?.38:.24)*scale;
@@ -136,7 +139,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     b.box(x,h-.19,z,w+.06,.18,d+.06,color,WALL);
     b.box(x,.17,z,w+.09,.25,d+.09,0x7d7060,WALL);
   }
-  function house(x,z,side,w=6.5,d=5.5,color=C.wall){
+  function landmarkHouse(x,z,side,w=6.5,d=5.5,color=C.wall){
     const h=2.75,b=mass(z);block(x,z,w,d,h,color,WALL);
     facade(x,z,w,d,h,side,0xd9c8a3);
     roof(x,z,w+.95,d+.9,h+.07);
@@ -155,6 +158,14 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     b.box(fx,2.25,z,1.35,.10,d+.35,C.roof,WALL,0,0,-side*.14);
     for(const dz of [-d/2+.2,d/2-.2])post(fx,z+dz,2.25,.085,0x77634f,WALL);
     feature('house',x,z);
+  }
+  function room(spec){
+    const b=architecture(spec,{mass,detail,sign,roof,feature,obstacles});
+    buildings.push(b);return b;
+  }
+  function house(x,z,side,w=6.5,d=5.5,color=C.wall){
+    const b=room({id:'house-'+x+'-'+z,name:'Village House',kind:'house',x,z,w,d,side,levels:1,color});
+    feature('house',x,z);return b;
   }
   function compound(side,z,color){
     const inner=side*6.2,outer=side*18.6,x=(inner+outer)/2,w=Math.abs(outer-inner),d=15.3,gate=2.8,th=.20;
@@ -185,24 +196,10 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
 
   // Village tea shop, open-looking verandah with solid counter and posts.
   function shop(x,z,w,d,h,side,color,word,english,roofed=false){
-    block(x,z,w,d,h,color,WALL);
-    const b=mass(z),f=detail(z),fx=x-side*(w/2+.04);
-    b.box(fx,1.05,z,.075,1.95,d*.67,0x3c4238,RUST);
-    b.box(fx,2.10,z,.13,.16,d*.86,C.cream,WALL);
-    const awningX=fx-side*.62;
-    b.box(awningX,2.45,z,1.50,.11,d+.26,roofed?C.roof:0x65695e,STEEL,0,0,-side*.1);
-    for(const dz of [-d/2+.18,d/2-.18])post(awningX,z+dz,2.45,.065,C.wood,RUST);
-    for(let j=0;j<9;j++)f.box(fx-side*.043,.24+j*.205,z,.03,.035,d*.65,0x6d6a58,RUST);
-    if(roofed)roof(x,z,w+.68,d+.7,h+.06);
-    else b.box(x,h+.08,z,w+.24,.16,d+.22,C.cream,WALL);
-    sign(word,english,fx-side*.15,h-.3,z,Math.min(d-.32,4.9),.64,-side*PI/2,{bg:'#dbd1a7',ink:'#3e5944',border:'#51452f'});
-    // A pasted notice on the side wall adds a lived-in detail at close range.
-    poster(fx-side*.07,z+d*.33,-side*PI/2,side);
-    feature(english.toLowerCase().replace(/ /g,'-'),x,z);
-    return fx;
+    const b=room({id:english.toLowerCase().replace(/ /g,'-'),name:english,ml:word,kind:english==='MEDICAL STORE'?'pharmacy':'shop',x,z,w,d,side,color,levels:1});
+    return b.entry.x;
   }
-  const teaFront=shop(-8.3,-6.2,5.3,6.4,2.9,-1,0x8e7255,'ചായക്കട','CHAYAKKADA',true);
-  block(teaFront+.49,-6.2,.55,2.55,.95,0x78573a,CLOTH);
+  shop(-8.3,-6.2,5.3,6.4,2.9,-1,0x8e7255,'ചായക്കട','CHAYAKKADA',true);
   block(-5.4,-9.1,.45,1.5,.45,0x77644b,CLOTH);
   // Laterite well and pulley. A circular-looking rim, with a solid footprint.
   {
@@ -295,7 +292,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     yard.box(x+2.7,.045,z,.1,.012,10.4,0xc6b685,PAINT);
   }
   sign('ബസ് സ്റ്റാൻഡ്','BUS STAND',-5.85,3.06,-116.2,4.2,.78,0);post(-7.6,-116.2,3.45,.085);
-  for(const x of [-27,27])for(const z of [-122,-139,-156])tree('palm',x,z,r(.8,1.08));
+  for(const x of [-27,27])for(const z of [-122,-156])tree('palm',x,z,r(.8,1.08));
 
   // Reusable procedural vehicle meshes. Shared paint/material and geometry
   // mean only transforms vary; the matching rotated footprint is always solid.
@@ -417,6 +414,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   vehicle('auto',18,-129,.18);vehicle('auto',21,-153,-.15);
   vehicle('bike',-24,-132,.2);
 
+  for(const spec of BUILDING_SITES)room(spec);
   // Small grove blocks along the unpaved edges, never on the road or gates.
   for(const side of [-1,1])for(let z=-10;z>-158;z-=7.2){
     const x=side*r(27.9,30.2),zz=z+r(-.7,.7);
@@ -443,23 +441,6 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     backyard(side*30,z,side);
   }
   {
-    const x=-34,z=-48,b=mass(z);
-    house(x,z,-1,8,11,0xc2ae85);
-    sign('സ്കൂൾ','GOVT. SCHOOL',x,3.05,z-5.58,5,.7,PI);
-    // Classroom elevation with spaced shutters and a small paved veranda.
-    for(const dz of [-3.7,0,3.7]){
-      b.box(x-4.04,1.54,z+dz,.075,.90,1.65,0x526762,GLASS);
-      for(const offset of [-.4,.4])detail(z).box(x-4.10,1.54,z+dz+offset,.05,.94,.07,C.wood,CLOTH);
-    }
-    b.box(x-4.45,.045,z,.8,.1,11.5,0x8e8f79,WALL);
-    b.box(x-4.5,2.42,z,1.2,.12,11.7,0x7b6c52,STEEL);
-    sign('സ്കൂൾ','SCHOOL',x-4.12,2.85,z,3.8,.68,PI/2);
-    for(const zz of [-55,-41])block(-34,zz,8,.20,.85,C.laterite,BRICK);
-    b.box(-27,.07,-48,4.2,.12,9,0x966e49,ROAD);
-    for(const zz of [-51,-45]){block(-27,zz,1.6,.45,.46,0x716d55,CLOTH);post(-25,zz,2.5,.10,0x8b7d66)}
-    feature('school',x,z);
-  }
-  {
     const x=34,z=-115,b=mass(z);
     block(x,-109,5.5,4.5,2.8,0xb8ad8e,WALL);
     b.box(x,3.04,z,9.1,.23,6.4,0x9d9b80,STEEL);
@@ -471,7 +452,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   }
   for(const side of [-1,1]){
     const x=side*13,z=22,b=mass(z);
-    house(x,z,side,8,8,side<0?0xbba17b:0xcec9ac);
+    landmarkHouse(x,z,side,8,8,side<0?0xbba17b:0xcec9ac);
     if(side<0){for(let i=0;i<4;i++)b.box(x,3.4+i*.35,z,4-i*.8,.42,4-i*.8,C.roof,WALL);b.rod([x,4.6,z],[x,5.25,z],.13,0xbfa259,STEEL,.03,8)}
     else {b.box(x,4.3,z,1.6,2.3,1.6,0xd6cbb3,WALL);b.box(x,5.75,z,.18,1.1,.18,0xb6b49a,STEEL);b.box(x,5.96,z,.92,.16,.18,0xb6b49a,STEEL)}
     sign(side<0?'അമ്പലം':'പള്ളി',side<0?'TEMPLE':'CHURCH',x-side*4.1,2.5,z,3.9,.65,-side*PI/2);
@@ -558,7 +539,7 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
   // mechanics and count, simply placed along the new continuous route.
   const supplies=[[-1.9,2.7],[2,-23.5],[-1.4,-46],[2.4,-66],[3.6,-96.5],[2,-125],[-2,-155],[-39,-48],[39,-119],[-7,24],[7,49],[-39,-32]];
   const barrelSpots=[[-5.05,-20],[4.6,-79],[-5,-146]];
-  const built=finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps:lamps.slice(0,2),fire:[0,-60,0],extra:{mods:OPEN_WORLD.mods,bounds,navObstacles:[],hazards},r,clutter:false});
+  const built=finish(ctx,{root,hard,glass,obstacles,supplies,barrelSpots,lamps:lamps.slice(0,2),fire:[0,-60,0],extra:{mods:OPEN_WORLD.mods,bounds,navObstacles:buildings.filter(b=>b.levels>1).map(b=>{const t=stairFor(b,0);return {x:(t.start+t.end)/2,z:t.z,w:(t.end-t.start)/2,d:t.half,yaw:0}}),hazards},r,clutter:false});
   for(const c of built.supplies)sector(c.position.z).base.add(c);
   for(const b of built.barrels)sector(b.z).base.add(b.mesh);
   let lastX=Infinity,lastZ=Infinity,lastQuality=-1,lastLamps='';
@@ -583,5 +564,5 @@ export function buildOpenWorld(ctx,{group,signBoard,coconut,banana,lampPost,fini
     const key=nearest.map(a=>a[2]).join(',');
     if(key!==lastLamps){lastLamps=key;ctx.setLamps?.(nearest)}
   }
-  return {...built,sectors,features,treeSpots,vehicles,instanceTrees,updateVisibility,surfaceGrip,traffic,lod:{near:LOD_NEAR}};
+  return {...built,sectors,features,treeSpots,vehicles,buildings,instanceTrees,updateVisibility,surfaceGrip,traffic,lod:{near:LOD_NEAR}};
 }

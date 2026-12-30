@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { field, weathering, v, min, max, clamp, sin, cos, setMaxAnisotropy } from './geometry.js?v=dz6';
-import * as shader from './shaders.js?v=dz10';
+import * as shader from './shaders.js?v=dz61';
 import {createProceduralArray} from './textures.js?v=dz3';
 import {openingClimate} from './climate.js?v=dz2';
 import {qualityProfile} from './quality.js?v=dz1';
@@ -75,7 +75,7 @@ export function rendererFor(canvas) {
     haze:u(mist.texture),bloom:u(blur.texture),
     turn:u(new T.Vector2()),wound:u(0),fog:u(.5),rain:u(0),
     day:u(0),twilight:u(0),cloudCover:u(.5),wetness:u(.2),lightScale:u(1),stormLevel:u(0),
-    sceneFill:u(0),weatherEffects:u(true),volumeEnabled:u(false),
+    sceneFill:u(0),interiorBounds:u(new T.Vector4(1,0,1,0)),interiorTop:u(0),weatherEffects:u(true),volumeEnabled:u(false),
     skyZenith:u(v()),skyHorizon:u(v()),sunDir:u(v()),moonDir:u(v()),
     ambientLight:u(v()),sunLight:u(v()),airColor:u(v())
   };
