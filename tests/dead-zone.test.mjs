@@ -1966,6 +1966,68 @@ test('health recovery waits eight active seconds and restores exactly 1 HP per s
 });
 
 
+test('searchable buildings use logical loot, one-time searched state and reachable ground-floor containers',async()=>{
+  const L=await import('../street/loot.js');
+  const {lootSpot}=await import('../street/buildings.js');
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});
+  const byId=id=>map.buildings.find(b=>b.id===id);
+  assert.deepEqual(L.lootForBuilding(byId('medical-store')).sort(),['bandage','medicine']);
+  assert.deepEqual(L.lootForBuilding(byId('bakery')).sort(),['food','water']);
+  assert.deepEqual(L.lootForBuilding(byId('big-house')).sort(),['food','knife','matches']);
+  assert.deepEqual(L.lootForBuilding(byId('school')).sort(),['bag','battery','clue']);
+  assert.deepEqual(L.lootForBuilding(byId('boat-shed')).sort(),['boat-parts','fuel','iron-rod','rope']);
+  assert.deepEqual(L.lootForBuilding(byId('panchayat')).sort(),['ammo','key','pistol','rifle']);
+  assert.ok(L.lootForBuilding(byId('stationery')).includes('torch'));
+  const all=new Set(map.buildings.flatMap(b=>L.lootForBuilding(b)));
+  for(const id of ['knife','iron-rod','pistol','rifle','ammo','torch'])assert.ok(all.has(id),'loot type missing: '+id);
+  const state=L.createLootState();
+  for(const b of map.buildings){
+    const items=L.lootForBuilding(b);
+    assert.ok(items.length>0,b.id+' has no loot');
+    const spot=lootSpot(b);
+    assert.ok(nav.clear(spot.x,spot.z),b.id+' container point blocked');
+    const inside={x:spot.x+b.side*.6,z:spot.z};
+    assert.ok(nav.clear(inside.x,inside.z),b.id+' container approach blocked');
+    assert.ok(L.lootTarget(b,inside,0,0,state),b.id+' container not targetable');
+  }
+  const pharmacy=byId('medical-store'),spot=lootSpot(pharmacy);
+  const inside={x:spot.x+pharmacy.side*.6,z:spot.z};
+  const first=L.searchLoot(state,pharmacy);
+  assert.equal(first.ok,true);
+  assert.deepEqual(first.found,['medicine','bandage']);
+  assert.ok(L.isLootSearched(state,pharmacy.id));
+  const reload=L.createLootState(JSON.parse(JSON.stringify(state)));
+  assert.equal(L.isLootSearched(reload,pharmacy.id),true,'searched state must survive save/reload');
+  assert.equal(L.lootTarget(pharmacy,inside,0,0,reload).searched,true);
+  const again=L.searchLoot(reload,pharmacy);
+  assert.equal(again.ok,false);assert.equal(again.already,true);assert.equal(again.found.length,0);
+  assert.equal(L.lootSummary(first.found),'Medicine, Bandage');
+  // No looting from outside the wall, from the wrong floor, or through a wall.
+  assert.equal(L.lootTarget(pharmacy,{x:spot.x-pharmacy.side*.9,z:spot.z},0,0,reload),null);
+  assert.equal(L.lootTarget(pharmacy,inside,1,2.85,reload),null);
+  assert.equal(L.lootTarget(pharmacy,inside,0,.6,reload),null);
+  const room={x:0,z:0,w:5,d:4,side:1,levels:1,colliders:[[{x:-1.4,z:.72,w:.08,d:2}]]};
+  assert.equal(L.lootTarget(room,{x:-.8,z:.72},0,0,L.createLootState()),null,'wall must block looting');
+  room.colliders[0]=[];
+  assert.ok(L.lootTarget(room,{x:-.8,z:.72},0,0,L.createLootState()));
+});
+
+test('medicine and bandage stay in the bag and heal only when used',async()=>{
+  const L=await import('../street/loot.js');
+  const bag=L.addLootToBag({},['medicine','bandage']);
+  assert.deepEqual(bag,{medicine:1,bandage:1});
+  assert.deepEqual(L.bagRows(bag).map(r=>r.id),['medicine','bandage']);
+  let hp=60;
+  const band=L.useHealItem(bag,hp,'bandage');
+  assert.equal(band.used,true);assert.equal(band.hp,85);assert.equal(bag.bandage,undefined);
+  hp=band.hp;
+  const full=L.useHealItem(bag,100,'medicine');
+  assert.equal(full.used,false);assert.equal(full.reason,'full');assert.equal(bag.medicine,1);
+  const med=L.useHealItem(bag,hp,'medicine');
+  assert.equal(med.used,true);assert.equal(med.hp,100);assert.equal(bag.medicine,undefined);
+  assert.deepEqual(L.cleanBag(JSON.parse(JSON.stringify({medicine:2,bandage:1,bad:-4}))),{medicine:2,bandage:1});
+});
+
 test('real building entrances and all stair landings stay reachable',async()=>{
   const {BUILDING_SITES,stairFor,advanceFloor,STOREY,roomContains,indoorActorAllowed}=await import('../street/buildings.js');
   const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});

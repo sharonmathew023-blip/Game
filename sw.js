@@ -53,6 +53,7 @@ const ASSETS=[
   './street/guide.js',
   './street/controls.js',
   './street/audio.js',
+  './street/loot.js',
   './street/settings.js',
   './street/geometry.js',
   './street/textures.js',
