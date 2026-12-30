@@ -1,12 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
-import {buildTownTraffic} from './traffic.js?v=dz56';
-import {buildWorldHazards} from './hazards.js?v=dz56';
+import {buildTownTraffic} from './traffic.js?v=dz57';
+import {buildWorldHazards} from './hazards.js?v=dz57';
 import {plate,wheelDetail,sideSeam,jeepGeometry,bodyShell,sideLabel} from './vehicle-detail.js?v=dz1';
 import {Batch,random,PI,WALL,ROAD,BRICK,RUST,CLOTH,STEEL,GLASS,LIGHT,PAINT} from './geometry.js?v=dz6';
 import {dressBus,dressTown,dressVillage} from './dressing.js?v=dz1';
 import {lodVisibility,LOD_NEAR} from './lod.js?v=dz1';
 
-import {WORLD_BOUNDS,WORLD_ZONES,worldZoneAt,PAVED_ROADS,SIDE_PATHS,contains,CANAL_Z} from './world-layout.js?v=dz56';
+import {WORLD_BOUNDS,WORLD_ZONES,worldZoneAt,PAVED_ROADS,SIDE_PATHS,contains,CANAL_Z} from './world-layout.js?v=dz57';
 export const OPEN_WORLD={id:'openworld',name:'Kerala Open World',ml:'കേരളം',note:'Village · Town · Paddy road · 96 × 260 m · Unranked',bounds:WORLD_BOUNDS,mods:{move:1,fog:.9,rain:1.1,frog:.7}};
 export const OPEN_WORLD_ZONES=WORLD_ZONES;
 export const zoneAt=worldZoneAt;

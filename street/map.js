@@ -2,7 +2,7 @@
 // of war and touch picking. Drawing uses a plain 2D canvas, separate from the
 // enemy radar and without any WebGL pass.
 
-import {WORLD_BOUNDS,CANAL_Z,PAVED_ROADS,SIDE_PATHS,NEW_PLACES,REFUGEE_SITES,TERRACES} from './world-layout.js?v=dz56';
+import {WORLD_BOUNDS,CANAL_Z,PAVED_ROADS,SIDE_PATHS,NEW_PLACES,REFUGEE_SITES,TERRACES} from './world-layout.js?v=dz57';
 export const MAP_BOUNDS=WORLD_BOUNDS;
 export {CANAL_Z};
 export const FOG_CELL=6;

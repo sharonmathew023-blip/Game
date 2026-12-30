@@ -410,6 +410,8 @@ code{font-family:monospace}
   .playing #tally .track{height:3px;margin-top:3px}
   .playing header :is(#audio,#torch,#pause,#mapBtn,#whistle){display:grid;place-items:center;flex:none;width:var(--hud-icon);height:var(--hud-icon);padding:0;background:#09111166;border-color:#dedfcd55}
   .playing header :is(#audio,#torch,#pause,#mapBtn,#whistle) svg{width:17px;height:17px}
+  .playing #actionButtons{position:absolute;top:62px;left:0;display:flex;gap:var(--hud-gap);z-index:1;max-width:calc(100% - min(72px,17vmin) - var(--hud-gap))}
+  .playing #actionButtons .hud{flex:none;height:36px;min-height:0;padding:0 9px;font-size:9px;background:#09111166;border-color:#dedfcd55;touch-action:manipulation}
   .playing header #torch[aria-pressed=true]{border-color:var(--gold)}
   .playing #radar{right:var(--right);top:calc(var(--top) + var(--hud-icon) + var(--hud-gap));width:min(72px,17vmin,max(0px,var(--hud-radar-room)));height:auto;aspect-ratio:1}
   .playing #touch{left:var(--left);right:var(--right);bottom:var(--hud-control-bottom);height:0;display:block;pointer-events:none}
@@ -508,8 +510,8 @@ code{font-family:monospace}
 #attackWarn{position:absolute;left:50%;top:calc(50% + 39px);transform:translateX(-50%);padding:3px 7px;font-size:10px;color:#ffad83;background:#251512d9;white-space:nowrap;pointer-events:none}
 #dogWarn{position:absolute;left:50%;top:calc(50% + 64px);transform:translateX(-50%);padding:3px 6px;font-size:10px;color:#ffcc8d;background:#161511b8;pointer-events:none;white-space:nowrap}
 .playing #dogWarn:not([hidden]){display:block}
-@media(max-width:700px){#weaponGuide{top:calc(var(--top) + 52px);font-size:9px}}
-@media(max-width:520px) and (min-height:400px){#weaponGuide{top:calc(var(--top) + 92px)}}
+@media(max-width:700px){#weaponGuide{top:calc(var(--top) + 106px);font-size:9px}}
+@media(max-width:360px){.playing #actionButtons .hud{padding:0 7px;font-size:8px}}
 @media(max-width:380px) and (max-height:399px){.story.playing #objective,.story.playing #next{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#weaponGuide{font-size:8px;padding:3px 4px;gap:3px}#weaponDirection{font-size:14px}}
 
 @font-face{font-family:"DZ Malayalam";src:url("assets/fonts/NotoSansMalayalam-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0D00-0D7F}
@@ -605,19 +607,28 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
 #scope.night::before{border-color:#7dff9acc}
 #scope.thermal{background:radial-gradient(circle at 50% 50%,#3a160e22,#120302f2 74%)}
 #scope.thermal::before{border-color:#ffb36acc}
-#scopeLabel{position:absolute;bottom:12%;font:700 11px ui-monospace,monospace;letter-spacing:.14em;color:#d9fff4;text-shadow:0 2px 6px #000}
+#scopeLabel{position:absolute;top:calc(50% - 33vmin + 12px);left:50%;transform:translateX(-50%);max-width:70vmin;text-align:center;font:700 11px ui-monospace,monospace;letter-spacing:.14em;color:#d9fff4;text-shadow:0 2px 6px #000}
 #inventory{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:calc(var(--top) + 46px) var(--left) var(--bottom);background:#020606e8;pointer-events:auto;overflow:auto}
 #inventory[hidden]{display:none}
-#inventoryList{display:grid;gap:8px;margin:12px 0 16px}
-.inv-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid #ffffff1c;background:#ffffff08;font:700 12px ui-monospace,monospace;letter-spacing:.05em}
+#inventory .panel{max-height:calc(var(--hud-h) - var(--top) - var(--bottom) - 46px);min-height:0}
+#inventoryList{display:grid;gap:8px;margin:12px 0 16px;min-height:0;overflow:auto}
+.inv-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;padding:9px 12px;border:1px solid #ffffff1c;background:#ffffff08;font:700 12px ui-monospace,monospace;letter-spacing:.05em}
 .inv-row.on{border-color:#ffb45d;color:#ffd79b}
 .inv-row small{color:#9eaaa4;font-weight:600;letter-spacing:.08em}
 .inv-section{font:700 10px ui-monospace,monospace;letter-spacing:.14em;color:#8ee0c6;margin-top:6px}
+#actionButtons{display:flex;align-items:center;gap:8px;flex:none}
+.playing #actionButtons .hud{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 #terrace,#beacon,#scopeBtn,#inventoryBtn{font:700 10px ui-monospace,monospace;letter-spacing:.04em}
+@media(max-width:700px){
+  #inventory{padding:calc(var(--top) + 40px) var(--left) var(--bottom)}
+  #inventory .panel{padding:10px;gap:8px}
+  #inventoryList{gap:6px;margin:8px 0 10px}
+  .inv-row{min-height:44px;padding:10px;font-size:11px}
+}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz56</div>
+<div id="buildVer" aria-label="Build version">v dz57</div>
 <span id="fpsBadge" class="fps-badge" aria-live="polite">-- FPS</span>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
@@ -650,10 +661,12 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
 
     <button id="shake" aria-pressed="true">Shake: ON</button>
     <button class="hud" id="mapBtn" aria-label="Open map" title="Map (M)"><svg width="19" height="19" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
-    <button class="hud" id="inventoryBtn" aria-label="Open bag" title="Bag (I)">BAG</button>
-    <button class="hud" id="scopeBtn" aria-label="Scope mode" title="Scope mode (N)" hidden>SCOPE</button>
-    <button class="hud" id="beacon" aria-label="Beacon" hidden>BEACON</button>
-    <button class="hud" id="terrace" aria-label="Terrace" hidden>CLIMB</button>
+    <div id="actionButtons">
+      <button class="hud" id="inventoryBtn" aria-label="Open bag" title="Bag (I)">BAG</button>
+      <button class="hud" id="scopeBtn" aria-label="Scope mode" title="Scope mode (N)" hidden>SCOPE</button>
+      <button class="hud" id="beacon" aria-label="Beacon" hidden>BEACON</button>
+      <button class="hud" id="terrace" aria-label="Terrace" hidden>CLIMB</button>
+    </div>
     <button id="pause" hidden aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18"><path stroke-width="3" d="M6 3v12M12 3v12"/></svg></button>
   </header>
   <canvas class="hud" id="radar" width="192" height="192" aria-label="Enemy radar, 30 metre range. Up is forward." hidden></canvas>
@@ -1013,7 +1026,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz56',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz57',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -1026,5 +1039,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz56"></script>
+<script type="module" src="street/main.js?v=dz57"></script>
 </body></html>

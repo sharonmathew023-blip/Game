@@ -68,7 +68,13 @@ test('daytime infected stay passive until noise or touch, and terrace/refugee da
   assert.equal(W.terraceNear(W.TERRACES[0].access.x,W.TERRACES[0].access.z),W.TERRACES[0]);
   assert.equal(W.nearestRefugee(W.REFUGEE_SITES[0].x,W.REFUGEE_SITES[0].z,80),W.REFUGEE_SITES[0]);
   assert.equal(W.nearestRefugee(0,0,5),null);
+  assert.ok(W.BOAT_FINALE&&W.BOAT_FINALE.wakeRadius>=29);
+  assert.equal(W.boatFinaleNear(W.BOAT_FINALE.x,W.BOAT_FINALE.z),true);
+  assert.equal(W.boatFinaleNear(0,0),false);
+  assert.equal(C.zombiePassive({day:1},W.BOAT_FINALE.noise),false);
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const audio=await readFile(new URL('../street/audio.js',import.meta.url),'utf8');
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(main,/function toggleTerrace/);
   assert.match(main,/function useBeacon/);
   assert.match(main,/createGuide\(ctx,TERRACES\)/);
@@ -76,6 +82,16 @@ test('daytime infected stay passive until noise or touch, and terrace/refugee da
   assert.match(main,/scopeFor\(GUNS\[equipped\]\?equipped:gunId\)\.zoom/);
   assert.match(main,/fx\.crow\?\.\(a\.mesh\.position\)/);
   assert.match(main,/zombiePassive\(climate,noise\)/);
+  assert.match(main,/boatFinaleNear\(player\.x,player\.z\)/);
+  assert.match(main,/noise=Math\.max\(noise,BOAT_FINALE\.noise\)/);
+  assert.match(main,/BOAT_FINALE\.wakeRadius/);
+  assert.match(main,/sound\.setEngine\(boatEngineOn\)/);
+  assert.match(audio,/setEngine\(value\)/);
+  assert.match(audio,/clips\.engine/);
+  assert.match(html,/id="actionButtons"/);
+  assert.match(html,/\.playing #actionButtons\{position:absolute;top:62px/);
+  assert.match(html,/#scopeLabel\{position:absolute;top:calc\(50% - 33vmin/);
+  assert.match(html,/#inventory \.panel\{max-height:calc\(var\(--hud-h\)/);
 });
 
 test('each gun has its own magazine, pace, recoil and close-range damage',()=>{
@@ -628,6 +644,13 @@ test('town jam closes the direct road while two separate shortcuts remain walkab
   map.updateVisibility({x:0,z:0},0,true);
   assert.ok(map.sectors.filter(s=>s.near.visible).length<nearCount);
 });
+test('boat finale engine point is walkable on the jetty',async()=>{
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles);
+  const W=await import('../street/world-layout.js');
+  const b=W.BOAT_FINALE;
+  assert.ok(nav.clear(b.x,b.z),'boat engine point is blocked');
+  assert.ok(W.boatFinaleNear(b.x+2,b.z),'approach point is inside the engine zone');
+});
 test('existing zombie flow field routes through the traffic jam in both directions',async()=>{
   const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles);
   for(const [start,goal] of [[{x:0,z:-57},{x:0,z:-113}],[{x:0,z:-113},{x:0,z:-57}]]){
@@ -1095,7 +1118,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v31'/);
+  assert.match(sw,/const VERSION='dz-v32'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1106,11 +1129,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz56',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz57',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz56'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz57'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1531,7 +1554,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz56</,'menu must show build version v dz56');
+  assert.match(html,/id="buildVer"[^>]*>v dz57</,'menu must show build version v dz57');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);

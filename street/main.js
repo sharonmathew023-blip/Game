@@ -2,43 +2,43 @@ import {opening,objective,start as stand} from './opening.js?v=dz6';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
 import {rendererFor} from './renderer.js?v=dz12';
-import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz56';
+import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz57';
 import {createNavigation} from './navigation.js?v=dz4';
 import {createUnstuck,createMelee,assignAttackers,mayAttack,stopRadius,WAIT_RADIUS,separateCrowd} from './gameplay.js?v=dz51';
-import {zoneAt} from './open-world.js?v=dz56';
-import {LOOT} from './traffic.js?v=dz56';
+import {zoneAt} from './open-world.js?v=dz57';
+import {LOOT} from './traffic.js?v=dz57';
 import {zombie,loadModels,bodyScaleFor} from './models.js?v=dz8';
 import {ragdolls} from './ragdolls.js?v=dz1';
 import {infected} from './infected.js?v=dz7';
 import {hitZones,trace} from './hits.js?v=dz1';
 import {movement,legs} from './body.js?v=dz4';
 import {storm} from './storm.js?v=dz9';
-import {effects} from './effects.js?v=dz56';
-import {armory} from './weapon.js?v=dz56';
-import {scopeFor,nextScopeMode,inventoryWeapons,inventoryItems} from './arsenal.js?v=dz56';
-import {createGuide} from './guide.js?v=dz56';
+import {effects} from './effects.js?v=dz57';
+import {armory} from './weapon.js?v=dz57';
+import {scopeFor,nextScopeMode,inventoryWeapons,inventoryItems} from './arsenal.js?v=dz57';
+import {createGuide} from './guide.js?v=dz57';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer,encounterDirector} from './spawns.js?v=dz54';
 import {createJump,ease} from './motion.js?v=dz1';
 import {attackFor,standOff,resetAttack,advanceEnemyAttack,canLand} from './enemy-combat.js?v=dz1';
-import {safeWorld,TERRACES,terraceNear,nearestRefugee} from './world-layout.js?v=dz56';
+import {safeWorld,TERRACES,terraceNear,nearestRefugee,BOAT_FINALE,boatFinaleNear} from './world-layout.js?v=dz57';
 import {companion} from './companion.js?v=dz2';
-import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz56';
-import {streetAudio} from './audio.js?v=dz56';
+import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz57';
+import {streetAudio} from './audio.js?v=dz57';
 import {controls} from './controls.js?v=dz8';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz4';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
-import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz56';
+import {GUN_ORDER,GUNS,gunStats,hitDamage,unlockedGun} from './guns.js?v=dz57';
 import {levelFor,levelsForArea,LEVEL_AREA_ORDER,TOTAL_LEVELS,goalText,goalMet,starsFor,totalStars,levelUnlocked} from './levels.js?v=dz2';
-import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles,unlockedAreas,firstLevelOfArea,recordLocalBoard,localBoardRows} from './progress.js?v=dz56';
+import {profileFrom,saveProfile,recordEndlessBest,recordLevelClear,cleanNickname,mergeProfiles,unlockedAreas,firstLevelOfArea,recordLocalBoard,localBoardRows} from './progress.js?v=dz57';
 import {cloudConfigured,cleanBoardName,watchAuth,signInWithGoogle,signOutCloud,pullProfile,pushProfile,submitScore,fetchTop,fetchFriends,addFriend,removeFriend,friendBoard} from './cloud.js?v=dz2';
-import {settingsFrom,saveSettings} from './settings.js?v=dz56';
+import {settingsFrom,saveSettings} from './settings.js?v=dz57';
 import {qualityProfile,nextAdaptiveLevel,isLowFps} from './quality.js?v=dz1';
 import {RANKS,rankFor,xpForRun,unlockAchievements,achievementList,skinsFor,selectSkin,skinTint,todayKey,dailyChallenge,dailyDone,dailyBest,drawCard,DAILY_BONUS} from './meta.js?v=dz2';
-import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz56';
+import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisited,loadFog,saveFog,drawMap,placeAt,MAP_LEGEND,selectedInfo,createMapState,mapTransform} from './map.js?v=dz57';
 import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './hints.js?v=dz1';
 import {countScene,entityHealth} from './scene-check.js?v=dz1';
-import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode,zombiePassive} from './climate.js?v=dz56';
+import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode,zombiePassive} from './climate.js?v=dz57';
 import {createStoryClock,countdown,cleanBattery,stepBattery} from './story-clock.js?v=dz1';
 import {validateHeroName} from './name-entry.js?v=dz1';
 import {newAttempt,recordVisit,recordGoal,recordKillType,fatalCause,reachedHome,buildReport,saveBestScore,durationLabel,distanceLabel,resultText,drawSurvivalCard} from './survival-report.js?v=dz2';
@@ -167,7 +167,7 @@ const acid=Array.from({length:3},()=>{const mesh=new T.Mesh(new T.SphereGeometry
 let fromX=0,fromZ=0,damageTimer=0;
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
 let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
-let gunId='rifle',stats,ammoState={},scopeMode='normal',guideField=null,guideNav=null,terrace=null,terraceY=0,beaconCool=0,contactedRefugees=[];
+let gunId='rifle',stats,ammoState={},scopeMode='normal',guideField=null,guideNav=null,terrace=null,terraceY=0,beaconCool=0,contactedRefugees=[],boatEngineOn=false,boatWake=false;
 let wave=1,breakTimer=-1,waveBanner=0,retryLock=0,slowTimer=0,shopOpen=false;
 const SLOW_SCALE=.3;
 const profile=profileFrom(localStorage);
@@ -708,7 +708,7 @@ function reset(){
   chapterCheckpoints={...checkpoint?.chapterCheckpoints};checkpointAge=0;
   refreshClimate(performance.now(),true);syncToggles();
   street.traffic?.reset();petrolCans=0;
-  terrace=null;terraceY=0;beaconCool=0;contactedRefugees=[];scopeMode='normal';guideField=null;guideNav=null;
+  terrace=null;terraceY=0;beaconCool=0;contactedRefugees=[];scopeMode='normal';guideField=null;guideNav=null;boatEngineOn=false;boatWake=false;sound.setEngine(false);
   $('inventory').hidden=true;$('scope').hidden=true;$('terrace').hidden=true;$('beacon').hidden=true;
   $('trafficLoot').hidden=$('trafficWarning').hidden=true;
   player.set(checkpoint?.x??stand.x,1.53,checkpoint?.z??stand.z);
@@ -1236,7 +1236,7 @@ function play(on,mouse=false){
   if(on&&!started){for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}spawnWait=.15}
   running=on;started=true;
   if(on){dog.root.visible=true;equipment.root.visible=true;if(mode==='openworld')recordVisit(attempt,zoneAt(player.x,player.z)?.id)}
-  else {$('attackWarn').hidden=true;$('dogWarn').hidden=true;$('weaponGuide').hidden=true;$('scope').hidden=true;$('beacon').hidden=true;$('terrace').hidden=true;$('scopeBtn').hidden=true;$('inventory').hidden=true}
+  else {$('attackWarn').hidden=true;$('dogWarn').hidden=true;$('weaponGuide').hidden=true;$('scope').hidden=true;$('beacon').hidden=true;$('terrace').hidden=true;$('scopeBtn').hidden=true;$('inventory').hidden=true;boatEngineOn=false;sound.setEngine(false)}
   document.body.classList.toggle('started',started);
   $('settings').hidden=true;$('levels').hidden=true;$('complete').hidden=true;
   if(on)saveStory(storyClock.stage==='arrival'?'1':storyClock.stage==='home-night'?'3':undefined);
@@ -1873,6 +1873,15 @@ function frame(now){
     if(mode==='openworld'){
       noise=Math.max(0,noise-active);
       if(sprint&&speed>1.5)noise=2;
+      if(homeCompleted&&storyClock.stage!=='home-night'&&boatFinaleNear(player.x,player.z)){
+        noise=Math.max(noise,BOAT_FINALE.noise);
+        if(!boatEngineOn){
+          for(const a of horde)if(a.hp>0&&hypot(a.mesh.position.x-BOAT_FINALE.x,a.mesh.position.z-BOAT_FINALE.z)<=BOAT_FINALE.wakeRadius)a.alertLeft=Math.max(a.alertLeft||0,9);
+          if(!boatWake){boatWake=true;$('reward').textContent='BOAT ENGINE NOISE';$('effect').textContent='The infected wake up';notice=2.6}
+        }
+        boatEngineOn=true;
+      }else boatEngineOn=false;
+      sound.setEngine(boatEngineOn);
       hearingActivity.noise=noise;hearingActivity.speed=speed;hearingActivity.crouching=stance>.5;
       populateWorld(active);
       const next=nextWeapon(collected);

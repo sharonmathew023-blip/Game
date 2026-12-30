@@ -4,7 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 // playback on the audio clock even when the rendering frame rate changes.
 export function streetAudio(camera,horde,button){
   let ac,listener,bus,voices,clips,muted=false,enabled=false,volume=.8,ambience=1,frogTimer=2.5,rainNode=null,rainGain=null,rainAmount=0;
-  let foot=0,pulse=0,clink=0,thunder=0,dayLight=.5,birdTimer=2.2,insectTimer=1.6;
+  let foot=0,pulse=0,clink=0,thunder=0,dayLight=.5,birdTimer=2.2,insectTimer=1.6,engineOn=false,enginePulse=0;
   const tau=2*Math.PI;
   function sample(seconds,fn){
     const rate=24000,buffer=ac.createBuffer(1,Math.ceil(seconds*rate),rate);
@@ -82,6 +82,7 @@ export function streetAudio(camera,horde,button){
       chirp:sample(.22,(t,n,l,m)=>{const f=tau*(1750*t+520*t*t);return (Math.sin(f)+.4*Math.sin(2*f)+.2*m)*Math.sin(t*Math.PI/.22)**2*Math.exp(-t*5)}),
       insect:sample(.3,(t,n)=>(Math.sin(t*4200)+Math.sin(t*4310))*.5*(.5+.5*Math.sin(t*44))*Math.sin(t*Math.PI/.3)),
       whistle:sample(.38,t=>Math.sin(tau*(1400*t+550*t*t))*Math.sin(Math.PI*t/.38)),
+      engine:sample(.52,(t,n,l,m)=>{const f=42+7*Math.sin(t*9)+3*Math.sin(t*23);return (Math.sin(tau*f*t)*.55+Math.sin(tau*f*2*t)*.22+2.2*l)*Math.sin(Math.PI*t/.52)**.4}),
       spit:sample(.65,(t,n,l,m)=>(m*2+Math.sin(tau*(125*t-48*t*t)))*Math.sin(Math.PI*t/.65)),
       scream:sample(1,(t,n,l,m)=>(Math.sin(tau*(560*t+90*t*t)+2*Math.sin(35*t))+.4*m)*Math.sin(Math.PI*t)),
       scrape:sample(.55,(t,n,l,m)=>(l*2+m)*Math.sin(Math.PI*t/.55)),
@@ -181,6 +182,9 @@ export function streetAudio(camera,horde,button){
     setTimeOfDay(value){
       dayLight=Math.min(1,Math.max(0,Number.isFinite(value)?value:0));
     },
+    setEngine(value){
+      engineOn=!!value;if(!engineOn)enginePulse=0;
+    },
     setWeather(amount){
       rainAmount=Math.max(0,Math.min(1.3,Number(amount)||0));
       if(rainGain&&ac){
@@ -220,10 +224,11 @@ export function streetAudio(camera,horde,button){
       source.setBuffer(clips[({spitter:'spit',screamer:'scream',crawler:'scrape'})[actor.kind]]||clips.snarl);source.setPlaybackRate((actor.kind==='runner'?1.28:actor.kind==='tank'?.71:.94)+Math.random()*.13);
       source.play();voice.wait=2;
     },
-    reset(){foot=pulse=clink=thunder=0},
+    reset(){foot=pulse=clink=thunder=0;enginePulse=0},
     update(dt,speed,hp,crouching){
       if(!ac||!enabled||muted)return;
       clink-=dt;
+      if(engineOn&&(enginePulse-=dt)<=0){enginePulse=.5;one(clips.engine,.36,.9+Math.random()*.05)}
       if(thunder>0&&(thunder-=dt)<=0)one(clips.thunder,.66);
       if(dayLight>.55){
         birdTimer-=dt;

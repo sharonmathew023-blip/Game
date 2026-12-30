@@ -59,6 +59,12 @@ export function terraceNear(x,z,radius=2.2){
   return best;
 }
 
+// Boat finale: the jetty engine wakes daytime infected within earshot.
+export const BOAT_FINALE={id:'boat-finale',name:'Boat Jetty',x:1.2,z:-12.8,radius:3.2,noise:3.6,wakeRadius:46};
+export function boatFinaleNear(x,z,radius=BOAT_FINALE.radius){
+  return Math.hypot(x-BOAT_FINALE.x,z-BOAT_FINALE.z)<=radius;
+}
+
 // Refugee camps that answer a beacon signal.
 export const REFUGEE_SITES=[
   {id:'school-camp',name:'School Camp',ml:'സ്കൂൾ ക്യാമ്പ്',x:-39,z:-48},
