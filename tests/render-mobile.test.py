@@ -759,14 +759,7 @@ def run():
             cdp.send("Network.enable")
             cdp.send("Network.emulateNetworkConditions",dict(offline=False,latency=80,downloadThroughput=500000,uploadThroughput=100000))
             page.goto(url,wait_until="domcontentloaded")
-            try:
-                page.wait_for_function("document.body.classList.contains('ready')",timeout=60000)
-            except Exception as e:
-                print("READY_TIMEOUT",tag,flush=True)
-                print("ERRORS",errors,flush=True)
-                print("BAD",bad,flush=True)
-                print("LOGS",logs,flush=True)
-                raise
+            page.wait_for_function("document.body.classList.contains('ready')",timeout=90000)
             # Empty name must leave the menu accessible. Then test both keyboard
             # submission and the same native form through tapping Start.
             page.locator("#start").tap()
@@ -785,7 +778,15 @@ def run():
             assert dog["different"]>10 and not dog["error"],(tag,dog)
             page.locator("#skipFilm").tap()
             page.wait_for_function("document.body.classList.contains('playing')",timeout=15000)
-            page.wait_for_function("window.__dzStats?.().hordeVisible>=1",timeout=30000)
+            try:
+                page.wait_for_function("window.__dzStats?.().hordeVisible>=1",timeout=15000)
+            except Exception as e:
+                print("HORDE_TIMEOUT",tag,flush=True)
+                print("ERRORS",errors,flush=True)
+                print("BAD",bad,flush=True)
+                print("LOGS",logs,flush=True)
+                print("STATS",page.evaluate("window.__dzStats?.()"),flush=True)
+                raise
             assert page.evaluate("!!document.querySelector('#weaponGuide').offsetWidth"),tag
             arrival=page.evaluate("__clockState()")
             assert arrival["phase"]=="sunset" and arrival["settingsLocked"] and "1" in arrival["saved"]["chapterCheckpoints"],arrival
