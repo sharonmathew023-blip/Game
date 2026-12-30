@@ -1,5 +1,5 @@
 import {streetSounds} from './sound-spots.js?v=dz63';
-import {observe,strideNoise} from './stealth.js?v=dz64';
+import {alertZombie,stealthMark,throwTarget,noiseLevel,noiseProfile,observe,strideNoise} from './stealth.js?v=dz63';
 import {roomAt,roomContains,stairFor,onStair,buildingElevation,advanceFloor,indoorActorAllowed} from './buildings.js?v=dz62';
 import {displayHealth,createHealthRecovery} from './health.js?v=dz60';
 import {opening,objective,start as stand} from './opening.js?v=dz6';
@@ -28,7 +28,7 @@ import {attackFor,standOff,resetAttack,advanceEnemyAttack,canLand} from './enemy
 import {safeWorld,TERRACES,terraceNear,nearestRefugee,BOAT_FINALE,boatFinaleNear} from './world-layout.js?v=dz57';
 import {companion} from './companion.js?v=dz63';
 import {createCrows} from './crows.js?v=dz63';
-import {createNoiseProps,createNoiseFx,resetNoiseProps,stepNoiseProps} from './noises.js?v=dz63';
+import {createNoiseProps,createNoiseFx,resetNoiseProps,stepNoiseProps,ringColor} from './noises.js?v=dz63';
 import {LOOT_ITEMS,lootTarget,searchLoot,createLootState,addLootToBag,cleanBag,bagRows,useHealItem,lootSummary,nearestUnsearchedLoot,createLootMarkers,mapLootMarkers} from './loot.js?v=dz62';
 import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz57';
 import {streetAudio} from './audio.js?v=dz63';
@@ -193,7 +193,6 @@ let best={wave:profile.bestWave,kills:profile.bestKills};
 let mode='openworld',levelId=1,chosen=null,stars=profile.stars,levelDone=false;
 let film=null,filmTime=0,hero={name:'',sex:'male'},checkpoint=null;
 let collected=[],equipped=null,spawnWait=0,noise=0,swing=0,bag=cleanBag(),lootState=createLootState();
-const stealthWorld=createStealthWorld();
 let stones=6,bottles=3,stealthNoise=0,stepNoiseTimer=0,alarmNoiseTimer=0;
 const unstuck=createUnstuck(),melee=createMelee();let shoveTime=0,torchGrace=0;
 let attempt=newAttempt(),homeCompleted=false,reportOpen=false,survivalResult=null,sessionStoryBest=0;
@@ -267,11 +266,13 @@ function moveBuildingPlayer(dx,dz,dt){
 function stealthNight(){return mode==='openworld'&&nightStealth(storyClock.phase.phase)&&outdoorThreatsAllowed()}
 function emitStealthNoise(kind,x,z,opts){
   if(!stealthNight())return null;
-  const noise=emitNoise(stealthWorld,kind,x,z,opts);
-  noiseFx?.ring(x,z,noise.radius,ringColor(kind));
+  const prof=noiseProfile(kind);
+  const radius=Number.isFinite(opts?.radius)?opts.radius:prof.radius;
+  emitNoise({x,z},radius,!!prof.distract,kind);
+  noiseFx?.ring(x,z,radius,ringColor(kind));
   stealthNoise=max(stealthNoise,noiseLevel(kind));
   sound.noise?.(kind,Math.hypot(x-player.x,z-player.z));
-  return noise;
+  return {x,z,radius,kind};
 }
 function alertActor(a,x=player.x,z=player.z){a.alertLeft=9;if(a.stealth)alertZombie(a.stealth,x,z)}
 function updateThrowHud(){updateLabel('throwStone','STONE '+stones);updateLabel('throwBottle','BOTTLE '+bottles)}
@@ -1011,7 +1012,7 @@ function reset(){
   for(const f of floaters){f.life=0;f.el.style.opacity='0'}
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
   stones=6;bottles=3;stealthNoise=stepNoiseTimer=alarmNoiseTimer=0;updateThrowHud();
-  clearNoises(stealthWorld);if(noiseObstacles)resetNoiseProps(noiseObstacles);noiseFx?.reset();stealthMarks&&markEls.forEach(el=>{el.style.display='none'});
+  if(noiseObstacles)resetNoiseProps(noiseObstacles);noiseFx?.reset();stealthMarks&&markEls.forEach(el=>{el.style.display='none'});
   kit=loadout();hp=100;healthRecovery.reset();ammoState={};
   selectGun(mode==='level'&&chosen?LEVEL_GUNS[(chosen.id-1)%6]:'rifle',true);
   battery=cleanBattery(checkpoint?.battery);light(checkpoint?.torchOn===true);lowFpsStreak=0;ctx.gunScene.visible=false;ammo=reserve=0;yaw=checkpoint?.yaw??Math.PI;
