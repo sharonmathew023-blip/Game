@@ -134,7 +134,7 @@ window.__fatalHotfix=()=>{
   if(hp<=0)play(false);
   return {hp,seconds:ticks*.05,report:reportOpen};
 };
-window.__clockState=()=>({clock:storyClock.snapshot(),phase:storyClock.phase.phase,held:storyClock.held,battery,torchOn,running,started,
+window.__clockState=()=>({clock:storyClock.snapshot(),phase:storyClock.phase.phase,held:storyClock.held,battery,torchOn,running,started,stepCalled:window.__stepCalled,stepSeconds:window.__stepSeconds,batteryAfter:window.__batteryAfter,
   saved:JSON.parse(localStorage.getItem(saveKey)),lighting:climate.hour,settingsLocked:timeModeInput.disabled});
 window.__clockHold=()=>{storyClock.advance(90);refreshClimate(performance.now(),true);hud();saveStory();return __clockState()};
 window.__hotfixReset=()=>{
