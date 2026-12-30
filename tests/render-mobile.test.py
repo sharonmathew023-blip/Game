@@ -785,7 +785,10 @@ def run():
                 print("ERRORS",errors,flush=True)
                 print("BAD",bad,flush=True)
                 print("LOGS",logs,flush=True)
+                print("CLOCK",page.evaluate("__clockState()"),flush=True)
                 print("STATS",page.evaluate("window.__dzStats?.()"),flush=True)
+                print("PLAYER",page.evaluate("(()=>{const p=document.querySelector('canvas')?.__player;return p?[p.x,p.y,p.z]:[camera?.position?.x,camera?.position?.y,camera?.position?.z]})()"),flush=True)
+                page.screenshot(path="/tmp/horde-timeout.jpg",full_page=True)
                 raise
             assert page.evaluate("!!document.querySelector('#weaponGuide').offsetWidth"),tag
             arrival=page.evaluate("__clockState()")
