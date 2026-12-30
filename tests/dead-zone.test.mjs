@@ -85,7 +85,7 @@ test('daylight is safe regardless of noise or lighting overrides, and terrace/re
   assert.match(main,/createGuide\(ctx,TERRACES\)/);
   assert.match(main,/hologramGuide&&running&&mode==='openworld'/);
   assert.match(main,/scopeFor\(GUNS\[equipped\]\?equipped:gunId\)\.zoom/);
-  assert.match(main,/fx\.crow\?\.\(a\.mesh\.position\)/);
+  assert.doesNotMatch(main,/fx\.crow/);
   assert.match(main,/if\(!enforceOutdoorPhase\(\)\)\{populateIndoor\(\);return\}/);
   assert.doesNotMatch(html,/id="fps(?:Badge)?"/);
   assert.doesNotMatch(main,/updateLabel\('fps(?:Badge)?'/);
@@ -1125,7 +1125,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v37'/);
+  assert.match(sw,/const VERSION='dz-v38'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1136,11 +1136,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz62',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz63',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz62'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz63'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1561,7 +1561,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz62</,'menu must show build version v dz62');
+  assert.match(html,/id="buildVer"[^>]*>v dz63</,'menu must show build version v dz63');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -2103,4 +2103,53 @@ test('kill reward code cannot restore health, including classic XP and ranked up
     const section=classic.slice(start,end>start?end:classic.indexOf('\n        function ',start+1));
     assert.doesNotMatch(section,/player\.hp\s*(?:\+=|=)/);
   }
+});
+
+test('perched crows depart during the final seconds of sunset, never on kills or at night',async()=>{
+  const {flight,perches}=await import('../street/dusk.js');
+  for(const i of perches.keys()){
+    assert.equal(flight('sunset',1700,i),0);
+    assert.ok(flight('sunset',80,i)>0);
+    assert.equal(flight('sunset',15,i),null);
+    for(const phase of ['day','sunrise','night'])assert.equal(flight(phase,500,i),null);
+  }
+});
+
+test('darkness conceals quiet movement, hearing targets the source and contact still bites',async()=>{
+  const {observe,strideNoise}=await import('../street/stealth.js');
+  assert.equal(strideNoise(1,false,.3,false),0);
+  assert.equal(strideNoise(1.6,true,1,false),0);
+  assert.ok(strideNoise(3,false,1,false)>0);
+  assert.ok(strideNoise(5,false,1,true)>strideNoise(3,false,1,false));
+  const a={mesh:{position:{x:0,z:0}}},p={x:0,z:2};
+  for(let i=0;i<200;i++)assert.equal(observe(a,.05,2,true,false,p,null),false);
+  assert.equal(a.state,'unaware');
+  const glass={x:4,z:3,radius:12};
+  assert.equal(observe(a,.1,2,true,false,p,glass),false);assert.equal(a.state,'suspicious');
+  p.z=7;assert.equal(a.focus.x,4);
+  assert.ok(observe(a,.1,7,true,true,p,null));assert.equal(a.state,'alert');
+  p.z=11;assert.equal(observe(a,.1,11,false,true,p,null),false);assert.equal(a.focus.z,7);
+  observe(a,6,11,true,false,p,null);assert.equal(a.state,'unaware');assert.equal(a.focus,null);
+  assert.ok(observe(a,.01,1.4,true,false,p,null));
+  assert.equal(observe(a,.01,1.4,false,false,p,null),false);
+});
+
+test('street sounds trigger once per crossing, stone lands at a clear point and alarms stay local',async()=>{
+  const {streetSounds,stoneLanding,SPOTS}=await import('../street/sound-spots.js');
+  const {Scene,MeshBasicMaterial}=await import('../vendor/three.module.min.js');
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});
+  const events=[],sounds=[];
+  const props=streetSounds({scene:new Scene(),world:new MeshBasicMaterial()},{clatter:k=>sounds.push(k)},(p,r,loud,kind)=>events.push({kind,x:p.x,z:p.z}));
+  for(const p of SPOTS){
+    assert.ok(nav.clear(p.x,p.z),JSON.stringify(p));
+    props.update(.05,p,true);props.update(.05,p,true);
+  }
+  assert.equal(events.length,SPOTS.length);assert.equal(sounds.length,SPOTS.length);
+  assert.deepEqual(stoneLanding({x:0,z:0},0,(x,z,u,v)=>v>=-4),{x:0,z:-4});
+  assert.ok(props.toss({x:0,z:-154},Math.PI,nav.clear));
+  assert.equal(props.toss({x:0,z:-154},Math.PI,nav.clear),false);
+  props.update(.65,{x:0,z:-154},true);
+  assert.equal(props.pulse.kind,'stone');assert.equal(props.pulse.z,-144);
+  props.update(.1,{x:0,z:-154},true,{point:{x:2,z:-68}});
+  assert.deepEqual(events.at(-1),{kind:'alarm',x:2,z:-68});
 });

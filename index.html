@@ -138,6 +138,10 @@ p{margin:0;line-height:1.5;color:#f3f1e8;letter-spacing:.02em}
 #vitals strong,#ammo{font:900 clamp(25px,4.4vh,40px)/1 Arial,sans-serif;letter-spacing:-.04em}
 #health{background:var(--mint)}
 #armor{color:var(--mint);white-space:nowrap}
+#awareness{vertical-align:middle;color:var(--mint);margin-left:3px;pointer-events:none}
+#awareness[hidden]{display:none}
+#awareness[data-state="suspicious"],#awareness[data-state="exposed"]{color:#ffd283}
+#awareness[data-state="alert"]{color:#ff6e52}
 #armor.low-battery{color:#ffb36b}
 #time-mode:disabled{opacity:.65}
 #vitals.critical,#reload.empty{color:#ff785a}
@@ -645,7 +649,7 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz62</div>
+<div id="buildVer" aria-label="Build version">v dz63</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -952,7 +956,7 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
   </div>
 
   <footer class="hud">
-    <div id="vitals"><div id="armor"></div><strong id="hp">100</strong> HP<span class="track"><i id="health"></i></span><span class="track"><i id="stamina"></i></span></div>
+    <div id="vitals"><div id="armor"></div><strong id="hp">100</strong> HP<svg id="awareness" hidden role="img" width="32" height="15" viewBox="0 0 36 16" fill="none" stroke="currentColor" stroke-width="1.7"><g id="eye"><path d="M1 8Q8 -3 16 8Q8 19 1 8Z"/><circle cx="8.5" cy="8" r="2.5"/></g><path id="ear" d="M22 6c0-7 11-7 11 0 0 4-4 3-4 6s-5 4-5 0m1-6c0-3 5-3 5 0 0 2-3 2-3 4"/></svg><span class="track"><i id="health"></i></span><span class="track"><i id="stamina"></i></span></div>
     <button id="reload" aria-label="Reload" data-gun="rifle">
       <svg id="gunIcon" viewBox="0 0 64 20" aria-hidden="true">
         <g class="g-rifle"><path d="M2 8h30l3-3h8l1 3h18v3H43l-3 1-4 5h-5l2-6H19l-4 4H8l2-4H2z"/></g>
@@ -1042,7 +1046,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz62',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz63',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -1055,5 +1059,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz62"></script>
+<script type="module" src="street/main.js?v=dz63"></script>
 </body></html>
