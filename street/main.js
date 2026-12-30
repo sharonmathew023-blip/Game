@@ -1920,6 +1920,13 @@ function animateWalker(a,dt){
   const goalDirect=goal&&navigation.clear(p.x,p.z,goal.x,goal.z);
   const goalDistance=goal?hypot(goal.x-p.x,goal.z-p.z):Infinity;
   const stop=(lure||investigate) ? .7 : standOff(a)??(a.attackSlot?stopRadius(a):WAIT_RADIUS);
+  let stealthPace=1;
+  if(stealth){
+    const state=a.stealth?.state;
+    if(state==='alert')stealthPace=a.kind==='runner'?1.15:1;
+    else if(state==='suspicious')stealthPace=a.kind==='runner'?1.2:1;
+    else stealthPace=.42;
+  }
   let heading=!goal?oldYaw:Math.atan2(goal.x-p.x,goal.z-p.z);
   if(a.wind&&a.attackTarget)heading=Math.atan2(a.attackTarget.x-p.x,a.attackTarget.z-p.z);
   else if(running&&alerted&&a.navPlaced&&buildingY<.55&&!terrace&&!safeWorld(player.x,player.z)&&!a.shoved&&(goalDistance>stop||(!goalDirect&&goalDistance>1.05))){
@@ -2206,7 +2213,6 @@ function frame(now){
   }
   if(running){
     if(!document.hidden)battery=stepBattery(battery,torchOn,clamp(elapsed,0,.5));
-    if(torchOn)window.__batteryAfter=battery;
     if(torchOn&&!battery)light(false);
     // Torch flickers and dims when an infected is very close.
     torchGrace=max(0,torchGrace-active);

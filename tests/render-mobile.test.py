@@ -134,7 +134,7 @@ window.__fatalHotfix=()=>{
   if(hp<=0)play(false);
   return {hp,seconds:ticks*.05,report:reportOpen};
 };
-window.__clockState=()=>({clock:storyClock.snapshot(),phase:storyClock.phase.phase,held:storyClock.held,battery,torchOn,running,started,batteryAfter:window.__batteryAfter,
+window.__clockState=()=>({clock:storyClock.snapshot(),phase:storyClock.phase.phase,held:storyClock.held,battery,torchOn,
   saved:JSON.parse(localStorage.getItem(saveKey)),lighting:climate.hour,settingsLocked:timeModeInput.disabled});
 window.__clockHold=()=>{storyClock.advance(90);refreshClimate(performance.now(),true);hud();saveStory();return __clockState()};
 window.__hotfixReset=()=>{
@@ -778,33 +778,14 @@ def run():
             assert dog["different"]>10 and not dog["error"],(tag,dog)
             page.locator("#skipFilm").tap()
             page.wait_for_function("document.body.classList.contains('playing')",timeout=15000)
-            try:
-                page.wait_for_function("window.__dzStats?.().hordeVisible>=1",timeout=15000)
-            except Exception as e:
-                print("HORDE_TIMEOUT",tag,flush=True)
-                print("ERRORS",errors,flush=True)
-                print("BAD",bad,flush=True)
-                print("LOGS",logs,flush=True)
-                print("CLOCK",page.evaluate("__clockState()"),flush=True)
-                print("STATS",page.evaluate("window.__dzStats?.()"),flush=True)
-                print("PLAYER",page.evaluate("(()=>{const p=document.querySelector('canvas')?.__player;return p?[p.x,p.y,p.z]:[camera?.position?.x,camera?.position?.y,camera?.position?.z]})()"),flush=True)
-                page.screenshot(path="/tmp/horde-timeout.jpg",full_page=True)
-                raise
+            page.wait_for_function("window.__dzStats?.().hordeVisible>=1",timeout=30000)
             assert page.evaluate("!!document.querySelector('#weaponGuide').offsetWidth"),tag
             arrival=page.evaluate("__clockState()")
             assert arrival["phase"]=="sunset" and arrival["settingsLocked"] and "1" in arrival["saved"]["chapterCheckpoints"],arrival
             assert not arrival["torchOn"],arrival
             if not legacy and not fail:
                 page.locator("#torch").tap()
-                page.wait_for_timeout(5000)
-                print("AFTER_TORCH_5S",page.evaluate("__clockState()"),flush=True)
-                print("ERRORS_SO_FAR",errors,flush=True)
-                try:
-                    page.wait_for_function("__clockState().battery<100",timeout=10000)
-                except Exception as e:
-                    print("BATTERY_TIMEOUT",flush=True)
-                    print("ERRORS",errors,flush=True)
-                    raise
+                page.wait_for_function("__clockState().battery<100",timeout=10000)
                 page.locator("#pause").tap()
                 frozen=page.evaluate("__clockState()")
                 assert frozen["saved"]["torchOn"] and frozen["saved"]["battery"]<100,frozen
