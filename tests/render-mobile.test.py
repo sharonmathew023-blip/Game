@@ -367,6 +367,36 @@ window.__daylightScene=(phase)=>{
 };
 // Deterministic health regression: actual damage, active-play recovery,
 // pause/resume and real HUD/inventory/report rendering. No hooks ship.
+window.__stealthScene=kind=>{
+  window.__freeze=true;__hotfixReset();preset(0);homeCompleted=true;timeMode='story';
+  const sunset=kind==='sunset',glass=kind==='glass',alert=kind==='alert';
+  storyClock=createStoryClock({version:1,tick:sunset?12100:15800,stage:'explore'});
+  storySeconds=20;refreshClimate(performance.now(),true);light(alert);u.torch.value=alert?1:0;
+  noiseProps.reset();stimulus=fieldCue=null;stepDelay=0;enemyWarning=0;
+  $('attackWarn').hidden=true;$('zonePopup').hidden=true;$('hintCard').hidden=true;
+  for(const a of horde){a.hp=0;a.indoor=null;a.mesh.visible=a.shade.visible=false}
+  const a=horde.find(a=>a.kind==='walker');
+  player.set(0,1.53,sunset?-153:glass?-145.5:-149);yaw=sunset?0:Math.PI;pitch=sunset?.29:glass?-.52:-.085;
+  const nav=ensureNavigation();dog.reset(player,nav,yaw);gait.reset();
+  if(!sunset){
+    spawn(a,0,-143);a.navPlaced=nav.clear(0,-143);a.mesh.rotation.y=Math.PI;
+    if(kind==='suspicious'){
+      if(!noiseProps.toss(player,yaw,nav.clear))throw Error('stone blocked');
+      noiseProps.update(.65,player,true);
+    }
+    noiseProps.update(.05,player,true);
+    if(glass)noiseProps.update(.43,player,true);
+    for(let i=0;i<6;i++){
+      assignAttackers(horde,player,0,0,nav.clear);animateWalker(a,.05);
+    }
+  }
+  updateCompanion(.05,0);
+  camera.rotation.set(pitch,yaw,0);street.updateVisibility(player,0,true);
+  fx.dusk(.05,time,storyClock.phase.phase,storyClock.phase.remaining,player,sound);
+  updateTraffic(.05);showAwareness();hud();radarNext=0;drawRadar(performance.now(),noiseProps.pulse);
+  ctx.render(time,0);
+  return {state:a.state,sign:!!a.sign?.visible,focus:a.focus?.z,phase:storyClock.phase.phase,hp,ring:noiseProps.pulse?.kind};
+};
 window.__healthProof=(action)=>{
   window.__freeze=true;
   if(action==='start'){
@@ -875,6 +905,19 @@ def run():
                 dawn_escape=page.evaluate("__buildingProof('medical-store','escape')")
                 assert dawn_escape["exit"] and dawn_escape["before"]==dawn_escape["after"] and dawn_escape["contained"] and dawn_escape["outdoors"]==0,dawn_escape
                 print("PASS three real building stair routes, dog waits below, saved floors and indoor-only sunrise/day attacks",inside,escape,dawn_escape,flush=True)
+                proof_dir=os.environ.get("DZ_STEALTH_SHOTS")
+                for kind in ["sunset","quiet","suspicious","alert","glass"]:
+                    result=page.evaluate(f"__stealthScene('{kind}')")
+                    assert result["hp"]==100,result
+                    if kind=="sunset":assert result["phase"]=="sunset",result
+                    elif kind=="quiet":assert result["state"]=="unaware" and not result["sign"],result
+                    elif kind=="glass":assert result["ring"]=="glass" and result["focus"]==-145,result
+                    else:
+                        assert result["state"]==kind and result["sign"],result
+                        if kind=="suspicious":assert result["ring"]=="stone" and result["focus"]==-139,result
+                    print("PASS dz63",kind,result,flush=True)
+                    if proof_dir and kind!="quiet":
+                        page.screenshot(path=str(Path(proof_dir)/f"dz63-{kind}.jpg"),type="jpeg",quality=92)
                 page.evaluate("window.__freeze=false")
             audit=page.evaluate("window.gpuAudit")
             surfaces=[s for s in audit["programs"] if s["surface"]]
