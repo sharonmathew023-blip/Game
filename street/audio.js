@@ -211,6 +211,19 @@ export function streetAudio(camera,horde,button){
     storyCue(key){if(ac&&clips[key])one(clips[key],.42)},
     trafficAlarm(distance){if(ac)one(clips.alarm,.45*Math.max(0,1-distance/24))},
     trafficBang(distance){if(ac)one(clips.bang,.48*Math.max(0,1-distance/5))},
+    clatter(kind){
+      if(!ac||muted||!enabled)return;
+      if(kind==='glass'||kind==='bottles'){
+        one(clips.glass,.53,kind==='glass'?1.12:.72);one(clips.shell,.24,1.32,.09);
+      }else if(kind==='leaves'){
+        one(clips.glass,.16,.48);one(clips.walk,.24,1.12,.06);
+      }else if(kind==='gate'){
+        one(clips.scrape,.45,.72);one(clips.bang,.44,.8,.21);
+      }else{
+        one(clips.bang,.45,kind==='bucket'?.66:1.18);
+        one(clips.shell,kind==='stone'?.13:.46,kind==='cans'?1.36:.69,.08);
+      }
+    },
     glass(){if(ac)one(clips.glass,.5)},
     click(rate=1){if(ac)one(clips.click,.54,rate)},
     storm(){thunder=.55+Math.random()*.9},

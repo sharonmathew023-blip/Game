@@ -1,3 +1,4 @@
+import {streetSounds} from './sound-spots.js?v=dz63';
 import {observe,strideNoise} from './stealth.js?v=dz63';
 import {roomAt,roomContains,stairFor,onStair,buildingElevation,advanceFloor,indoorActorAllowed} from './buildings.js?v=dz62';
 import {displayHealth,createHealthRecovery} from './health.js?v=dz60';
@@ -306,6 +307,7 @@ function nightStealth(){
   if(lighting==='realtime')return climate.hour>=19.5||climate.hour<4.5;
   return lighting==='night'||storyClock.phase.phase==='night';
 }
+const noiseProps=streetSounds(ctx,sound,emitNoise);
 let stimulus=null,stepDelay=0,noiseNav=null,noiseField=null,fieldCue=null;
 function emitNoise(point,radius,loud=false,kind='step'){
   stimulus={x:point.x,z:point.z,radius:radius*climate.hearing,loud,kind,left:.35};
@@ -852,7 +854,10 @@ function interactTraffic(){
   const target=nearbyLootTarget();if(target){searchBuildingLoot(target);return}
   if(!street.traffic||buildingY>.55)return;
   const item=street.traffic.nearestLoot(player,ensureNavigation().clear);
-  if(!item)return;
+  if(!item){
+    if(mode==='openworld'&&!terrace)noiseProps.toss(player,yaw,ensureNavigation().clear);
+    return;
+  }
   if((item.type==='ammo'&&reserve>=144)||(item.type==='battery'&&battery>=100)){
     $('reward').textContent=item.type==='ammo'?'RESERVE FULL':'TORCH FULL';$('effect').textContent='Leave supplies for later';notice=1.5;return;
   }
@@ -906,11 +911,19 @@ function updateTraffic(real){
   if(!running){btn.hidden=warning.hidden=true;return}
   const status=traffic?traffic.update(real,player,sound,outdoorThreatsAllowed()):null;
   if(shopOpen||buildingY>.55){btn.hidden=warning.hidden=true;return}
-  warning.hidden=!status;if(status)updateLabel('trafficWarning',status);
+  const warningText=status||(noiseProps.pulse?noiseProps.pulse.kind.toUpperCase()+' · NOISE':'');
+  warning.hidden=!warningText;if(warningText)updateLabel('trafficWarning',warningText);
   const loot=nearbyLootTarget();
   const item=traffic?traffic.nearestLoot(player,ensureNavigation().clear):null;
   const next=nextWeapon(collected),near=pickupInReach(player,next,ensureNavigation().clear);
-  btn.hidden=!loot&&!item&&!near;
+  const throwReady=mode==='openworld'&&!terrace&&!loot&&!item&&!near;
+  btn.hidden=!loot&&!item&&!near&&!throwReady;
+  if(throwReady){
+    btn.setAttribute('aria-label','Throw stone (E)');
+    updateLabel('trafficLootLabel','STONE');
+    updateLabel('trafficLootAction',noiseProps.wait>0?Math.ceil(noiseProps.wait)+'s':'THROW');
+    return;
+  }
   btn.setAttribute('aria-label',loot?(loot.searched?'Empty container: ':'Search building: ')+loot.room.name:near?'Pick up '+next.name:'Pick up vehicle loot');
   if(near){updateLabel('trafficLootLabel',next.name);updateLabel('trafficLootAction','PICK UP')}
   else if(loot){updateLabel('trafficLootLabel',loot.searched?'EMPTY':'SEARCH');updateLabel('trafficLootAction',loot.room.name.toUpperCase())}
@@ -957,7 +970,7 @@ function reset(){
   // A menu preview actor is never part of the playable population.
   for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
   if(!started&&!checkpoint)spawn(horde[0],0,-144);
-  stimulus=fieldCue=null;stepDelay=0;spawnWait=.25;noise=swing=shoveTime=0;unstuck.reset();melee.reset();encounters.reset();jump.reset();lowerBody.reset();jumpQueued=false;lean=enemyWarning=0;for(const a of acid){a.left=0;a.mesh.visible=false}
+  noiseProps.reset();stimulus=fieldCue=null;stepDelay=0;spawnWait=.25;noise=swing=shoveTime=0;unstuck.reset();melee.reset();encounters.reset();jump.reset();lowerBody.reset();jumpQueued=false;lean=enemyWarning=0;for(const a of acid){a.left=0;a.mesh.visible=false}
   const legacy=checkpoint&&!Array.isArray(checkpoint.collected)&&Math.hypot(player.x-stand.x,player.z-stand.z)>22;
   collected=Array.isArray(checkpoint?.collected)?checkpoint.collected.filter(id=>STORY_WEAPONS.some(w=>w.id===id)):legacy?['iron-rod']:[];
   equipped=collected.includes(checkpoint?.equipped)?checkpoint.equipped:legacy?'iron-rod':null;
@@ -1930,7 +1943,7 @@ function updateLabel(id,value){
 function radarOffset(dx,dz,c,s){
   return [dx*c-dz*s,dx*s+dz*c];
 }
-function drawRadar(now){
+function drawRadar(now,pulse=null){
   if(!radarEnabled||!radarCtx||now<radarNext)return;
   radarNext=now+100; // 10 Hz, no WebGL pass or per-enemy DOM elements.
   const g=radarCtx,C=96,R=86,range=30;
@@ -1944,6 +1957,11 @@ function drawRadar(now){
   g.moveTo(C,C-R);g.lineTo(C,C+R);
   g.lineWidth=1;g.strokeStyle='rgba(142,224,198,.3)';g.stroke();
   const c=Math.cos(camera.rotation.y),s=Math.sin(camera.rotation.y);
+  if(pulse){
+    const [dx,dz]=radarOffset(pulse.x-player.x,pulse.z-player.z,c,s);
+    g.beginPath();g.arc(C+dx*R/range,C+dz*R/range,5+pulse.age*14,0,Math.PI*2);
+    g.lineWidth=2;g.strokeStyle='#ffc066';g.stroke();
+  }
   for(const a of horde){
     if(a.hp<=0||!a.mesh.visible)continue;
     const dx=a.mesh.position.x-player.x,dz=a.mesh.position.z-player.z;
@@ -2155,6 +2173,7 @@ function frame(now){
         boatEngineOn=true;
       }else boatEngineOn=false;
       sound.setEngine(boatEngineOn);
+      noiseProps.update(active,player,buildingY<.55&&!terrace&&!landing.height,street.traffic?.active?.at(-1));
       updateHearing(active,now,speed,crouch,hypot(x,z),sprint);
       hearingActivity.noise=noise;hearingActivity.speed=speed;hearingActivity.crouching=stance>.5;
       populateWorld(active);
@@ -2262,7 +2281,7 @@ function frame(now){
     $('stamina').style.transform='scaleX('+stamina+')';
     $('stamina').classList.toggle('tired',tired);
     $('reticle').style.setProperty('--bloom',String(1+min(1.2,radius*13)));
-    hud();drawRadar(now);
+    hud();drawRadar(now,noiseProps.pulse);
   }
   window.__dzStats=()=>{const stats=countScene(ctx.scene,street,horde);return {...stats,ok:entityHealth(stats)}};
   renderFrame(time,elapsed);
