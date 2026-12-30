@@ -796,7 +796,8 @@ def run():
             assert not arrival["torchOn"],arrival
             if not legacy and not fail:
                 page.locator("#torch").tap()
-                print("AFTER_TORCH",page.evaluate("({hidden:document.hidden,vs:document.visibilityState,battery:__clockState().battery,torchOn:__clockState().torchOn,running:running,started:started})"),flush=True)
+                page.wait_for_timeout(5000)
+                print("AFTER_TORCH_5S",page.evaluate("({hidden:document.hidden,vs:document.visibilityState,battery:__clockState().battery,torchOn:__clockState().torchOn})"),flush=True)
                 page.wait_for_function("__clockState().battery<100",timeout=10000)
                 page.locator("#pause").tap()
                 frozen=page.evaluate("__clockState()")
