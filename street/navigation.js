@@ -210,7 +210,55 @@ export function createNavigation(bounds,obstacles,{step=.25,clearance=.26,refres
     }
   }
   const field=createField(goalSteps);
-  return {cols,rows,total,blocked,links,cell,xAt,zAt,clear,place,move,
+  // Lazy shared scratch space. One search per simulation frame, then each
+  // listener retains its own furthest safe waypoint, even after a new noise.
+  let work,lastFrame=-1;
+  const shifts=[1,-1,cols,-cols,cols+1,-cols-1,cols-1,1-cols];
+  function waypoint(a,p,end,frame){
+    const w=a.waypoint??={x:0,z:0,until:-1};
+    const goal=nearest(end.x,end.z,true);
+    if(goal<0)return null;
+    if(w.goal===goal&&w.until>frame&&Math.hypot(p.x-w.x,p.z-w.z)>.14&&clear(p.x,p.z,w.x,w.z))return w;
+    if(lastFrame===frame)return null;
+    lastFrame=frame;
+    const start=nearest(p.x,p.z,true);
+    if(start<0)return null;
+    work??={heap:new Int32Array(4097),parent:new Int32Array(total),cost:new Uint16Array(total),seen:new Uint32Array(total),priority:new Float32Array(total),id:0};
+    const {heap,parent,cost,seen,priority}=work,id=++work.id;
+    let n=1;
+    heap[1]=start;cost[start]=0;seen[start]=id;parent[start]=-1;
+    for(let budget=3000;n&&budget--;){
+      const i=heap[1],tail=heap[n--];
+      if(i===goal){
+        let k=i;
+        while(k!==start&&!clear(p.x,p.z,xAt(k),zAt(k)))k=parent[k];
+        w.x=xAt(k);w.z=zAt(k);w.goal=goal;w.until=frame+.85;
+        return w;
+      }
+      let j=1;
+      while(2*j<=n){
+        let k=2*j;
+        if(k<n&&priority[heap[k+1]]<priority[heap[k]])k++;
+        if(priority[tail]<=priority[heap[k]])break;
+        heap[j]=heap[k];j=k;
+      }
+      heap[j]=tail;
+      for(let b=0;b<8;b++){
+        if(!(links[i]&(1<<b)))continue;
+        const k=i+shifts[b],g=cost[i]+(b<4?10:14);
+        if(seen[k]===id&&cost[k]<=g)continue;
+        if(n===4096)return null;
+        seen[k]=id;parent[k]=i;cost[k]=g;
+        const dx=Math.abs(k%cols-goal%cols),dz=Math.abs(Math.floor(k/cols)-Math.floor(goal/cols));
+        priority[k]=g+10*Math.max(dx,dz)+4*Math.min(dx,dz);
+        j=++n;
+        while(j>1&&priority[heap[j>>1]]>priority[k]){heap[j]=heap[j>>1];j>>=1}
+        heap[j]=k;
+      }
+    }
+    return null;
+  }
+  return {waypoint,cols,rows,total,blocked,links,cell,xAt,zAt,clear,place,move,
     update:field.update,target:field.target,resetGoal:field.resetGoal,distance:field.distance,
     forkGoal:maxSteps=>createField(maxSteps),
     get goal(){return field.goal},get building(){return field.building},get builds(){return field.builds}};

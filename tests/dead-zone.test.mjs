@@ -2153,3 +2153,28 @@ test('street sounds trigger once per crossing, stone lands at a clear point and 
   props.update(.1,{x:0,z:-154},true,{point:{x:2,z:-68}});
   assert.deepEqual(events.at(-1),{kind:'alarm',x:2,z:-68});
 });
+
+test('stone redirects a lit pursuit despite footsteps until contact or timeout',async()=>{
+  const {observe}=await import('../street/stealth.js');
+  const a={mesh:{position:{x:0,z:0}}},p={x:0,z:5},stone={kind:'stone',x:-6,z:1,radius:20};
+  assert.ok(observe(a,.05,5,true,true,p,null));
+  for(let i=0;i<70;i++){
+    assert.equal(observe(a,.05,5,true,true,p,i?{kind:'step',...p,radius:18}:stone),false);
+    assert.equal(a.focus,stone);assert.equal(a.state,'suspicious');
+  }
+  assert.ok(observe(a,1,5,true,true,p,null));
+  observe(a,.05,5,true,true,p,{...stone});
+  assert.ok(observe(a,.05,1,true,false,p,null));
+});
+
+test('independent stone waypoint routes around parked car with swept clearance',()=>{
+  const nav=createNavigation(navBounds,[{x:0,z:0,w:2,d:4,yaw:.25}]);
+  const a={},p={x:0,z:5},goal={x:0,z:-5};
+  for(let i=0;i<140;i++){
+    const q=nav.clear(p.x,p.z,0,-5)?goal:nav.waypoint(a,p,goal,i/20);
+    assert.ok(q);assert.ok(nav.clear(p.x,p.z,q.x,q.z));
+    const dx=q.x-p.x,dz=q.z-p.z,f=.12/Math.max(.12,Math.hypot(dx,dz));
+    nav.move(p,dx*f,dz*f);
+  }
+  assert.ok(Math.hypot(p.x,p.z+5)<.2);
+});

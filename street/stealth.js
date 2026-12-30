@@ -9,6 +9,12 @@ export function observe(a,dt,d,clear,light,player,cue){
   const contact=clear&&d<=1.5,visible=clear&&light&&d<=21;
   const heard=cue&&cue!==a.heard&&Math.hypot(p.x-cue.x,p.z-cue.z)<=cue.radius;
   if(heard)a.heard=cue;
+  // Give the impact time to pull a pursuer away, even with a lit torch.
+  // Actual contact or gunfire still trumps a distraction.
+  a.lured=Math.max(0,(a.lured||0)-dt);
+  if(heard&&cue.kind==='stone'){a.lured=4;a.focus=cue;a.memory=8;a.state='suspicious'}
+  if(contact||heard&&cue.kind==='shot')a.lured=0;
+  if(a.lured>0)return false;
   if(contact||visible){
     a.state='alert';a.memory=5;a.focus={x:player.x,z:player.z};
     return true;

@@ -1,5 +1,5 @@
 import {streetSounds} from './sound-spots.js?v=dz63';
-import {observe,strideNoise} from './stealth.js?v=dz63';
+import {observe,strideNoise} from './stealth.js?v=dz64';
 import {roomAt,roomContains,stairFor,onStair,buildingElevation,advanceFloor,indoorActorAllowed} from './buildings.js?v=dz62';
 import {displayHealth,createHealthRecovery} from './health.js?v=dz60';
 import {opening,objective,start as stand} from './opening.js?v=dz6';
@@ -7,7 +7,7 @@ import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
 import {rendererFor} from './renderer.js?v=dz62';
 import {KERALA,AREA_ORDER,buildArea} from './kerala.js?v=dz62';
-import {createNavigation} from './navigation.js?v=dz4';
+import {createNavigation} from './navigation.js?v=dz64';
 import {createUnstuck,createMelee,assignAttackers,mayAttack,stopRadius,WAIT_RADIUS,separateCrowd} from './gameplay.js?v=dz63';
 import {zoneAt} from './open-world.js?v=dz62';
 import {LOOT} from './traffic.js?v=dz59';
@@ -308,26 +308,17 @@ function nightStealth(){
   return lighting==='night'||storyClock.phase.phase==='night';
 }
 const noiseProps=streetSounds(ctx,sound,emitNoise);
-let stimulus=null,stepDelay=0,noiseNav=null,noiseField=null,fieldCue=null;
+let stimulus=null,stepDelay=0,fieldCue=null;
 function emitNoise(point,radius,loud=false,kind='step'){
+  if(stimulus?.kind==='stone'&&kind!=='shot'&&kind!=='stone')return;
   stimulus={x:point.x,z:point.z,radius:radius*climate.hearing,loud,kind,left:.35};
-}
-function noiseTarget(p,goal,direct){
-  if(direct)return goal;
-  // All listeners of a single event share a bounded, lazy flow field.
-  if(goal!==fieldCue)return null;
-  return noiseField?.target(p,goal,false);
 }
 function updateHearing(dt,now,speed,crouch,tilt,sprint){
   if(stimulus&&(stimulus.left-=dt)<=0)stimulus=null;
   stepDelay=Math.max(0,stepDelay-dt);
   const radius=strideNoise(speed,crouch,tilt,sprint);
   if(radius&&!stepDelay&&!stimulus){emitNoise(player,radius,sprint);stepDelay=sprint?.36:.55}
-  if(navigation!==noiseNav){noiseNav=navigation;noiseField=fieldCue=null}
-  if(stimulus)fieldCue=stimulus;
-  if(fieldCue&&horde.some(a=>a.hp>0&&a.focus===fieldCue&&!navigation.clear(a.mesh.position.x,a.mesh.position.z,fieldCue.x,fieldCue.z))){
-    noiseField??=navigation.forkGoal(95);noiseField.update(fieldCue,now,2200);
-  }
+
 }
 let hearingActivity={noise:0,speed:0,crouching:false};
 function refreshClimate(now,force=false,cinematic=false){
@@ -722,7 +713,7 @@ function spawn(a,x,z,route='street'){
   const shape=a.bodyScale||{x:1,y:1,z:1};
   a.mesh.scale.set(a.scale*shape.x,a.scale*shape.y,a.scale*shape.z);
   a.snarled=false;a.alertLeft=0;a.attackSlot=false;a.shoved=0;
-  a.state='unaware';a.memory=0;a.focus=a.heard=null;
+  a.lured=0;a.state='unaware';a.memory=0;a.focus=a.heard=null;
   a.hp=Math.ceil(profile.hp*type.hp);a.bite=type.damage;a.cool=0;a.flinch=0;a.fall=0;
   a.speed=profile.speed*type.speed*(.88+Math.random()*.27+min(.82,kills*.018));
 }
@@ -1849,14 +1840,14 @@ function animateWalker(a,dt){
   if(stealth){
     confirmed=observe(a,dt,d,direct,torchOn,player,stimulus);
     a.alertLeft=0;
-    if(car&&!confirmed){a.focus=car.point;a.state='suspicious';a.memory=5}
+    if(car&&!confirmed&&!a.lured){a.focus=car.point;a.state='suspicious';a.memory=5}
   }else if(running){
-    a.state='unaware';a.memory=0;a.focus=a.heard=null;
+    a.lured=0;a.state='unaware';a.memory=0;a.focus=a.heard=null;
     if(detectsPlayer(climate,d,direct,hearingActivity))a.alertLeft=Math.max(a.alertLeft||0,9);
     else a.alertLeft=Math.max(0,(a.alertLeft||0)-dt);
   }
   const investigate=stealth&&!confirmed;
-  const lure=stealth&&confirmed?null:car;
+  const lure=stealth&&(confirmed||a.lured)?null:car;
   const goal=lure?.point||(investigate?a.focus:player);
   const alerted=stealth?!!goal:mode!=='openworld'||a.alertLeft>0||!!lure;
   const goalDirect=goal&&navigation.clear(p.x,p.z,goal.x,goal.z);
@@ -1865,7 +1856,7 @@ function animateWalker(a,dt){
   let heading=!goal?oldYaw:Math.atan2(goal.x-p.x,goal.z-p.z);
   if(a.wind&&a.attackTarget)heading=Math.atan2(a.attackTarget.x-p.x,a.attackTarget.z-p.z);
   else if(running&&alerted&&a.navPlaced&&buildingY<.55&&!terrace&&!safeWorld(player.x,player.z)&&!a.shoved&&(goalDistance>stop||(!goalDirect&&goalDistance>1.05))){
-    const target=lure?(goalDirect?goal:lure.field?.target(p,goal,false)):investigate?noiseTarget(p,goal,goalDirect):navigation.target(p,player,direct);
+    const target=lure?(goalDirect?goal:lure.field?.target(p,goal,false)):investigate?(goalDirect?goal:navigation.waypoint(a,p,goal,time)):navigation.target(p,player,direct);
     if(target){
       const dx=target.x-p.x,dz=target.z-p.z,l=hypot(dx,dz);
       if(l>.001){
