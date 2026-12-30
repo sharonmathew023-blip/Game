@@ -1,3 +1,4 @@
+import {displayHealth,createHealthRecovery} from './health.js?v=dz60';
 import {opening,objective,start as stand} from './opening.js?v=dz6';
 import * as T from '../vendor/three.module.min.js';
 import {v,clamp,sin,cos,hypot,min,max} from './geometry.js?v=dz6';
@@ -15,7 +16,7 @@ import {movement,legs} from './body.js?v=dz4';
 import {storm} from './storm.js?v=dz9';
 import {effects} from './effects.js?v=dz57';
 import {armory} from './weapon.js?v=dz57';
-import {scopeFor,nextScopeMode,inventoryWeapons,inventoryItems} from './arsenal.js?v=dz57';
+import {scopeFor,nextScopeMode,inventoryWeapons,inventoryItems} from './arsenal.js?v=dz60';
 import {createGuide} from './guide.js?v=dz57';
 import {spread,refillMagazine} from './ballistics.js';
 import {entry,profiles,worldPopulation,localEntry,hiddenFromPlayer,encounterDirector,outdoorThreats,shelterEntry} from './spawns.js?v=dz59';
@@ -41,7 +42,7 @@ import {countScene,entityHealth} from './scene-check.js?v=dz1';
 import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode,clockHour} from './climate.js?v=dz59';
 import {createStoryClock,countdown,cleanBattery,stepBattery} from './story-clock.js?v=dz1';
 import {validateHeroName} from './name-entry.js?v=dz1';
-import {newAttempt,recordVisit,recordGoal,recordKillType,fatalCause,reachedHome,buildReport,saveBestScore,durationLabel,distanceLabel,resultText,drawSurvivalCard} from './survival-report.js?v=dz2';
+import {newAttempt,recordVisit,recordGoal,recordKillType,fatalCause,reachedHome,buildReport,saveBestScore,durationLabel,distanceLabel,resultText,drawSurvivalCard} from './survival-report.js?v=dz60';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const statusEl=$('status');
@@ -165,6 +166,7 @@ const gait=movement(velocity),lowerBody=legs(ctx),jump=createJump(),encounters=e
 let jumpQueued=false,lean=0,enemyWarning=0;
 const acid=Array.from({length:3},()=>{const mesh=new T.Mesh(new T.SphereGeometry(.13,8,6),new T.MeshBasicMaterial({color:0x9be458}));mesh.visible=false;ctx.scene.add(mesh);return {mesh,left:0}});
 let fromX=0,fromZ=0,damageTimer=0;
+const healthRecovery=createHealthRecovery();
 let running=false,started=false,kit,hp,kills,ammo,reload,fireDelay,hit,yaw,pitch,step,aim,deadTime;
 let time=0,last=performance.now(),notice=0,headshots=0,hitType='',headshotPop=0,shakeAmt=0,shakeOn=true;
 let gunId='rifle',stats,ammoState={},scopeMode='normal',guideField=null,guideNav=null,terrace=null,terraceY=0,beaconCool=0,contactedRefugees=[],boatEngineOn=false,boatWake=false;
@@ -669,7 +671,7 @@ function interactTraffic(){
   const type=street.traffic.collect(item);if(!type)return;
   let message;
   if(type==='ammo'){const gain=Math.min(LOOT.ammo.amount,144-reserve);reserve+=gain;message='+'+gain+' reserve rounds';if(!ammo)refill()}
-  else if(type==='bandage'){const gain=Math.min(LOOT.bandage.amount,100-hp);hp+=gain;message='+'+gain+' HP'}
+  else if(type==='bandage'){const gain=Math.min(LOOT.bandage.amount,100-hp);hp+=gain;message='+'+displayHealth(gain)+' HP'}
   else if(type==='battery'){battery=100;message='Torch battery full'}
   else{petrolCans++;message='Carried petrol cans: '+petrolCans}
   $('reward').textContent='VEHICLE LOOT';$('effect').textContent=message;notice=1.8;
@@ -748,7 +750,7 @@ function reset(){
   }
   for(const f of floaters){f.life=0;f.el.style.opacity='0'}
   reserve=72;kick=drift=heat=0;gait.reset();stance=damageTimer=0;light(false);
-  kit=loadout();hp=100;ammoState={};
+  kit=loadout();hp=100;healthRecovery.reset();ammoState={};
   selectGun(mode==='level'&&chosen?LEVEL_GUNS[(chosen.id-1)%6]:'rifle',true);
   battery=cleanBattery(checkpoint?.battery);light(checkpoint?.torchOn===true);lowFpsStreak=0;ctx.gunScene.visible=false;ammo=reserve=0;yaw=checkpoint?.yaw??Math.PI;
   headshots=notice=headshotPop=shakeAmt=slowTimer=0;pitch=-.035;
@@ -925,7 +927,7 @@ function openExtras(){renderExtras();$('extras').hidden=false}
 function closeExtras(){$('extras').hidden=true}
 function showSurvivalReport(result,ending=null){
   if(reportOpen)return;
-  const report=buildReport(attempt,{name:hero.name,location:zoneAt(player.x,player.z)?.name||areaLabel(),score,shots,hitShots,headshots},result,ending);
+  const report=buildReport(attempt,{name:hero.name,location:zoneAt(player.x,player.z)?.name||areaLabel(),score,shots,hitShots,headshots,hp},result,ending);
   const record=saveBestScore(localStorage,report.score,sessionStoryBest);sessionStoryBest=record.best;
   survivalResult={...report,...record};
   const r=survivalResult,el=$('survivalReport');
@@ -934,7 +936,7 @@ function showSurvivalReport(result,ending=null){
   document.body.classList.add('reporting');document.body.classList.remove('playing');
   $('death').hidden=$('complete').hidden=true;
   updateLabel('report-title',r.title);updateLabel('report-ml',r.malayalam);updateLabel('report-cause',r.reason);
-  updateLabel('report-player',r.name+' · '+r.location);
+  updateLabel('report-player',r.name+' · '+r.location+' · HP '+r.health+'%');
   updateLabel('report-score',r.score.toLocaleString('en-IN'));updateLabel('report-rank',r.rank);
   updateLabel('report-best',r.best.toLocaleString('en-IN'));$('report-record').hidden=!r.record;
   updateLabel('report-points',r.combatScore+' combat + '+r.explorePoints+' exploration + '+r.goalPoints+' objectives');
@@ -1256,7 +1258,8 @@ function play(on,mouse=false){
   if(film||reportOpen||on&&levelDone)return;
   if(on&&(!started||!hp)){reset()}
   if(on&&!started){for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}spawnWait=.15}
-  running=on;started=true;
+  // Discard time spent between the pause/resume event and the previous frame.
+  last=performance.now();running=on;started=true;
   if(on){dog.root.visible=true;equipment.root.visible=true;if(mode==='openworld')recordVisit(attempt,zoneAt(player.x,player.z)?.id)}
   else {$('attackWarn').hidden=true;$('dogWarn').hidden=true;$('weaponGuide').hidden=true;$('scope').hidden=true;$('beacon').hidden=true;$('terrace').hidden=true;$('scopeBtn').hidden=true;$('inventory').hidden=true;boatEngineOn=false;sound.setEngine(false)}
   document.body.classList.toggle('started',started);
@@ -1379,7 +1382,9 @@ function registerKill(a,head){
     $('effect').textContent=upgrade.effect;
     notice=2.5;
   }
-  hp=min(100,hp+kit.heal+(Math.random()<.18?15:0));
+  // Story recovery should not jump by a random 15 HP on a kill.
+  // Preserve the old ranked-mode Field medic and kill bonus.
+  if(mode!=='openworld')hp=min(100,hp+kit.heal+(Math.random()<.18?15:0));
   progress();
 }
 
@@ -1480,7 +1485,7 @@ function destroyBarrel(barrel){
   for(const a of victims)registerKill(a,false);
   const pd=hypot(player.x-origin.x,player.z-origin.z);
   if(pd<3.5&&hp>0){
-    const before=hp;hp=takeDamage(kit,hp,Math.round(22*(1-pd/4)));hpLost+=before-hp;fatalCause(attempt,'barrel',null,before,hp);deadTime=.3;
+    const before=hp;hp=takeDamage(kit,hp,Math.round(22*(1-pd/4)));hpLost+=before-hp;healthRecovery.hit();fatalCause(attempt,'barrel',null,before,hp);deadTime=.3;
     sound.hurt();u.wound.value=1;shakeAmt=min(1,shakeAmt+.5);
   }
   for(const other of street.barrels)
@@ -1601,7 +1606,7 @@ function meleeHit(){
 function enemyDamage(a){
   if(!running||hp<=0||deadTime||terrace||!outdoorThreatsAllowed()||safeWorld(player.x,player.z))return;
   const p=a.mesh.position;fromX=p.x;fromZ=p.z;damageTimer=1.05;
-  const before=hp;hp=takeDamage(kit,hp,Math.round((a.crawl&&a.kind!=='crawler'?7:profiles[a.kind].damage)*a.bite));hpLost+=before-hp;
+  const before=hp;hp=takeDamage(kit,hp,Math.round((a.crawl&&a.kind!=='crawler'?7:profiles[a.kind].damage)*a.bite));hpLost+=before-hp;healthRecovery.hit();
   fatalCause(attempt,'infected',a.kind,before,hp,a.crawl);deadTime=.58;
   if(a.kind==='tank'||a.kind==='boss'){
     const dx=player.x-p.x,dz=player.z-p.z,d=Math.max(.001,hypot(dx,dz));navigation.move(player,dx/d*.65,dz/d*.65);
@@ -1748,7 +1753,7 @@ function hud(){
   else if(mode==='openworld'){updateLabel('next',clockText()+' · '+clockLabel(storyClock.phase.hour));updateLabel('objective',homeCompleted?(storyClock.stage==='home-night'?'Veedu · Survive the night':'Veedu reached · Explore freely'):objective+' · '+formatDistance(objectiveDistance(player,OBJECTIVE)))}
   else updateLabel('objective','ENDLESS · BEST WAVE '+(best.wave||'—'));
   if(hintCard&&!$('hintCard').hidden)updateLabel('hintDist',formatDistance(hintDistance(player,hintCard)));
-  updateLabel('hp',hp);
+  updateLabel('hp',displayHealth(hp));
   $('health').style.transform='scaleX('+hp/100+')';
   $('vitals').classList.toggle('critical',hp<=30);
   updateLabel('armor',(kit.armor?'+'+kit.armor+' ARMOR · ':'')+'LIGHT '+Math.ceil(battery)+'% '+(battery<=20?'LOW':torchOn?'ON':'OFF'));
@@ -1775,6 +1780,10 @@ function updateWorldZone(real){
   }
 }
 let fpsCount=0,fpsTime=0;
+// Real foreground play time: independent of animation slow-mo or frame cap.
+function stepPlayerRecovery(seconds){
+  if(running&&!reportOpen&&!levelDone&&!film&&!document.hidden)hp=healthRecovery.step(hp,seconds);
+}
 function frame(now){
   // Keep the last frame as the report backdrop; no sim, GPU work or clock ticks.
   if(reportOpen){last=now;requestAnimationFrame(frame);return}
@@ -1848,7 +1857,7 @@ function frame(now){
   player.y=1.53-.51*stance+landing.height-landing.compression+(reduceMotion?0:.024*stride*sin(step))+terraceY;
   lean+=(clamp(-dx*2,-.065,.065)*stride-lean)*ease(active,8);
   damageTimer=max(0,damageTimer-active);
-  if(running&&hp>0&&hp<100&&damageTimer<=0)hp=min(100,hp+active*1.2);
+  stepPlayerRecovery(elapsed);
   lowerBody(player,yaw,pitch,step,stride,stance,{dt:active,speed,strideLength,...landing});
   u.wound.value=max(0,u.wound.value-dt*2.5);
   u.flash.value=max(0,u.flash.value-dt*18);

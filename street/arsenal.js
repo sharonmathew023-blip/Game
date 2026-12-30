@@ -1,4 +1,5 @@
 // Inventory and scope data. Pure helpers so the UI and tests share one source.
+import {displayHealth} from './health.js?v=dz60';
 import {GUNS} from './guns.js?v=dz56';
 
 export const WEAPON_ORDER=['iron-rod','pistol','shotgun','rifle','sniper','flamegun','shockwave'];
@@ -40,7 +41,7 @@ export function inventoryWeapons({collected=[],equipped=null}){
 export function inventoryItems({ammo=0,reserve=0,hp=100,battery=0,petrol=0}={}){
   return [
     {id:'ammo',label:'AMMO',value:ammo+' / '+reserve},
-    {id:'health',label:'HEALTH',value:Math.round(hp)+'%'},
+    {id:'health',label:'HEALTH',value:displayHealth(hp)+'%'},
     {id:'torch',label:'TORCH BATTERY',value:Math.round(battery)+'%'},
     {id:'petrol',label:'PETROL CANS',value:String(petrol)}
   ];

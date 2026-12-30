@@ -1125,7 +1125,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v34'/);
+  assert.match(sw,/const VERSION='dz-v35'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1136,11 +1136,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz59',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz60',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz59'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz60'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1561,7 +1561,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz59</,'menu must show build version v dz59');
+  assert.match(html,/id="buildVer"[^>]*>v dz60</,'menu must show build version v dz60');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -1926,4 +1926,41 @@ test('torch responds immediately and ignores a delayed compatibility click on sl
   torch.onpointerdown(touch);assert.equal(toggles,3,'second thumb does not need click');
   torch.onpointerdown({pointerType:'mouse'});torch.onclick({pointerType:'mouse',detail:1});assert.equal(toggles,4);
   torch.onkeydown({key:'Enter'});torch.onclick({detail:0});assert.equal(toggles,5);
+});
+
+test('health uses ceil everywhere, never reports 0 while alive, and clamps the display',async()=>{
+  const {displayHealth}=await import('../street/health.js');
+  const {inventoryItems}=await import('../street/arsenal.js');
+  const R=await import('../street/survival-report.js');
+  for(const [hp,shown] of [[0,0],[.0001,1],[.5,1],[98.0000000007,99],[98,98],[99.99,100],[100,100],[101,100]]){
+    assert.equal(displayHealth(hp),shown);
+    assert.equal(inventoryItems({hp}).find(i=>i.id==='health').value,shown+'%');
+    const report=R.buildReport(R.newAttempt(),{hp},'home');
+    assert.equal(report.health,shown);
+    assert.match(R.resultText({...report,best:0}),new RegExp('HP '+shown+'%'));
+  }
+});
+
+test('health recovery waits eight active seconds and restores exactly 1 HP per second at any frame rate',async()=>{
+  const {createHealthRecovery}=await import('../street/health.js');
+  for(const rate of [15,30,60,144]){
+    const recovery=createHealthRecovery();let hp=60;
+    recovery.hit();
+    for(let i=0;i<8*rate;i++){hp=recovery.step(hp,1/rate);assert.equal(hp,60)}
+    for(let i=0;i<10*rate;i++)hp=recovery.step(hp,1/rate);
+    assert.equal(hp,70,'frame rate '+rate);
+    recovery.hit();
+    hp=recovery.step(hp,6);
+    assert.equal(hp,70);
+    // Another hit restarts the full wait, preserving attack damage.
+    hp-=12;recovery.hit();
+    assert.equal(recovery.step(hp,8),58);
+    hp=recovery.step(hp,1);assert.equal(hp,59);
+    hp=recovery.step(hp,1000);assert.equal(hp,100);
+    assert.equal(recovery.step(0,1000),0,'cannot resurrect');
+  }
+  const recovery=createHealthRecovery();recovery.hit();
+  assert.equal(recovery.step(80,8.5),80);
+  assert.equal(recovery.step(80,.5),81);
+  recovery.reset();assert.equal(recovery.step(80,1),81);
 });

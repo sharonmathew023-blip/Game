@@ -364,6 +364,63 @@ window.__daylightScene=(phase)=>{
   hud();drawRadar(performance.now()+1000);ctx.render(time,0);
   return {phase:storyClock.phase.phase,x:player.x,z:player.z,yaw,origin,alive:horde.filter(b=>b.hp>0).length,hp,warning:enemyWarning};
 };
+// Deterministic health regression: actual damage, active-play recovery,
+// pause/resume and real HUD/inventory/report rendering. No hooks ship.
+window.__healthProof=(action)=>{
+  window.__freeze=true;
+  if(action==='start'){
+    __hotfixReset();kit=loadout();healthRecovery.reset();deadTime=0;terrace=null;
+    storyClock=createStoryClock({version:1,tick:12090,stage:'explore'});timeMode='story';homeCompleted=true;
+    player.set(0,1.53,-145);yaw=Math.PI/2;pitch=0;
+    camera.rotation.set(pitch,yaw,0);refreshClimate(performance.now(),true);light(false);
+    for(const b of horde){b.hp=0;b.mesh.visible=b.shade.visible=false}
+    const a=horde.find(b=>b.kind==='walker');
+    spawn(a,-1.2,-145);enemyDamage(a);
+    a.hp=0;a.mesh.visible=a.shade.visible=false;
+  }else if(action==='wait'){
+    for(let i=0;i<480;i++)stepPlayerRecovery(1/60);
+  }else if(action==='pause'){
+    play(false);for(let i=0;i<300;i++)stepPlayerRecovery(1/30);
+    play(true);
+  }else if(action==='heal'){
+    for(let i=0;i<300;i++)stepPlayerRecovery(1/30);
+  }else if(action==='bag'){
+    openInventory();
+  }else if(action==='restart'){
+    closeInventory();
+    const a=horde.find(b=>b.kind==='walker');
+    spawn(a,-1.2,-145);deadTime=0;enemyDamage(a);const first=hp;
+    for(let i=0;i<180;i++)stepPlayerRecovery(1/30);
+    deadTime=0;enemyDamage(a);const second=hp;
+    a.hp=0;a.mesh.visible=a.shade.visible=false;
+    for(let i=0;i<240;i++)stepPlayerRecovery(1/30);
+    const waiting=hp;
+    stepPlayerRecovery(1);
+    return {first,second,waiting,healed:hp};
+  }else if(action==='barrel'){
+    const barrel=street.barrels.find(b=>b.alive);
+    player.set(barrel.mesh.position.x+1,1.53,barrel.mesh.position.z);
+    const before=hp;destroyBarrel(barrel);const hit=hp;
+    stepPlayerRecovery(8);const waiting=hp;
+    stepPlayerRecovery(10);
+    return {before,hit,waiting,healed:hp};
+  }else if(action==='kill'){
+    const a=horde.find(b=>b.kind==='walker');
+    spawn(a,player.x+2,player.z);a.hp=0;
+    const before=hp,random=Math.random;
+    try{Math.random=()=>.1;registerKill(a,false)}finally{Math.random=random}
+    return {before,after:hp};
+  }else if(action==='fraction'){
+    hp=.25;openInventory();
+  }else if(action==='report'){
+    closeInventory();showSurvivalReport('home');
+    return {health:survivalResult.health,text:$('report-player').textContent,share:resultText(survivalResult)};
+  }
+  if(action!=='start'){damageTimer=0;u.wound.value=0;u.flash.value=0}
+  $('zonePopup').hidden=true;$('weaponGuide').hidden=true;$('dogWarn').hidden=true;
+  street.updateVisibility(player,u.quality.value,true);hud();ctx.render(time,0);
+  return {hp,text:$('hp').textContent,bag:[...$('inventoryList').querySelectorAll('.inv-row')].find(el=>el.firstChild?.textContent==='HEALTH')?.lastChild.textContent};
+};
 window.__pixelProbe=kind=>{
   const gl=ctx.renderer.getContext();
   const pixels=()=>{ctx.render(time,0);const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
@@ -664,6 +721,26 @@ def run():
                         page.screenshot(path=str(Path(dest)/f"dz59-{phase}.jpg"),type="jpeg",quality=83,timeout=30000)
                 assert all(abs(v["x"]-proofs[0]["x"])<.01 and abs(v["z"]-proofs[0]["z"])<.01 and abs(v["yaw"]-proofs[0]["yaw"])<.01 for v in proofs),proofs
                 print("PASS same-location sunrise, dusk emergence and night damage",proofs,flush=True)
+                health_dest=os.environ.get("DZ_HEALTH_SHOTS")
+                if health_dest:Path(health_dest).mkdir(parents=True,exist_ok=True)
+                for action,expected in [("start",88),("pause",88),("wait",88),("pause",88),("heal",98),("bag",98)]:
+                    info=page.evaluate(f"__healthProof('{action}')")
+                    assert info["hp"]==expected and info["text"]==str(expected),info
+                    if action=="bag":assert info["bag"]=="98%",info
+                    if health_dest and action in ["start","wait","heal","bag"]:
+                        page.screenshot(path=str(Path(health_dest)/f"dz60-hp-{action}.jpg"),type="jpeg",quality=83,timeout=30000)
+                restart=page.evaluate("__healthProof('restart')")
+                assert restart=={"first":86,"second":74,"waiting":74,"healed":75},restart
+                barrel=page.evaluate("__healthProof('barrel')")
+                assert barrel=={"before":75,"hit":58,"waiting":58,"healed":68},barrel
+                kill=page.evaluate("__healthProof('kill')")
+                assert kill=={"before":68,"after":68},kill
+                fraction=page.evaluate("__healthProof('fraction')")
+                assert fraction=={"hp":.25,"text":"1","bag":"1%"},fraction
+                report=page.evaluate("__healthProof('report')")
+                assert report["health"]==1 and "HP 1%" in report["text"] and "HP 1%" in report["share"],report
+                if health_dest:page.screenshot(path=str(Path(health_dest)/"dz60-hp-report.jpg"),type="jpeg",quality=83,timeout=30000)
+                print("PASS 8s post-hit wait, +10 HP in next 10s, pause, new-hit restart, integer HUD/bag/report",restart,fraction,report["text"],flush=True)
                 page.evaluate("window.__freeze=false")
             audit=page.evaluate("window.gpuAudit")
             surfaces=[s for s in audit["programs"] if s["surface"]]
