@@ -51,7 +51,7 @@ export function mayAttack(a,d,direct){return a.attackSlot&&direct&&d<=ATTACK_RAN
 
 // Separate at every simulation tick, even actors waiting/cooling down. Never
 // turn zombie bodies into static colliders that imprison the player.
-export function separateCrowd(horde,player,nav,dt,safe=()=>false){
+export function separateCrowd(horde,player,nav,dt,safe=()=>false,stealth=false){
   const alive=horde.filter(a=>a.hp>0&&a.navPlaced);
   function nudge(a,dx,dz){
     const p=a.mesh.position,x=p.x,z=p.z;nav.move(p,dx,dz);
@@ -61,7 +61,7 @@ export function separateCrowd(horde,player,nav,dt,safe=()=>false){
     const a=alive[i],p=a.mesh.position;
     let x=p.x-player.x,z=p.z-player.z,d=Math.hypot(x,z);
     if(d<.001){x=Math.cos(i*2.4);z=Math.sin(i*2.4);d=1}
-    const min=standOff(a)??(a.attackSlot?stopRadius(a):WAIT_RADIUS);
+    const min=stealth&&a.state!=='alert'?1.08:standOff(a)??(a.attackSlot?stopRadius(a):WAIT_RADIUS);
     if(Math.hypot(p.x-player.x,p.z-player.z)<min){
       const dist=Math.hypot(p.x-player.x,p.z-player.z),push=Math.min(min-dist,dt*(a.attackSlot?8:4.8));
       nudge(a,x/d*push,z/d*push);

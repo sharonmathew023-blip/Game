@@ -41,6 +41,7 @@ const ASSETS=[
   './street/storm.js',
   './street/effects.js',
   './street/dusk.js',
+  './street/stealth.js',
   './street/weapon.js',
   './street/guns.js',
   './street/upgrades.js',

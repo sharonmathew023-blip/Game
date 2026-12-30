@@ -348,6 +348,7 @@ window.__daylightScene=(phase)=>{
     storyClock=createStoryClock({version:1,tick:23100,stage:'explore'});enforceOutdoorPhase();
   }else if(phase==='night'){
     storyClock=createStoryClock({version:1,tick:16000,stage:'explore'});
+    light(true); // An exposed player remains vulnerable at night.
     for(let i=0;i<260&&hp===100;i++){
       now+=50;time+=dt;deadTime=Math.max(0,deadTime-dt);
       navigate(now);populateWorld(dt);assignAttackers(horde,player,0,0,navigation.clear);

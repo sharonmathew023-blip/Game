@@ -2114,3 +2114,22 @@ test('perched crows depart during the final seconds of sunset, never on kills or
     for(const phase of ['day','sunrise','night'])assert.equal(flight(phase,500,i),null);
   }
 });
+
+test('darkness conceals quiet movement, hearing targets the source and contact still bites',async()=>{
+  const {observe,strideNoise}=await import('../street/stealth.js');
+  assert.equal(strideNoise(1,false,.3,false),0);
+  assert.equal(strideNoise(1.6,true,1,false),0);
+  assert.ok(strideNoise(3,false,1,false)>0);
+  assert.ok(strideNoise(5,false,1,true)>strideNoise(3,false,1,false));
+  const a={mesh:{position:{x:0,z:0}}},p={x:0,z:2};
+  for(let i=0;i<200;i++)assert.equal(observe(a,.05,2,true,false,p,null),false);
+  assert.equal(a.state,'unaware');
+  const glass={x:4,z:3,radius:12};
+  assert.equal(observe(a,.1,2,true,false,p,glass),false);assert.equal(a.state,'suspicious');
+  p.z=7;assert.equal(a.focus.x,4);
+  assert.ok(observe(a,.1,7,true,true,p,null));assert.equal(a.state,'alert');
+  p.z=11;assert.equal(observe(a,.1,11,false,true,p,null),false);assert.equal(a.focus.z,7);
+  observe(a,6,11,true,false,p,null);assert.equal(a.state,'unaware');assert.equal(a.focus,null);
+  assert.ok(observe(a,.01,1.4,true,false,p,null));
+  assert.equal(observe(a,.01,1.4,false,false,p,null),false);
+});
