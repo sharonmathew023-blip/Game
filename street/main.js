@@ -335,7 +335,7 @@ function updateCompanion(dt,speed){
   let state;
   const room=buildingRoom||groundRoom(),dp=dog.root.position;
   // Kuttan follows on the same floor and climbs the same flights as the player.
-  if(dogRoom&&(dogRoom!==room||!roomContains(dogRoom,dp.x,dp.z,.75))){dogRoom=null;dogFloor=0;dogY=0;dp.y=0}
+  if(dogRoom&&(dogRoom!==room||!roomContains(dogRoom,dp.x,dp.z,.45))){dogRoom=null;dogFloor=0;dogY=0;dp.y=0}
   if(room?.levels>1&&(buildingRoom===room||roomContains(room,player.x,player.z,.6))){
     if(!dogRoom&&roomContains(room,dp.x,dp.z,.25)){dogRoom=room;dogFloor=0;dogY=buildingElevation(room,0,dp.x,dp.z).height}
     if(!dogRoom&&hypot(dp.x-room.entry.x,dp.z-room.entry.z)<.95){
@@ -366,6 +366,8 @@ function updateCompanion(dt,speed){
       }
       const prev={x:dp.x,z:dp.z};
       state=dog.update(dt,player,proxy,horde,null,sound,yaw,speed,null,{night:stealthNight(),goal,indoor:true,y:buildingElevation(room,dogFloor,dp.x,dp.z).height});
+      dp.x=clamp(dp.x,room.x-room.w/2+.48,room.x+room.w/2-.48);
+      dp.z=clamp(dp.z,room.z-room.d/2+.48,room.z+room.d/2-.48);
       dogFloor=advanceFloor(room,dogFloor,prev,{x:dp.x,z:dp.z}).floor;
       dogY=buildingElevation(room,dogFloor,dp.x,dp.z).height;dp.y=dogY;dog.root.updateMatrixWorld(true);
       $('dogWarn').hidden=!state;if(state)updateLabel('dogWarn',state);
