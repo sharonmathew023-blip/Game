@@ -645,7 +645,7 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz62</div>
+<div id="buildVer" aria-label="Build version">v dz63</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -1042,7 +1042,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz62',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz63',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -1055,5 +1055,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz62"></script>
+<script type="module" src="street/main.js?v=dz63"></script>
 </body></html>

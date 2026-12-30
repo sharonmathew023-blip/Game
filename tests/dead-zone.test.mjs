@@ -85,7 +85,7 @@ test('daylight is safe regardless of noise or lighting overrides, and terrace/re
   assert.match(main,/createGuide\(ctx,TERRACES\)/);
   assert.match(main,/hologramGuide&&running&&mode==='openworld'/);
   assert.match(main,/scopeFor\(GUNS\[equipped\]\?equipped:gunId\)\.zoom/);
-  assert.match(main,/fx\.crow\?\.\(a\.mesh\.position\)/);
+  assert.doesNotMatch(main,/fx\.crow/,'kills must not spawn crows');
   assert.match(main,/if\(!enforceOutdoorPhase\(\)\)\{populateIndoor\(\);return\}/);
   assert.doesNotMatch(html,/id="fps(?:Badge)?"/);
   assert.doesNotMatch(main,/updateLabel\('fps(?:Badge)?'/);
@@ -1125,7 +1125,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v37'/);
+  assert.match(sw,/const VERSION='dz-v38'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1136,11 +1136,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz62',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz63',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz62'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz63'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1561,7 +1561,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz62</,'menu must show build version v dz62');
+  assert.match(html,/id="buildVer"[^>]*>v dz63</,'menu must show build version v dz62');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -2103,4 +2103,30 @@ test('kill reward code cannot restore health, including classic XP and ranked up
     const section=classic.slice(start,end>start?end:classic.indexOf('\n        function ',start+1));
     assert.doesNotMatch(section,/player\.hp\s*(?:\+=|=)/);
   }
+});
+
+test('crows perch on wires and roofs only at Sunset and leave before Night, never on kills',async()=>{
+  const C=await import('../street/crows.js');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const effects=await readFile(new URL('../street/effects.js',import.meta.url),'utf8');
+  const audio=await readFile(new URL('../street/audio.js',import.meta.url),'utf8');
+  assert.equal(C.CROW_PHASE,'sunset');
+  assert.equal(C.crowsAllowed('sunset'),true);
+  for(const phase of ['day','night','sunrise'])assert.equal(C.crowsAllowed(phase),false,phase+' must have no crows');
+  assert.equal(C.crowMode('sunset',1800),'perch');
+  assert.equal(C.crowMode('sunset',C.CROW_LEAVE_TICKS+1),'perch');
+  assert.equal(C.crowMode('sunset',C.CROW_LEAVE_TICKS),'leave','crows must leave before Night');
+  assert.equal(C.crowMode('sunset',1),'leave');
+  for(const phase of ['day','night','sunrise'])assert.equal(C.crowMode(phase,500),'none');
+  assert.ok(C.CROW_PERCHES.some(p=>p.kind==='wire'),'needs wire perches');
+  assert.ok(C.CROW_PERCHES.some(p=>p.kind==='roof'),'needs roof perches');
+  assert.ok(C.CROW_PERCHES.length>=8);
+  const kill=main.slice(main.indexOf('function registerKill('),main.indexOf('function collide('));
+  assert.doesNotMatch(kill,/crow/i,'kill must not spawn crows');
+  assert.doesNotMatch(main,/fx\.crow/);
+  assert.doesNotMatch(effects,/crowPool|crowMat|updateCrows|function crow\(/);
+  assert.match(main,/createCrows\(ctx\)/);
+  assert.match(main,/crows\.update\(dt,time,\{phase:storyClock\.phase\.phase,remaining:storyClock\.phase\.remaining/);
+  assert.match(audio,/clips\.caw/);
+  assert.match(audio,/caw\(distance\)/);
 });
