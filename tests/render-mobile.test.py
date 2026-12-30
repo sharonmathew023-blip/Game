@@ -759,7 +759,14 @@ def run():
             cdp.send("Network.enable")
             cdp.send("Network.emulateNetworkConditions",dict(offline=False,latency=80,downloadThroughput=500000,uploadThroughput=100000))
             page.goto(url,wait_until="domcontentloaded")
-            page.wait_for_function("document.body.classList.contains('ready')",timeout=90000)
+            try:
+                page.wait_for_function("document.body.classList.contains('ready')",timeout=60000)
+            except Exception as e:
+                print("READY_TIMEOUT",tag,flush=True)
+                print("ERRORS",errors,flush=True)
+                print("BAD",bad,flush=True)
+                print("LOGS",logs,flush=True)
+                raise
             # Empty name must leave the menu accessible. Then test both keyboard
             # submission and the same native form through tapping Start.
             page.locator("#start").tap()
