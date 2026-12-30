@@ -15,7 +15,7 @@ import {infected} from './infected.js?v=dz7';
 import {hitZones,trace} from './hits.js?v=dz1';
 import {movement,legs} from './body.js?v=dz4';
 import {storm} from './storm.js?v=dz9';
-import {effects} from './effects.js?v=dz57';
+import {effects} from './effects.js?v=dz63';
 import {armory} from './weapon.js?v=dz57';
 import {scopeFor,nextScopeMode,inventoryWeapons,inventoryItems} from './arsenal.js?v=dz60';
 import {createGuide} from './guide.js?v=dz57';
@@ -27,7 +27,7 @@ import {safeWorld,TERRACES,terraceNear,nearestRefugee,BOAT_FINALE,boatFinaleNear
 import {companion} from './companion.js?v=dz62';
 import {LOOT_ITEMS,lootTarget,searchLoot,createLootState,addLootToBag,cleanBag,bagRows,useHealItem,lootSummary,nearestUnsearchedLoot,createLootMarkers,mapLootMarkers} from './loot.js?v=dz62';
 import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz57';
-import {streetAudio} from './audio.js?v=dz57';
+import {streetAudio} from './audio.js?v=dz63';
 import {controls} from './controls.js?v=dz8';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz62';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
@@ -1540,7 +1540,6 @@ function registerKill(a,head){
     if(breakTimer<0&&waveCleared())slowTimer=.5;
   }
   fx.stamp(a.mesh.position.clone().setY(.025),v(0,1,0),true,1.6);
-  fx.crow?.(a.mesh.position);
   const upgrade=mode==='openworld'?null:award(kit,kills);
   if(upgrade){
     stats=gunStats(gunId,kit);
@@ -2156,6 +2155,8 @@ function frame(now){
   gun.move(time,step,reduceMotion?0:stride,clamp(fireDelay/stats.interval),reload/stats.reloadTime,aim,
     clamp(dx*.056*(reduceMotion?.35:1),-.02,.02),clamp(dy*.056*(reduceMotion?.35:1),-.02,.02));
   sound.update(active,speed,hp,stance>.5);
+  const duskClock=storyClock.phase;
+  fx.dusk(active,time,running&&mode==='openworld'&&lightingMode()==='story'?duskClock.phase:null,duskClock.remaining,player,sound);
   fx.update(dt,time);weather(dt,area==='openworld'?player:null);
   street.updateVisibility?.(player,u.quality.value);
   lootMarkers?.update(player,lootState,time,area==='openworld'&&started);

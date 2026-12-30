@@ -78,6 +78,10 @@ export function streetAudio(camera,horde,button){
         return (Math.sin(tau*f*t)*1.45+Math.sin(tau*f*2*t)*.35+2.6*l+n*.4*Math.exp(-60*t))*Math.exp(-8.5*t)*Math.min(1,t*260);
       }),
       boom:sample(1.1,(t,n,l,m)=>n*2.2*Math.exp(-24*t)+(m*3+l*5)*Math.exp(-5*t)+Math.sin(tau*(44*t+2*(1-Math.exp(-24*t))))*.9*Math.exp(-4*t)),
+      caw:sample(.52,(t,n,l,m)=>{
+        const f=tau*(405*t-152*t*t)+.55*Math.sin(97*t);
+        return (Math.sin(f)+.6*Math.sin(2*f)+.42*Math.sin(3*f)+m*1.1)*Math.sin(Math.PI*t/.52)**.65;
+      }),
       bark:sample(.27,(t,n,l,m)=>{const f=tau*(220*t-170*t*t);return (Math.sin(f)+.66*Math.sin(2*f)+.32*Math.sin(4*f)+1.6*m)*Math.min(1,t*100)*Math.exp(-t*10)}),
       chirp:sample(.22,(t,n,l,m)=>{const f=tau*(1750*t+520*t*t);return (Math.sin(f)+.4*Math.sin(2*f)+.2*m)*Math.sin(t*Math.PI/.22)**2*Math.exp(-t*5)}),
       insect:sample(.3,(t,n)=>(Math.sin(t*4200)+Math.sin(t*4310))*.5*(.5+.5*Math.sin(t*44))*Math.sin(t*Math.PI/.3)),
@@ -202,6 +206,7 @@ export function streetAudio(camera,horde,button){
     sniper(){if(ac)one(clips.sniper,.9,.96+Math.random()*.06)},
     shell(){if(ac&&clink<=0){clink=.075;one(clips.shell,.16,.9+Math.random()*.3)}},
     whistle(){if(ac)one(clips.whistle,.42)},
+    caw(distance){if(ac&&enabled&&!muted){const gain=.27*(1-distance/30);one(clips.caw,gain,.94);one(clips.caw,gain*.7,.86,.62)}},
     bark(distance){if(ac&&enabled&&!muted){one(clips.bark,.65*Math.max(.15,1-distance/20),.92);one(clips.bark,.48*Math.max(.15,1-distance/20),1.06,.31)}},
     storyCue(key){if(ac&&clips[key])one(clips[key],.42)},
     trafficAlarm(distance){if(ac)one(clips.alarm,.45*Math.max(0,1-distance/24))},

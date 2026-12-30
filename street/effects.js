@@ -1,5 +1,6 @@
+import {perches,flight} from './dusk.js?v=dz63';
 import * as T from '../vendor/three.module.min.js';
-import {drawn, random, v, sin, cos, PI, clamp} from './geometry.js?v=dz6';
+import {Batch,drawn, random, v, sin, cos, PI, clamp} from './geometry.js?v=dz6';
 
 function splatter(isBlood,seed) {
   const r=random(seed);
@@ -175,45 +176,42 @@ export function effects(ctx) {
   function blast(origin){
     smoke(origin);smoke(origin);smoke(origin);burst(origin,false,true);
   }
-  // Crows gather on fresh bodies. Max 3 per body and max 12 on screen.
-  const crowMat=new T.MeshBasicMaterial({color:0x101314});
-  const crowGeo=new T.ConeGeometry(.09,.34,4),wingGeo=new T.BoxGeometry(.34,.025,.12);
-  const crowPool=Array.from({length:12},()=>{
-    const g=new T.Group(),body=new T.Mesh(crowGeo,crowMat);body.rotation.x=Math.PI/2;g.add(body);
-    for(const s of [-1,1]){const w=new T.Mesh(wingGeo,crowMat);w.position.x=s*.18;g.add(w)}
-    g.visible=false;g.userData={active:false,life:0,cx:0,cz:0,a:0,r:1,phase:0};scene.add(g);return g;
+  const feather=new T.MeshBasicMaterial({color:0x151b21});
+  const form=new Batch().oval(0,.20,0,.115,.14,.22,0).oval(0,.33,.14,.095,.10,.10,0)
+    .rod([0,.33,.20],[0,.315,.365],.045,0,0,.005,5).box(0,.16,-.23,.14,.04,.24,0,0,.25);
+  for(const side of [-1,1])form.rod([side*.05,0,0],[side*.05,.14,.02],.014,0,0,.014,4);
+  const body=form.geometry(),wing=new T.BoxGeometry(.37,.026,.15);
+  const flock=perches.map((_,i)=>{
+    const bird=new T.Mesh(body,feather);bird.visible=false;scene.add(bird);
+    for(const side of [-1,1]){
+      const w=new T.Mesh(wing,feather);w.visible=false;bird.add(w);
+    }
+    return bird;
   });
-  let crowCursor=0,crowActive=0;
-  function crow(pos){
-    let made=0;
-    for(let b=0;b<3&&crowActive<12;b++){
-      let g=null;
-      for(let i=0;i<12;i++){const c=crowPool[(crowCursor+i)%12];if(!c.userData.active){g=c;crowCursor=(crowCursor+i+1)%12;break}}
-      if(!g)break;
-      const u=g.userData;
-      u.active=true;u.life=15+b*1.4;u.cx=pos.x+(r()-.5)*.8;u.cz=pos.z+(r()-.5)*.8;
-      u.a=r()*6.28;u.r=r(.9,2.1);u.phase=r()*6.28;
-      g.position.set(u.cx,.9,u.cz);g.visible=true;crowActive++;made++;
+  let cawWait=0;
+  function dusk(dt,t,phase,remaining,player,sound){
+    let nearest=Infinity;
+    for(let i=0;i<flock.length;i++){
+      const bird=flock[i],s=flight(phase,remaining,i),[x,y,z]=perches[i];
+      const distance=Math.hypot(x-player.x,z-player.z);
+      bird.visible=s!==null&&distance<29;
+      if(!bird.visible)continue;
+      nearest=Math.min(nearest,distance);
+      const side=i%2?1:-1;
+      bird.position.set(x+side*s*2,y+s*1.65,z+s*3);
+      bird.rotation.y=s?side*.59:side*1.28+.1*Math.sin(t*2+i);
+      bird.rotation.x=s?-.32:Math.sin(t*3+i)*.045;
+      const flap=Math.sin(t*16+i)*.85;
+      for(let j=0;j<2;j++){
+        const w=bird.children[j],k=j?1:-1;w.visible=s>0;
+        w.position.set(k*(.08+.18*Math.cos(flap)),.22+.18*Math.sin(flap),0);w.rotation.z=k*flap;
+      }
     }
-    return made;
+    cawWait=Math.max(0,cawWait-dt);
+    if(dt>0&&!cawWait&&nearest<22&&remaining>170){sound.caw(nearest);cawWait=6+Math.random()*4}
   }
-  function updateCrows(dt,t){
-    for(const g of crowPool){
-      const u=g.userData;if(!u.active)continue;
-      u.life-=dt;
-      if(u.life<=0){u.active=false;g.visible=false;crowActive--;continue}
-      u.a+=dt*.9;
-      const rad=u.r*(.72+.28*Math.sin(u.life*.8));
-      g.position.set(u.cx+Math.cos(u.a)*rad,.9+.48*Math.sin(u.phase+u.life*.7),u.cz+Math.sin(u.a)*rad);
-      g.rotation.y=-u.a;
-      const flap=Math.sin(t*9+u.phase)*.45;
-      g.children[1].rotation.z=flap;g.children[2].rotation.z=-flap;
-    }
-  }
-  const rawUpdate=update;
-  function updateAll(dt,t){rawUpdate(dt,t);updateCrows(dt,t)}
-  return {update:updateAll,stamp,burst,smoke,blast,crow,reset(){
+  return {update,stamp,burst,smoke,blast,dusk,reset(){
     ring.forEach(m=>m.visible=false);info.fill(0,0,free*4);
-    for(const g of crowPool){g.userData.active=false;g.visible=false}crowActive=0;
+    for(const bird of flock)bird.visible=false;cawWait=0;
   }};
 }

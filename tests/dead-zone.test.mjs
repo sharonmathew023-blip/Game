@@ -85,7 +85,7 @@ test('daylight is safe regardless of noise or lighting overrides, and terrace/re
   assert.match(main,/createGuide\(ctx,TERRACES\)/);
   assert.match(main,/hologramGuide&&running&&mode==='openworld'/);
   assert.match(main,/scopeFor\(GUNS\[equipped\]\?equipped:gunId\)\.zoom/);
-  assert.match(main,/fx\.crow\?\.\(a\.mesh\.position\)/);
+  assert.doesNotMatch(main,/fx\.crow/);
   assert.match(main,/if\(!enforceOutdoorPhase\(\)\)\{populateIndoor\(\);return\}/);
   assert.doesNotMatch(html,/id="fps(?:Badge)?"/);
   assert.doesNotMatch(main,/updateLabel\('fps(?:Badge)?'/);
@@ -2102,5 +2102,15 @@ test('kill reward code cannot restore health, including classic XP and ranked up
     const start=classic.indexOf('function '+pair[0]+'('),end=classic.indexOf('function '+pair[1]+'(',start+1);
     const section=classic.slice(start,end>start?end:classic.indexOf('\n        function ',start+1));
     assert.doesNotMatch(section,/player\.hp\s*(?:\+=|=)/);
+  }
+});
+
+test('perched crows depart during the final seconds of sunset, never on kills or at night',async()=>{
+  const {flight,perches}=await import('../street/dusk.js');
+  for(const i of perches.keys()){
+    assert.equal(flight('sunset',1700,i),0);
+    assert.ok(flight('sunset',80,i)>0);
+    assert.equal(flight('sunset',15,i),null);
+    for(const phase of ['day','sunrise','night'])assert.equal(flight(phase,500,i),null);
   }
 });
