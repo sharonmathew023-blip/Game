@@ -47,8 +47,9 @@ export function companion(ctx){
     root.visible=false;stuck=bark=phase=recall=lootBark=lootScratch=turnLean=0;side=1;plants.reset();
   }
   function whistle(sound){recall=3;sound.whistle?.()}
-  function update(dt,player,nav,horde,objective,sound,yaw,speed=0,lootHint=null,quiet=false){
+  function update(dt,player,nav,horde,objective,sound,yaw,speed=0,lootHint=null,opts={}){
     root.visible=true;phase+=dt;bark=Math.max(0,bark-dt);recall=Math.max(0,recall-dt);
+    const night=!!opts.night;
     lootScratch=lootHint||(night&&dangerState)?lootScratch+dt:(lootScratch=0);
     const d=Math.hypot(p.x-player.x,p.z-player.z),ox=p.x,oz=p.z;
     const c=Math.cos(yaw),s=Math.sin(yaw);
@@ -76,17 +77,18 @@ export function companion(ctx){
     stuck=d>2.8&&!moving?stuck+dt:Math.max(0,stuck-dt*2);
     if(d>8||stuck>2.2)behind(player,nav,yaw);
     const danger=horde.some(a=>a.hp>0&&Math.hypot(a.mesh.position.x-p.x,a.mesh.position.z-p.z)<8);
-    if(!quiet&&danger&&!bark){bark=5;sound.bark(d)}
+    dangerState=danger;
+    if(danger&&!bark){bark=5;if(!night)sound.bark(d);else sound.scratch?.(d)}
     if(lootHint){
       lootBark-=dt;
-      if(!quiet&&lootBark<=0){lootBark=1.7;sound.bark?.(3.2)}
+      if(lootBark<=0){lootBark=1.7;if(!night)sound.bark?.(3.2)}
     }else lootBark=0;
     const pace=dt?Math.min(8,Math.hypot(p.x-ox,p.z-oz)/dt):0;
     plants.update(p.x,p.z,root.rotation.y,dt,{strideLength:.53+pace*.075,speed:pace,ground:.025});
     turnLean+=(Math.max(-.12,Math.min(.12,-turn*.13))*Math.min(1,pace)-turnLean)*ease(dt,9);root.rotation.z=turnLean;
     root.updateMatrixWorld(true);
     legs.forEach(({leg,shin},i)=>solveLeg(leg,shin,null,plants.feet[i].point,1,rest));
-    if((lootHint||quiet&&danger)&&!moving)legs[1].leg.rotation.x-=.32+.29*Math.sin(phase*21);
+    if((lootHint||(night&&dangerState))&&!moving)legs[1].leg.rotation.x-=.32+.29*Math.sin(phase*21);
     const look=moving?-.08:Math.atan2(Math.sin(Math.atan2(player.x-p.x,player.z-p.z)-root.rotation.y),Math.cos(Math.atan2(player.x-p.x,player.z-p.z)-root.rotation.y));
     head.rotation.y+=(Math.max(-.6,Math.min(.6,look))-head.rotation.y)*ease(dt,6);
     head.rotation.x+=(Math.sin(phase*5)*.06-head.rotation.x)*ease(dt,8);
