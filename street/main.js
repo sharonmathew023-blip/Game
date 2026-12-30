@@ -65,7 +65,7 @@ function renderFrame(t,dt){
 await loading(20);
 // Canvas signs are painted once at construction, so wait for the bundled
 // Malayalam font instead of permanently baking missing-glyph boxes.
-try{await document.fonts?.load('900 88px "Noto Sans Malayalam"','മലയാളം')}catch{}
+try{await Promise.race([document.fonts?.load('900 88px "Noto Sans Malayalam"','മലയാളം'),new Promise(r=>setTimeout(r,5000))])}catch{}
 
 const areas={};
 areas.openworld=buildArea(ctx,'openworld');await loading(35);
