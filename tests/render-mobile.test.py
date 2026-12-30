@@ -286,6 +286,8 @@ window.__daylightProof=()=>{
   for(const b of horde){b.hp=0;b.mesh.visible=b.shade.visible=false}
   spawn(a,point.x,point.z-1.2);a.alertLeft=18;a.attackSlot=true;a.wind=.01;a.attackTarget={...point};
   spawn(spitter,point.x,point.z-4);spitter.alertLeft=18;
+  // A retired pool actor may retain a windup from the preceding encounter.
+  const retired=horde.find(b=>b.kind==='walker'&&b.hp<=0);retired.wind=.02;retired.attackTarget={...point};
   Object.assign(acid[0],{a:spitter,left:.01,x:point.x,z:point.z-4,tx:point.x,tz:point.z});acid[0].mesh.visible=true;
   const alarm=street.traffic.cars.find(c=>c.alarm);
   street.traffic.activate(alarm,player);

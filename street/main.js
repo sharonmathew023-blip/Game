@@ -199,7 +199,9 @@ function enforceOutdoorPhase(){
   }
   daylightCleared=true;
   // Recall live actors, not kills. Cancel windups, ranged attacks and alerts.
-  for(const a of horde)if(a.hp>0){a.hp=0;a.mesh.visible=a.shade.visible=false;resetAttack(a);a.alertLeft=0;a.attackSlot=false;a.snarled=false}
+  for(const a of horde)if(a.hp>0||a.mesh.visible||a.shade.visible||a.wind||a.recover||a.attackPose||a.attackTarget||a.attackCue||a.alertLeft||a.attackSlot||a.snarled){
+    a.hp=0;a.mesh.visible=a.shade.visible=false;resetAttack(a);a.alertLeft=0;a.attackSlot=false;a.snarled=false;
+  }
   for(const shot of acid)if(shot.left||shot.mesh.visible){shot.left=0;shot.mesh.visible=false}
   enemyWarning=0;
   street.traffic?.setInfectedVisible(false);
