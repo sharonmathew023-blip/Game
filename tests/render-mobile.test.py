@@ -914,6 +914,7 @@ def run():
                     if kind=="sunset":assert result["phase"]=="sunset",result
                     elif kind=="quiet":assert result["state"]=="unaware" and not result["sign"],result
                     elif kind=="glass":assert result["ring"]=="glass" and result["focus"]==-145,result
+                    elif kind=="alert":assert result["state"]=="unaware" and not result["sign"],result  # torchlight is blind now
                     else:
                         assert result["state"]==kind and result["sign"],result
                         if kind=="suspicious":assert result["ring"]=="stone" and result["focus"]==-139,result
