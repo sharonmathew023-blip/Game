@@ -134,7 +134,7 @@ window.__fatalHotfix=()=>{
   if(hp<=0)play(false);
   return {hp,seconds:ticks*.05,report:reportOpen};
 };
-window.__clockState=()=>({clock:storyClock.snapshot(),phase:storyClock.phase.phase,held:storyClock.held,battery,torchOn,
+window.__clockState=()=>({clock:storyClock.snapshot(),phase:storyClock.phase.phase,held:storyClock.held,battery,torchOn,running,started,
   saved:JSON.parse(localStorage.getItem(saveKey)),lighting:climate.hour,settingsLocked:timeModeInput.disabled});
 window.__clockHold=()=>{storyClock.advance(90);refreshClimate(performance.now(),true);hud();saveStory();return __clockState()};
 window.__hotfixReset=()=>{
@@ -797,7 +797,7 @@ def run():
             if not legacy and not fail:
                 page.locator("#torch").tap()
                 page.wait_for_timeout(5000)
-                print("AFTER_TORCH_5S",page.evaluate("({hidden:document.hidden,vs:document.visibilityState,battery:__clockState().battery,torchOn:__clockState().torchOn})"),flush=True)
+                print("AFTER_TORCH_5S",page.evaluate("__clockState()"),flush=True)
                 page.wait_for_function("__clockState().battery<100",timeout=10000)
                 page.locator("#pause").tap()
                 frozen=page.evaluate("__clockState()")
