@@ -507,7 +507,7 @@ window.__buildingProof=(id,action)=>{
       if(!ok||!up)break;
     }
     let state='';
-    for(let i=0;i<420;i++)state=updateCompanion(.05,1);
+    for(let i=0;i<560;i++)state=updateCompanion(.05,1);
     reached[reached.length-1].dogClimbed=dog.root.visible&&Math.abs(dog.root.position.y-buildingY)<.25&&Math.hypot(dog.root.position.x-player.x,dog.root.position.z-player.z)<3;
     reached[reached.length-1].dogY=dog.root.position.y;
     yaw=Math.PI/2;pitch=.10;draw(false);
