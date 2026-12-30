@@ -21,7 +21,7 @@ test('milestones apply exactly once and a new run starts fresh',()=>{
     }
   }
   assert.deepEqual(earned,[3,6,10,15,20,26,33,41]);
-  assert.deepEqual(kit,{capacity:60,reloadTime:.88,damage:2,armor:0,heal:4,interval:.1,targets:2,level:8,points:0,shop:{damage:0,magazine:0,reload:0}});
+  assert.deepEqual(kit,{capacity:60,reloadTime:.88,damage:2,armor:20,interval:.1,targets:2,level:8,points:0,shop:{damage:0,magazine:0,reload:0}});
   assert.equal(loadout().capacity,24);
   assert.equal(loadout().level,0);
 });
@@ -86,7 +86,7 @@ test('daylight is safe regardless of noise or lighting overrides, and terrace/re
   assert.match(main,/hologramGuide&&running&&mode==='openworld'/);
   assert.match(main,/scopeFor\(GUNS\[equipped\]\?equipped:gunId\)\.zoom/);
   assert.match(main,/fx\.crow\?\.\(a\.mesh\.position\)/);
-  assert.match(main,/if\(!enforceOutdoorPhase\(\)\)return/);
+  assert.match(main,/if\(!enforceOutdoorPhase\(\)\)\{populateIndoor\(\);return\}/);
   assert.doesNotMatch(html,/id="fps(?:Badge)?"/);
   assert.doesNotMatch(main,/updateLabel\('fps(?:Badge)?'/);
   assert.match(main,/boatFinaleNear\(player\.x,player\.z\)/);
@@ -1125,7 +1125,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v35'/);
+  assert.match(sw,/const VERSION='dz-v36'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1136,11 +1136,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz60',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz61',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz60'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz61'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1561,7 +1561,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz60</,'menu must show build version v dz60');
+  assert.match(html,/id="buildVer"[^>]*>v dz61</,'menu must show build version v dz61');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -1963,4 +1963,46 @@ test('health recovery waits eight active seconds and restores exactly 1 HP per s
   assert.equal(recovery.step(80,8.5),80);
   assert.equal(recovery.step(80,.5),81);
   recovery.reset();assert.equal(recovery.step(80,1),81);
+});
+
+
+test('real building entrances and all stair landings stay reachable',async()=>{
+  const {BUILDING_SITES,stairFor,advanceFloor,STOREY,roomContains,indoorActorAllowed}=await import('../street/buildings.js');
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});
+  const infectedNav=createNavigation(map.bounds,[...map.obstacles,...map.navObstacles],{step:.4});
+  for(const spec of [...BUILDING_SITES,{id:'medical-store'},{id:'ration-shop'}])assert.ok(map.buildings.some(r=>r.id===spec.id),spec.id);
+  for(const b of map.buildings){
+    assert.ok(nav.clear(b.entry.x,b.entry.z,b.inside.x,b.inside.z),b.id+' open doorway');
+    assert.ok(nav.clear(b.infected.x,b.infected.z),b.id+' dark spawn clear');
+    assert.equal(indoorActorAllowed(b,b.infected,b.entry),false,b.id+' cannot attack outdoors');
+    assert.ok(indoorActorAllowed(b,b.infected,b.inside),b.id+' indoor encounter');
+    assert.equal(indoorActorAllowed(b,b.infected,b.inside,STOREY),false);
+    if(b.levels===1)continue;
+    const first=stairFor(b,0);assert.equal(infectedNav.clear((first.start+first.end)/2,first.z),false,b.id+' ground zombies cannot climb stairs');
+    for(let floor=0;floor<b.levels;floor++){
+      const stair=stairFor(b,floor);
+      const low={x:stair.start-.25,z:stair.z},high={x:stair.end+.25,z:stair.z};
+      const floorNav=floor===0?nav:createNavigation({xMin:b.x-b.w/2,xMax:b.x+b.w/2,zMin:b.z-b.d/2,zMax:b.z+b.d/2},b.colliders[floor],{step:.2});
+      assert.ok(floorNav.clear(low.x,low.z,high.x,high.z),b.id+' stair lane '+floor);
+      assert.deepEqual(advanceFloor(b,floor,{x:stair.end-.05,z:stair.z},high),{floor:floor+1,height:(floor+1)*STOREY});
+      assert.deepEqual(advanceFloor(b,floor+1,{x:stair.start+.05,z:stair.z},low),{floor,height:floor*STOREY});
+      const upper=createNavigation({xMin:b.x-b.w/2,xMax:b.x+b.w/2,zMin:b.z-b.d/2,zMax:b.z+b.d/2},b.colliders[floor+1],{step:.2});
+      assert.ok(upper.clear(high.x,high.z),b.id+' top landing');
+      assert.ok(!upper.clear(b.x,b.z+b.d/2+.1),b.id+' terrace edge');
+    }
+  }
+});
+
+test('kill reward code cannot restore health, including classic XP and ranked upgrades',async()=>{
+  const {upgrades}=await import('../street/upgrades.js');
+  assert.ok(upgrades.every(u=>!Object.hasOwn(u.stats,'heal')));
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const kill=main.slice(main.indexOf('function registerKill('),main.indexOf('function collide('));
+  assert.doesNotMatch(kill,/\bhp\s*(?:\+=|=)/);
+  const classic=await readFile(new URL('../classic.html',import.meta.url),'utf8');
+  for(const pair of [['awardXP','updateProgressionHUD'],['startWave','spawnZombie']]){
+    const start=classic.indexOf('function '+pair[0]+'('),end=classic.indexOf('function '+pair[1]+'(',start+1);
+    const section=classic.slice(start,end>start?end:classic.indexOf('\n        function ',start+1));
+    assert.doesNotMatch(section,/player\.hp\s*(?:\+=|=)/);
+  }
 });

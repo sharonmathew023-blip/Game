@@ -5,7 +5,7 @@ export const upgrades=[
   {at:6,name:'Quick reload',effect:'Reload in 0.88 seconds',stats:{reloadTime:.88}},
   {at:10,name:'Armor plates',effect:'Absorb 45 damage',stats:{armor:45}},
   {at:15,name:'Heavy rounds',effect:'Double body damage',stats:{damage:2}},
-  {at:20,name:'Field medic',effect:'Recover 4 HP per kill',stats:{heal:4}},
+  {at:20,name:'Field armor',effect:'+20 armor points',stats:{armor:20}},
   {at:26,name:'Rapid fire',effect:'10 rounds per second',stats:{interval:.10}},
   {at:33,name:'Piercing rounds',effect:'Hit two targets in one shot',stats:{targets:2}},
   {at:41,name:'Drum mag',effect:'60 rounds · Magazine refilled',stats:{capacity:60}}
@@ -19,7 +19,7 @@ export const shopTracks=[
 
 export function loadout(){
   return {
-    capacity:24,reloadTime:1.32,damage:1,armor:0,heal:0,interval:.137,targets:1,level:0,
+    capacity:24,reloadTime:1.32,damage:1,armor:0,interval:.137,targets:1,level:0,
     points:0,shop:{damage:0,magazine:0,reload:0}
   };
 }
@@ -46,7 +46,9 @@ export function buyShop(kit,key){
 export function award(kit,kills){
   const upgrade=upgrades[kit.level];
   if(!upgrade||kills<upgrade.at)return null;
+  const armor=kit.armor;
   Object.assign(kit,upgrade.stats);
+  if(upgrade.at===20)kit.armor=armor+20;
   kit.level++;
   return upgrade;
 }

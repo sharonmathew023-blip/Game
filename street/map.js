@@ -1,3 +1,4 @@
+import {BUILDING_SITES} from './buildings.js?v=dz61';
 // Full-screen route map logic: world coordinates, places, roads, bridges, fog
 // of war and touch picking. Drawing uses a plain 2D canvas, separate from the
 // enemy radar and without any WebGL pass.
@@ -25,6 +26,7 @@ export const MAP_PLACES=[
   {id:'west-bridge',name:'Thodu Bridge',ml:'തോട് പാലം',x:-21,z:CANAL_Z,type:'bridge'},
   {id:'east-bridge',name:'Thodu Bridge',ml:'തോട് പാലം',x:21,z:CANAL_Z,type:'bridge'},
   ...NEW_PLACES,
+  ...BUILDING_SITES.filter(b=>b.id!=='school').map(b=>({id:b.id,name:b.name,ml:b.ml,x:b.x,z:b.z,type:'poi'})),
   ...REFUGEE_SITES.map(s=>({id:s.id,name:s.name,ml:s.ml,x:s.x,z:s.z,type:'poi'})),
   ...TERRACES.map(t=>({id:t.id,name:t.name,ml:'ടെറസ്',x:t.access.x,z:t.access.z,type:'poi'}))
 ];

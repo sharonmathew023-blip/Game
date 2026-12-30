@@ -140,7 +140,7 @@ window.__clockHold=()=>{storyClock.advance(90);refreshClimate(performance.now(),
 window.__hotfixReset=()=>{
   // Reset the independent scripted test encounter before report regression.
   reportOpen=false;$('survivalReport').hidden=true;document.body.classList.remove('reporting','dead');
-  running=true;document.body.classList.add('playing');$('death').hidden=true;
+  running=true;document.body.classList.add('playing');$('death').hidden=true;buildingRoom=null;buildingFloor=buildingY=0;
   hp=100;u.wound.value=u.flash.value=0;shakeAmt=damageTimer=notice=0;attempt=newAttempt();collected=[];setStoryWeapon(null);homeCompleted=false;spawnWait=600;hud();
 };
 window.__reportScenario=kind=>{
@@ -410,6 +410,12 @@ window.__healthProof=(action)=>{
     const before=hp,random=Math.random;
     try{Math.random=()=>.1;registerKill(a,false)}finally{Math.random=random}
     return {before,after:hp};
+  }else if(action==='ranked-kill'){
+    const prior=mode;mode='endless';kit=loadout();kit.level=4;kills=19;
+    const a=horde.find(b=>b.kind==='walker');spawn(a,player.x+2,player.z);a.hp=0;
+    const before=hp,random=Math.random;
+    try{Math.random=()=>.1;registerKill(a,false)}finally{Math.random=random;mode=prior}
+    return {before,after:hp,armor:kit.armor};
   }else if(action==='fraction'){
     hp=.25;openInventory();
   }else if(action==='report'){
@@ -420,6 +426,109 @@ window.__healthProof=(action)=>{
   $('zonePopup').hidden=true;$('weaponGuide').hidden=true;$('dogWarn').hidden=true;
   street.updateVisibility(player,u.quality.value,true);hud();ctx.render(time,0);
   return {hp,text:$('hp').textContent,bag:[...$('inventoryList').querySelectorAll('.inv-row')].find(el=>el.firstChild?.textContent==='HEALTH')?.lastChild.textContent};
+};
+// Exercise the same movement and elevation logic used by touch/keyboard input.
+window.__buildingProof=(id,action)=>{
+  window.__freeze=true;
+  const b=street.buildings.find(r=>r.id===id);
+  const draw=(torch=false)=>{
+    player.y=1.53+buildingY;camera.rotation.set(pitch,yaw,0);updateInteriorLight();light(torch);
+    street.updateVisibility(player,0,true);hud();ctx.render(time,0);
+  };
+  const walk=(x,z)=>{
+    let field=null,priorNav=null;
+    // Use the production floor grid and movement, route around furniture.
+    for(let i=0;i<480;i++){
+      const d=hypot(x-player.x,z-player.z);if(d<.08)return true;
+      const nav=buildingRoom?.levels>1?upperNavigation(buildingRoom,buildingFloor):ensureNavigation();
+      if(nav!==priorNav){field=nav.forkGoal();priorNav=nav}
+      field.update({x,z},i*200+performance.now(),200000);
+      const goal=field.target(player,{x,z});
+      if(!goal)return false;
+      const n=hypot(goal.x-player.x,goal.z-player.z);
+      if(n<.0001)return false;
+      moveBuildingPlayer((goal.x-player.x)/n*Math.min(.075,n),(goal.z-player.z)/n*Math.min(.075,n),.04);
+    }
+    return false;
+  };
+  if(action==='exterior'||action==='setup'||action==='sunrise-setup'){
+    __hotfixReset();window.__freeze=true;kit=loadout();healthRecovery.reset();deadTime=0;homeCompleted=true;timeMode='story';preset(0);
+    storyClock=createStoryClock({version:1,tick:action==='sunrise-setup'?22400:4500,stage:'explore'});
+    refreshClimate(performance.now(),true);buildingRoom=null;buildingFloor=buildingY=0;terrace=null;terraceY=0;unstuck.reset();
+    for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false;a.indoor=null}
+    indoorDefeated.clear();daylightCleared=false;
+    player.set(b.entry.x-b.side*(action==='exterior'?5.5:0),1.53,b.z+(action==='exterior'?2.5:0));
+    yaw=-b.side*Math.PI/2;pitch=action==='exterior'?.12:0;
+    if(action==='exterior'){yaw=Math.atan2(-(b.x-player.x),-(b.z-player.z));pitch=.07;draw(false);return {id:b.id}}
+    player.set(b.entry.x,1.53,b.z);ensureNavigation().place(player);dog.reset(player,navigation,yaw);updateCompanion(.05,0);populateWorld(.05);
+    const entered=walk(b.inside.x,b.inside.z);draw(false);
+    return {entered,room:buildingRoom?.id,alive:horde.filter(a=>a.hp>0&&a.indoor===id).length};
+  }
+  if(action==='stairs'){
+    const reached=[];
+    indoorDefeated.add(id);for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false}
+    for(let f=0;f<b.levels;f++){
+      const t=stairFor(b,f),low={x:t.start-.45,z:t.z},high={x:t.end+.45,z:t.z};
+      const approach=f===0||walk(player.x,b.z-2.05)&&walk(low.x,b.z-2.05);
+      const ok=approach&&walk(low.x,low.z);
+      const up=ok&&walk(high.x,high.z);
+      reached.push({ok,up,floor:buildingFloor,height:buildingY,x:player.x,z:player.z});
+      if(!ok||!up)break;
+    }
+    const p=dog.root.position.clone(),state=updateCompanion(.05,1);
+    reached[reached.length-1].dogWait=state==='KUTTAN · WAITING BELOW'&&dog.root.visible&&dog.root.position.distanceTo(p)===0;
+    yaw=Math.PI/2;pitch=.10;draw(false);
+    return reached;
+  }
+  if(action==='save'){
+    const prev=checkpoint,px=player.x,pz=player.z,floor=buildingFloor;
+    saveStory();const saved=checkpoint;buildingRoom=null;buildingFloor=buildingY=0;
+    player.set(saved.x,1.53,saved.z);restoreBuilding();
+    const result={floor:buildingFloor,height:buildingY,unchanged:hypot(player.x-px,player.z-pz)<.01,savedFloor:saved.buildingFloor,expected:floor};
+    checkpoint=prev;draw(false);return result;
+  }
+  if(action==='descent'){
+    const reached=[];
+    for(let f=b.levels-1;f>=0;f--){
+      const t=stairFor(b,f),high={x:t.end+.45,z:t.z},low={x:t.start-.45,z:t.z};
+      const approach=f===b.levels-1||walk(player.x,b.z-2.05)&&walk(high.x,b.z-2.05);
+      const ok=approach&&walk(high.x,high.z),down=ok&&walk(low.x,low.z);
+      reached.push({ok,down,floor:buildingFloor,height:buildingY,x:player.x,z:player.z});
+      if(!ok||!down)break;
+    }
+    const exit=buildingFloor===0&&walk(b.entry.x,b.entry.z);draw(false);return {reached,exit};
+  }
+  if(action==='stairshot'){
+    const t=stairFor(b,0);buildingRoom=b;buildingFloor=0;buildingY=0;
+    player.set(t.start-.45,1.53,t.z);yaw=-Math.PI/2;pitch=-.21;draw(true);return {id};
+  }
+  if(action==='indoor'){
+    const a=horde.find(a=>a.hp>0&&a.indoor===id);
+    if(!a)return {error:'no indoor actor'};
+    const p=a.mesh.position;
+    // Stand in a clear part of the rear room; real AI then closes/attacks.
+    const target={x:p.x-b.side*.75,z:p.z+1.05};
+    const reached=walk(target.x,target.z);
+    for(let i=0;i<45;i++){
+      navigate(performance.now()+i*200);
+      deadTime=Math.max(0,deadTime-.05);
+      assignAttackers(horde,player,0,0,navigation.clear);
+      animateWalker(a,.05);
+    }
+    yaw=Math.atan2(-(p.x-player.x),-(p.z-player.z));pitch=0;
+    draw(true);return {reached,hp,live:a.hp,contained:roomContains(b,p.x,p.z,.46)};
+  }
+  if(action==='escape'){
+    const a=horde.find(a=>a.hp>0&&a.indoor===id),exit=walk(b.entry.x,b.entry.z),before=hp;
+    // Outside a door the stale callback must be harmless, even at close range.
+    for(let i=0;i<200;i++){
+      deadTime=0;enforceOutdoorPhase();populateWorld(.05);animateWalker(a,.05);enemyDamage(a);
+    }
+    const outside=walk(b.entry.x-b.side*1.5,b.entry.z);
+    damageTimer=enemyWarning=0;u.wound.value=0;$('attackWarn').hidden=true;
+    yaw=-b.side*Math.PI/2;pitch=0;draw(false);
+    return {exit,outside,before,after:hp,contained:roomContains(b,a.mesh.position.x,a.mesh.position.z,.46),outdoors:horde.filter(x=>x.hp>0&&!indoorRoom(x)).length};
+  }
 };
 window.__pixelProbe=kind=>{
   const gl=ctx.renderer.getContext();
@@ -735,12 +844,36 @@ def run():
                 assert barrel=={"before":75,"hit":58,"waiting":58,"healed":68},barrel
                 kill=page.evaluate("__healthProof('kill')")
                 assert kill=={"before":68,"after":68},kill
+                ranked=page.evaluate("__healthProof('ranked-kill')")
+                assert ranked=={"before":68,"after":68,"armor":20},ranked
                 fraction=page.evaluate("__healthProof('fraction')")
                 assert fraction=={"hp":.25,"text":"1","bag":"1%"},fraction
                 report=page.evaluate("__healthProof('report')")
                 assert report["health"]==1 and "HP 1%" in report["text"] and "HP 1%" in report["share"],report
                 if health_dest:page.screenshot(path=str(Path(health_dest)/"dz60-hp-report.jpg"),type="jpeg",quality=83,timeout=30000)
                 print("PASS 8s post-hit wait, +10 HP in next 10s, pause, new-hit restart, integer HUD/bag/report",restart,fraction,report["text"],flush=True)
+                for name in ["school","panchayat","big-house"]:
+                    entered=page.evaluate(f"__buildingProof('{name}','setup')")
+                    assert entered["entered"] and entered["alive"]==1,entered
+                    climbs=page.evaluate(f"__buildingProof('{name}','stairs')")
+                    assert len(climbs)==2 and all(c["up"] for c in climbs) and climbs[-1]["height"]==5.7 and climbs[-1]["dogWait"],climbs
+                    saved=page.evaluate(f"__buildingProof('{name}','save')")
+                    assert saved=={"floor":2,"height":5.7,"unchanged":True,"savedFloor":2,"expected":2},saved
+                    down=page.evaluate(f"__buildingProof('{name}','descent')")
+                    assert down["exit"] and down["reached"][-1]["height"]==0,down
+                entered=page.evaluate("__buildingProof('medical-store','setup')")
+                assert entered["entered"] and entered["alive"]==1,entered
+                inside=page.evaluate("__buildingProof('medical-store','indoor')")
+                assert inside["reached"] and inside["hp"]<100 and inside["contained"],inside
+                escape=page.evaluate("__buildingProof('medical-store','escape')")
+                assert escape["exit"] and escape["outside"] and escape["before"]==escape["after"] and escape["contained"] and escape["outdoors"]==0,escape
+                entered=page.evaluate("__buildingProof('medical-store','sunrise-setup')")
+                assert entered["entered"] and entered["alive"]==1,entered
+                dawn=page.evaluate("__buildingProof('medical-store','indoor')")
+                assert dawn["reached"] and dawn["hp"]<100 and dawn["contained"],dawn
+                dawn_escape=page.evaluate("__buildingProof('medical-store','escape')")
+                assert dawn_escape["exit"] and dawn_escape["before"]==dawn_escape["after"] and dawn_escape["contained"] and dawn_escape["outdoors"]==0,dawn_escape
+                print("PASS three real building stair routes, dog waits below, saved floors and indoor-only sunrise/day attacks",inside,escape,dawn_escape,flush=True)
                 page.evaluate("window.__freeze=false")
             audit=page.evaluate("window.gpuAudit")
             surfaces=[s for s in audit["programs"] if s["surface"]]

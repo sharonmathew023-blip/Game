@@ -140,6 +140,8 @@ uniform sampler2D concrete,asphalt;
 uniform highp sampler2DArray procSurface;
 vec4 tile(float layer,vec2 uv){return texture(procSurface,vec3(uv,layer));}
 uniform bool torch;
+uniform vec4 interiorBounds;
+uniform float interiorTop;
 uniform vec3 flashPoint;
 uniform float flash;
 uniform vec3 tails[2];
@@ -319,6 +321,7 @@ void main(){
     }
   }
   light+=(lightning+sceneFill)*vec3(.46,.61,.92)*(.54+max(0.,norm.y));
+  if(!viewModel&&wp.x>interiorBounds.x&&wp.x<interiorBounds.y&&wp.z>interiorBounds.z&&wp.z<interiorBounds.w&&wp.y<interiorTop){light*=.20;extra*=.12;}
   if(torch&&!viewModel){
     vec3 forward=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
     float beam=cone(wp,cameraPosition,forward,.40,30.);
@@ -478,6 +481,8 @@ export const safeSurfaceFragment=`
 varying vec3 wp,wn,local;
 varying vec4 tint;
 uniform bool torch,viewModel;
+uniform vec4 interiorBounds;
+uniform float interiorTop;
 uniform float lightning,time,fog,wetness,lightScale,sceneFill;
 uniform vec3 ambientLight,sunLight,sunDir,moonDir,airColor;
 uniform vec3 lamps[2];
@@ -492,6 +497,7 @@ void main(){
     vec3 l=lamps[i]-wp;
     light+=vec3(.42,.62,.55)*power[i]*lightScale*(.36+.64*max(0.,dot(n,normalize(l+vec3(.0001)))))/(1.+.08*dot(l,l));
   }
+  if(!viewModel&&wp.x>interiorBounds.x&&wp.x<interiorBounds.y&&wp.z>interiorBounds.z&&wp.z<interiorBounds.w&&wp.y<interiorTop)light*=.20;
   if(torch&&!viewModel){
     vec3 forward=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
     float beam=smoothstep(.82,.98,dot(-eye,forward));

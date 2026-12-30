@@ -2109,8 +2109,8 @@
             gameState.xp += amount;
             while (gameState.xp >= gameState.xpToNext) {
                 gameState.xp -= gameState.xpToNext; gameState.level++; gameState.xpToNext = Math.round(gameState.xpToNext * 1.28 + 25);
-                player.maxHp += 5; player.hp = Math.min(player.maxHp, player.hp + 25); player.speed += 0.12;
-                sfx.playWaveHorn(); showAnnouncement(`LEVEL ${gameState.level}`, '+5 MAX HP • +25 HP • +MOVE SPEED', 1800);
+                player.maxHp += 5; player.speed += 0.12;
+                sfx.playWaveHorn(); showAnnouncement(`LEVEL ${gameState.level}`, '+5 MAX HP • +MOVE SPEED', 1800);
             }
             updateProgressionHUD();
         }
@@ -2172,9 +2172,8 @@
             gameState.waveClearTimer = 1.6; gameState.bossSpawned = false;
             if (waveNum === 5) gameState.event = 'HORDE'; else if (waveNum === 10) gameState.event = 'WARDEN BOSS'; else if (waveNum === 15) gameState.event = 'NIGHTMARE'; else gameState.event = '';
 
-            // Bonus Wave Survival Healing (+20 HP) & Ammo Top-up
+            // Wave survival ammo top-up; kills never restore HP.
             if (waveNum > 1) {
-                player.hp = Math.min(player.maxHp, player.hp + 20);
                 giveAmmo(0.5);
             }
 
