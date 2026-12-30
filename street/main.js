@@ -318,7 +318,7 @@ function updateCompanion(dt,speed){
   if(buildingY>.55||terrace){dog.root.visible=true;state='KUTTAN · WAITING BELOW'}
   else {
     const hint=buildingY<=.55&&mode==='openworld'?nearestUnsearchedLoot(player.x,player.z,lootState,street.buildings,7):null;
-    state=dog.update(dt,player,navigation,horde,null,sound,yaw,speed,hint,nightStealth());
+    state=dog.update(dt,player,navigation,horde,null,sound,yaw,speed,hint,{night:nightStealth()});
   }
   $('dogWarn').hidden=!state;if(state)updateLabel('dogWarn',state);
   return state;
