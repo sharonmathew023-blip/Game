@@ -2205,7 +2205,8 @@ function frame(now){
     if(!reload){[ammo,reserve]=refillMagazine(ammo,reserve,stats.mag);sound.click(.92)}
   }
   if(running){
-    if(!document.hidden){window.__stepCalled=true;window.__stepSeconds=clamp(elapsed,0,.5);battery=stepBattery(battery,torchOn,clamp(elapsed,0,.5));window.__batteryAfter=battery;}
+    if(!document.hidden)battery=stepBattery(battery,torchOn,clamp(elapsed,0,.5));
+    if(torchOn)window.__batteryAfter=battery;
     if(torchOn&&!battery)light(false);
     // Torch flickers and dims when an infected is very close.
     torchGrace=max(0,torchGrace-active);
