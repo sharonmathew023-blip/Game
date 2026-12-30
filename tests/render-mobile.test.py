@@ -309,8 +309,8 @@ window.__daylightProof=()=>{
       for(const b of horde)animateWalker(b,dt);
       updateAcid(dt);enemyDamage(a); // a stale callback must also be harmless.
       street.traffic.update(dt,player,sound,outdoorThreatsAllowed());
-      maxAlive=Math.max(maxAlive,horde.filter(b=>b.hp>0).length);
-      maxVisible=Math.max(maxVisible,horde.filter(b=>b.mesh.visible||b.shade.visible).length);
+      maxAlive=Math.max(maxAlive,horde.filter(b=>b.hp>0&&!b.indoor).length);
+      maxVisible=Math.max(maxVisible,horde.filter(b=>!b.indoor&&(b.mesh.visible||b.shade.visible)).length);
       maxShots=Math.max(maxShots,acid.filter(b=>b.left||b.mesh.visible).length);
       maxWind=Math.max(maxWind,horde.filter(b=>b.wind>0).length);
       maxTraps=Math.max(maxTraps,street.traffic.cars.filter(c=>c.infected&&(c.infected.head.visible||c.infected.body.visible||c.infected.hands.visible)).length);
