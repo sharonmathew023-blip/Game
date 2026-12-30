@@ -32,7 +32,7 @@ export function companion(ctx){
   new Batch().rod([0,0,0],[0,.15,-.19],.052,fur,CLOTH,.036,6).mesh(tail,ctx.world,false);
   new Batch().rod([0,0,0],[0,.09,-.13],.036,fur,CLOTH,.019,6).mesh(tip,ctx.world,false);
   const plants=footPlant(offsets,{stride:.56,lift:.065,reach:.22,stance:.59}),rest=new T.Vector3(0,-.17,0);
-  let phase=0,bark=0,stuck=0,recall=0,side=1,turnLean=0,lootBark=0,lootScratch=0;
+  let phase=0,bark=0,stuck=0,recall=0,side=1,turnLean=0,lootBark=0,lootScratch=0,dangerState=false;
   const p=root.position;
   function behind(player,nav,yaw){
     for(const d of [1.8,2.3,2.8])for(const a of [0,.45,-.45,.8,-.8]){
@@ -47,9 +47,10 @@ export function companion(ctx){
     root.visible=false;stuck=bark=phase=recall=lootBark=lootScratch=turnLean=0;side=1;plants.reset();
   }
   function whistle(sound){recall=3;sound.whistle?.()}
-  function update(dt,player,nav,horde,objective,sound,yaw,speed=0,lootHint=null){
+  function update(dt,player,nav,horde,objective,sound,yaw,speed=0,lootHint=null,opts={}){
+    const night=!!opts.night;
     root.visible=true;phase+=dt;bark=Math.max(0,bark-dt);recall=Math.max(0,recall-dt);
-    lootScratch=lootHint?lootScratch+dt:(lootScratch=0);
+    lootScratch=lootHint||(night&&dangerState)?lootScratch+dt:(lootScratch=0);
     const d=Math.hypot(p.x-player.x,p.z-player.z),ox=p.x,oz=p.z;
     const c=Math.cos(yaw),s=Math.sin(yaw);
     let goal={x:player.x+c*side*1.45+s*.7,z:player.z-s*side*1.45+c*.7};
@@ -76,17 +77,19 @@ export function companion(ctx){
     stuck=d>2.8&&!moving?stuck+dt:Math.max(0,stuck-dt*2);
     if(d>8||stuck>2.2)behind(player,nav,yaw);
     const danger=horde.some(a=>a.hp>0&&Math.hypot(a.mesh.position.x-p.x,a.mesh.position.z-p.z)<8);
-    if(danger&&!bark){bark=5;sound.bark(d)}
+    dangerState=danger;
+    // Night: scratch only near infected, never bark and give the player away.
+    if(danger&&!bark){bark=5;if(!night)sound.bark(d);else sound.scratch?.(d)}
     if(lootHint){
       lootBark-=dt;
-      if(lootBark<=0){lootBark=1.7;sound.bark?.(3.2)}
+      if(lootBark<=0){lootBark=1.7;if(!night)sound.bark?.(3.2)}
     }else lootBark=0;
     const pace=dt?Math.min(8,Math.hypot(p.x-ox,p.z-oz)/dt):0;
     plants.update(p.x,p.z,root.rotation.y,dt,{strideLength:.53+pace*.075,speed:pace,ground:.025});
     turnLean+=(Math.max(-.12,Math.min(.12,-turn*.13))*Math.min(1,pace)-turnLean)*ease(dt,9);root.rotation.z=turnLean;
     root.updateMatrixWorld(true);
     legs.forEach(({leg,shin},i)=>solveLeg(leg,shin,null,plants.feet[i].point,1,rest));
-    if(lootHint&&legs[0])legs[0].leg.rotation.x+=Math.sin(lootScratch*24)*(.12+.34*Math.max(0,Math.sin(lootScratch*5)));
+    if((lootHint||(night&&dangerState))&&legs[0])legs[0].leg.rotation.x+=Math.sin(lootScratch*24)*(.12+.34*Math.max(0,Math.sin(lootScratch*5)));
     const look=moving?-.08:Math.atan2(Math.sin(Math.atan2(player.x-p.x,player.z-p.z)-root.rotation.y),Math.cos(Math.atan2(player.x-p.x,player.z-p.z)-root.rotation.y));
     head.rotation.y+=(Math.max(-.6,Math.min(.6,look))-head.rotation.y)*ease(dt,6);
     head.rotation.x+=(Math.sin(phase*5)*.06-head.rotation.x)*ease(dt,8);

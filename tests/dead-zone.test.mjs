@@ -2307,3 +2307,68 @@ test('noisy obstacles sound at their own spot, include all required kinds, and s
   const blocked=S.throwTarget(0,0,0,9,(x,z,tx,tz)=>Math.hypot(tx-x,tz-z)<4);
   assert.ok(Math.abs(blocked.z)<4.5,'wall stops the throw spot');
 });
+
+test('night stealth is wired into the game: small HUD icons, throw controls, noise rings, Kuttan quiet and joystick gait',async()=>{
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  const companion=await readFile(new URL('../street/companion.js',import.meta.url),'utf8');
+  const controlsSrc=await readFile(new URL('../street/controls.js',import.meta.url),'utf8');
+  const audio=await readFile(new URL('../street/audio.js',import.meta.url),'utf8');
+  assert.match(main,/createStealthWorld\(\)/);
+  assert.match(main,/createNoiseProps\(ctx,street\.root\)/);
+  assert.match(main,/createNoiseFx\(ctx,street\.root\)/);
+  assert.match(main,/stepStealth\(sz,/);
+  assert.match(main,/stealthMark\(a\.stealth\)/);
+  assert.match(main,/zombieCanAttack\(stealthState\)/);
+  assert.match(main,/alertZombie\(a\.stealth,player\.x,player\.z\)/);
+  assert.match(main,/emitStealthNoise\('shot',player\.x,player\.z\)/);
+  assert.match(main,/emitStealthNoise\('loot',target\.spot\.x,target\.spot\.z\)/);
+  assert.match(main,/emitStealthNoise\(stepKind,player\.x,player\.z\)/);
+  assert.match(main,/stepNoiseProps\(noiseObstacles,player\.x,player\.z/);
+  assert.match(main,/emitStealthNoise\('alarm'/);
+  assert.match(main,/emitStealthNoise\(kind,target\.x,target\.z\)/);
+  assert.match(main,/noiseFx\?\.ring\(x,z,noise\.radius,ringColor\(kind\)\)/);
+  assert.match(main,/noiseFx\?\.projectile/);
+  assert.match(main,/throwItem\('stone'\)/);
+  assert.match(main,/throwItem\('bottle'\)/);
+  assert.match(main,/updateStealthMarks\(\)/);
+  assert.match(main,/stealthEl\.classList\.toggle\('lit',torchOn\)/);
+  assert.match(main,/dog\.update\(dt,player,navigation,horde,null,sound,yaw,speed,hint,\{night:stealthNight\(\)\}\)/);
+  assert.match(html,/id="stealthHud"/);
+  assert.match(html,/id="stealthMarks"/);
+  assert.match(html,/id="throwStone"/);
+  assert.match(html,/id="throwBottle"/);
+  assert.match(html,/#stealthHud svg\{width:15px;height:15px/);
+  assert.match(html,/#stealthHud\{position:absolute;[^}]*pointer-events:none\}/);
+  assert.match(html,/\.stealth-mark\[data-state="alert"\]\{color:#ff5b3d\}/);
+  assert.doesNotMatch(html,/id="(?:stealthButton|noiseButton|throwBig|stealthToggle)"/,'no large new stealth button');
+  // Kuttan: night danger scratches only, day bark stays.
+  assert.match(companion,/if\(!night\)sound\.bark\(d\);else sound\.scratch\?\.\(d\)/);
+  assert.match(companion,/if\(!night\)sound\.bark\?\.\(3\.2\)/);
+  assert.match(companion,/const night=!!opts\.night;/);
+  assert.match(audio,/scratch\(distance\)/);
+  assert.match(audio,/noise\(kind,distance=4\)/);
+  assert.match(audio,/cans:sample\(/);
+  assert.match(audio,/stone:sample\(/);
+  // Joystick: small tilt is slow and quiet; full tilt is a run.
+  assert.match(controlsSrc,/stickMag=Math\.min\(1,Math\.hypot\(x,y\)\/radius\)/);
+  assert.match(controlsSrc,/input\.tilt=stickMag/);
+  assert.match(controlsSrc,/input\.sprint=[^;]*stickMag>=\.92/);
+  const win=globalThis.window=new EventTarget();
+  globalThis.document=new EventTarget();
+  globalThis.innerWidth=800;globalThis.innerHeight=360;
+  const stick=element(),pad=controls({canvas:element(),stick,aim:element(),fire:element(),playing:()=>true});
+  send(stick,'pointerdown',1,50,40); // small tilt up, 10 px from centre of a 35 px radius
+  const slow=pad.sample(.05,true);
+  assert.ok(slow.z<0&&Math.abs(slow.z)<.4,'small tilt moves slowly');
+  assert.equal(slow.sprint,false,'small tilt is quiet');
+  assert.ok(slow.tilt>0&&slow.tilt<.4);
+  send(win,'pointerup',1);
+  pad.reset();
+  send(stick,'pointerdown',2,50,15); // full tilt up
+  const run=pad.sample(.05,true);
+  assert.equal(run.sprint,true,'full tilt runs loud');
+  assert.ok(Math.abs(run.tilt-1)<.01&&run.z<-.9);
+  send(win,'pointerup',2);
+  pad.reset();
+});

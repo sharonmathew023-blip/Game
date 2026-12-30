@@ -112,12 +112,12 @@ export function createNoiseFx(ctx,streetRoot){
     return {mesh,mat,life:0,max:.8,size:2.2};
   });
   let next=0;
-  function ring(x,z,radius=6,color=ringColor('glass'),y=.13){
+  function ring(x,z,radius=6,color=ringColor('glass'),y=.16){
     const r=rings[next];next=(next+1)%rings.length;
     r.mesh.position.set(x,y,z);r.mesh.visible=true;
     r.mat.color.setHex(color);r.mat.opacity=.95;
-    r.max=.85;r.life=r.max;r.size=clamp(radius*.26,1.3,4.4);
-    r.mesh.scale.setScalar(.32);
+    r.max=3.4;r.life=r.max;r.size=clamp(radius*.34,2.2,5.2);
+    r.mesh.scale.setScalar(.5);
   }
   const projGeo=new T.SphereGeometry(.055,6,5);
   const projs=Array.from({length:4},()=>{
@@ -138,8 +138,8 @@ export function createNoiseFx(ctx,streetRoot){
       r.life-=dt;
       if(r.life<=0){r.mesh.visible=false;continue}
       const t=1-r.life/r.max;
-      r.mesh.scale.setScalar(.32+t*r.size);
-      r.mat.opacity=.95*(1-t)*(1-t*.35);
+      r.mesh.scale.setScalar(.5+t*r.size);
+      r.mat.opacity=.92*(1-t*t*t);
     }
     for(const p of projs){
       if(p.life<=0)continue;
