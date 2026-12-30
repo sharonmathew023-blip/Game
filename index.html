@@ -547,6 +547,8 @@ code{font-family:monospace}
 @media(max-width:399px) and (max-height:399px){
   .playing #actionButtons{top:44px}
   .playing #actionButtons .hud{height:28px}
+  .playing #actionButtons{flex-wrap:nowrap}
+  .playing #throwStone,.playing #throwBottle{display:none}
   #weaponGuide{top:calc(var(--top) + 74px);transform:none;left:calc(var(--left) + 3*var(--hud-gait) + 3*var(--hud-gap))}
 }
 @media(max-width:380px) and (max-height:399px){.story.playing #objective,.story.playing #next{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#weaponGuide{font-size:8px;padding:3px 4px;gap:3px}#weaponDirection{font-size:14px}}
