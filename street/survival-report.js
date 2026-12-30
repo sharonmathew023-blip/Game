@@ -1,4 +1,5 @@
 // Local, per-attempt results for Open World Story. Never writes ranked scores.
+import {displayHealth} from './health.js?v=dz60';
 import {safeWorld,WORLD_ZONES} from './world-layout.js?v=dz1';
 export const BEST_KEY='dz-story-best-score-v1';
 const TYPES=['walker','runner','tank','boss','spitter','screamer','crawler'];
@@ -59,7 +60,7 @@ export function buildReport(attempt,stats,result='death',ending=null){
     malayalam:victory?'കഥ പൂർത്തിയായി':home?'വീട്ടിലെത്തി':'യാത്ര അവസാനിച്ചു',
     reason:victory?ENDINGS[ending]:home?'Reached the safe home compound':attempt.cause||'Overrun by the infected',
     name:String(stats.name||'Guest').trim().slice(0,48)||'Guest',
-    location:String(stats.location||'Kerala').slice(0,70),
+    location:String(stats.location||'Kerala').slice(0,70),health:displayHealth(stats.hp??(type==='death'?0:100)),
     seconds:integer(attempt.seconds),distance:number(attempt.distance),visits,
     goals:goals.map(id=>GOALS[id]),goalTotal:Object.keys(GOALS).length,byType,kills,
     headshots:Math.min(kills,integer(stats.headshots)),attacks,hits,accuracy:attacks?Math.round(hits/attacks*100):null,
@@ -67,7 +68,7 @@ export function buildReport(attempt,stats,result='death',ending=null){
   };
 }
 export function resultText(r){
-  return ['DEAD ZONE — '+r.title, r.name+' · '+r.reason+' · '+r.location,
+  return ['DEAD ZONE — '+r.title, r.name+' · '+r.reason+' · '+r.location+' · HP '+r.health+'%',
     r.score+' points | '+r.rank+' | Best: '+r.best,
     'Survived '+durationLabel(r.seconds)+' | Walked '+distanceLabel(r.distance),
     'Kills '+r.kills+' (Walker '+r.byType.walker+', Runner '+r.byType.runner+', Brute '+r.byType.tank+', Boss '+r.byType.boss+', Spitter '+r.byType.spitter+', Screamer '+r.byType.screamer+', Crawler '+r.byType.crawler+')',
@@ -91,7 +92,7 @@ export function drawSurvivalCard(ctx,r,W=900,H=1200){
   text('DEAD ZONE  /  SURVIVAL REPORT',60,114,26,muted);
   text(r.title,60,224,78,accent,900);
   text(r.reason,60,270,31,cream);
-  text(r.name+'  ·  '+r.location,60,317,27,muted);
+  text(r.name+'  ·  '+r.location+'  ·  HP '+r.health+'%',60,317,27,muted);
   text('SCORE',60,397,24,muted);
   text(r.score.toLocaleString('en-IN'),60,520,123,cream,900,470);
   text(r.rank.toUpperCase(),560,409,36,accent,900,280);
