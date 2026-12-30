@@ -32,7 +32,7 @@ export function companion(ctx){
   new Batch().rod([0,0,0],[0,.15,-.19],.052,fur,CLOTH,.036,6).mesh(tail,ctx.world,false);
   new Batch().rod([0,0,0],[0,.09,-.13],.036,fur,CLOTH,.019,6).mesh(tip,ctx.world,false);
   const plants=footPlant(offsets,{stride:.56,lift:.065,reach:.22,stance:.59}),rest=new T.Vector3(0,-.17,0);
-  let phase=0,bark=0,stuck=0,recall=0,side=1,turnLean=0;
+  let phase=0,bark=0,stuck=0,recall=0,side=1,turnLean=0,lootBark=0,lootScratch=0;
   const p=root.position;
   function behind(player,nav,yaw){
     for(const d of [1.8,2.3,2.8])for(const a of [0,.45,-.45,.8,-.8]){
@@ -44,11 +44,12 @@ export function companion(ctx){
   function reset(player,nav,yaw=0){
     p.set(player.x+1.4*Math.cos(yaw)+.6*Math.sin(yaw),0,player.z-1.4*Math.sin(yaw)+.6*Math.cos(yaw));
     if(!nav.clear(p.x,p.z)&&!behind(player,nav,yaw)){p.copy(player);p.y=0;nav.place(p)}
-    root.visible=false;stuck=bark=phase=recall=turnLean=0;side=1;plants.reset();
+    root.visible=false;stuck=bark=phase=recall=lootBark=lootScratch=turnLean=0;side=1;plants.reset();
   }
   function whistle(sound){recall=3;sound.whistle?.()}
-  function update(dt,player,nav,horde,objective,sound,yaw,speed=0){
+  function update(dt,player,nav,horde,objective,sound,yaw,speed=0,lootHint=null){
     root.visible=true;phase+=dt;bark=Math.max(0,bark-dt);recall=Math.max(0,recall-dt);
+    lootScratch=lootHint?lootScratch+dt:(lootScratch=0);
     const d=Math.hypot(p.x-player.x,p.z-player.z),ox=p.x,oz=p.z;
     const c=Math.cos(yaw),s=Math.sin(yaw);
     let goal={x:player.x+c*side*1.45+s*.7,z:player.z-s*side*1.45+c*.7};
@@ -76,17 +77,22 @@ export function companion(ctx){
     if(d>8||stuck>2.2)behind(player,nav,yaw);
     const danger=horde.some(a=>a.hp>0&&Math.hypot(a.mesh.position.x-p.x,a.mesh.position.z-p.z)<8);
     if(danger&&!bark){bark=5;sound.bark(d)}
+    if(lootHint){
+      lootBark-=dt;
+      if(lootBark<=0){lootBark=1.7;sound.bark?.(3.2)}
+    }else lootBark=0;
     const pace=dt?Math.min(8,Math.hypot(p.x-ox,p.z-oz)/dt):0;
     plants.update(p.x,p.z,root.rotation.y,dt,{strideLength:.53+pace*.075,speed:pace,ground:.025});
     turnLean+=(Math.max(-.12,Math.min(.12,-turn*.13))*Math.min(1,pace)-turnLean)*ease(dt,9);root.rotation.z=turnLean;
     root.updateMatrixWorld(true);
     legs.forEach(({leg,shin},i)=>solveLeg(leg,shin,null,plants.feet[i].point,1,rest));
+    if(lootHint&&legs[0])legs[0].leg.rotation.x+=Math.sin(lootScratch*24)*(.12+.34*Math.max(0,Math.sin(lootScratch*5)));
     const look=moving?-.08:Math.atan2(Math.sin(Math.atan2(player.x-p.x,player.z-p.z)-root.rotation.y),Math.cos(Math.atan2(player.x-p.x,player.z-p.z)-root.rotation.y));
     head.rotation.y+=(Math.max(-.6,Math.min(.6,look))-head.rotation.y)*ease(dt,6);
     head.rotation.x+=(Math.sin(phase*5)*.06-head.rotation.x)*ease(dt,8);
     tail.rotation.y+=(Math.sin(phase*(danger?9:5))*.5-tail.rotation.y)*ease(dt,10);
     tip.rotation.y+=(Math.sin(phase*(danger?9:5)-.8)*.45-tip.rotation.y)*ease(dt,7);
-    return recall>0?'KUTTAN · COMING':danger?'KUTTAN · INFECTED NEARBY':'';
+    return recall>0?'KUTTAN · COMING':danger?'KUTTAN · INFECTED NEARBY':lootHint?'KUTTAN · LOOT NEAR':'';
   }
   return {root,reset,update,whistle};
 }

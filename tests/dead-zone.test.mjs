@@ -1125,7 +1125,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v36'/);
+  assert.match(sw,/const VERSION='dz-v37'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1136,11 +1136,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz61',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz62',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz61'),'main.js script version is stale');
+  assert.ok(html.includes('street/main.js?v=dz62'),'main.js script version is stale');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1561,7 +1561,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz61</,'menu must show build version v dz61');
+  assert.match(html,/id="buildVer"[^>]*>v dz62</,'menu must show build version v dz62');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -2026,6 +2026,42 @@ test('medicine and bandage stay in the bag and heal only when used',async()=>{
   const med=L.useHealItem(bag,hp,'medicine');
   assert.equal(med.used,true);assert.equal(med.hp,100);assert.equal(bag.medicine,undefined);
   assert.deepEqual(L.cleanBag(JSON.parse(JSON.stringify({medicine:2,bandage:1,bad:-4}))),{medicine:2,bandage:1});
+});
+
+test('building loot uses the existing interaction button, persists in saves and wires Kuttan, glint and map hints',async()=>{
+  const L=await import('../street/loot.js');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  const companion=await readFile(new URL('../street/companion.js',import.meta.url),'utf8');
+  const map=await readFile(new URL('../street/map.js',import.meta.url),'utf8');
+  assert.match(main,/searchLoot\(lootState,target\.room\)/);
+  assert.match(main,/bag=addLootToBag\(bag,result\.found\)/);
+  assert.match(main,/bag=cleanBag\(checkpoint\?\.bag\)/);
+  assert.match(main,/searched:lootState\.searched/);
+  assert.match(main,/useHealItem\(bag,hp,id\)/);
+  assert.match(main,/nearbyLootTarget\(\)/);
+  assert.match(main,/trafficLootLabel',loot\.searched\?'EMPTY':'SEARCH'/);
+  assert.match(main,/createLootMarkers/);
+  assert.match(main,/mapLootMarkers/);
+  assert.match(main,/nearestUnsearchedLoot/);
+  assert.match(main,/lootMarkers\?\.update/);
+  assert.match(html,/id="trafficLootAction"/);
+  assert.match(html,/\.inv-use\{/);
+  assert.doesNotMatch(html,/id="(?:buildingSearch|lootSearch|searchBtn|useMedicine)"/,'no new HUD control');
+  assert.match(companion,/KUTTAN · LOOT NEAR/);
+  assert.match(companion,/lootScratch/);
+  assert.match(companion,/sound\.bark\?\./);
+  assert.match(map,/en:'Loot'/);
+  assert.match(map,/b\.searched/);
+  const apply=main.slice(main.indexOf('function applyLootItems('),main.indexOf('function interactTraffic('));
+  assert.doesNotMatch(apply,/\bhp\s*(?:\+=|=)/,'loot must never heal on pickup');
+  const room={id:'medical-store',kind:'pharmacy'};
+  const empty=L.createLootState();
+  assert.equal(L.mapLootMarkers([room],empty)[0].searched,false);
+  L.searchLoot(empty,room);
+  assert.equal(L.mapLootMarkers([room],empty)[0].searched,true,'searched map marker is grey');
+  const found=L.nearestUnsearchedLoot(L.lootSpot?0:0,0,empty,[room]);
+  assert.equal(found,null,'searched building is not hinted');
 });
 
 test('real building entrances and all stair landings stay reachable',async()=>{

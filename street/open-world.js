@@ -1,5 +1,5 @@
-import {architecture} from './architecture.js?v=dz61';
-import {BUILDING_SITES,roomContains,stairFor} from './buildings.js?v=dz61';
+import {architecture} from './architecture.js?v=dz62';
+import {BUILDING_SITES,roomContains,stairFor} from './buildings.js?v=dz62';
 import * as T from '../vendor/three.module.min.js';
 import {buildTownTraffic} from './traffic.js?v=dz59';
 import {buildWorldHazards} from './hazards.js?v=dz57';
