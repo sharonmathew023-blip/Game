@@ -78,6 +78,10 @@ export function streetAudio(camera,horde,button){
         return (Math.sin(tau*f*t)*1.45+Math.sin(tau*f*2*t)*.35+2.6*l+n*.4*Math.exp(-60*t))*Math.exp(-8.5*t)*Math.min(1,t*260);
       }),
       boom:sample(1.1,(t,n,l,m)=>n*2.2*Math.exp(-24*t)+(m*3+l*5)*Math.exp(-5*t)+Math.sin(tau*(44*t+2*(1-Math.exp(-24*t))))*.9*Math.exp(-4*t)),
+      caw:sample(.52,(t,n,l,m)=>{
+        const f=tau*(405*t-152*t*t)+.55*Math.sin(97*t);
+        return (Math.sin(f)+.6*Math.sin(2*f)+.42*Math.sin(3*f)+m*1.1)*Math.sin(Math.PI*t/.52)**.65;
+      }),
       bark:sample(.27,(t,n,l,m)=>{const f=tau*(220*t-170*t*t);return (Math.sin(f)+.66*Math.sin(2*f)+.32*Math.sin(4*f)+1.6*m)*Math.min(1,t*100)*Math.exp(-t*10)}),
       caw:sample(.34,(t,n,l,m)=>{const f=tau*(760*t-150*t*t);return (Math.sin(f)+.55*Math.sin(2*f)+.28*Math.sin(3*f)+1.1*m)*(.6+.4*Math.sin(t*95))*Math.min(1,t*90)*Math.exp(-t*7)}),
       chirp:sample(.22,(t,n,l,m)=>{const f=tau*(1750*t+520*t*t);return (Math.sin(f)+.4*Math.sin(2*f)+.2*m)*Math.sin(t*Math.PI/.22)**2*Math.exp(-t*5)}),
@@ -210,6 +214,7 @@ export function streetAudio(camera,horde,button){
     sniper(){if(ac)one(clips.sniper,.9,.96+Math.random()*.06)},
     shell(){if(ac&&clink<=0){clink=.075;one(clips.shell,.16,.9+Math.random()*.3)}},
     whistle(){if(ac)one(clips.whistle,.42)},
+    caw(distance){if(ac&&enabled&&!muted){const gain=.27*(1-distance/30);one(clips.caw,gain,.94);one(clips.caw,gain*.7,.86,.62)}},
     bark(distance){if(ac&&enabled&&!muted){one(clips.bark,.65*Math.max(.15,1-distance/20),.92);one(clips.bark,.48*Math.max(.15,1-distance/20),1.06,.31)}},
     scratch(distance){if(ac&&enabled&&!muted)one(clips.scratch,.3*Math.max(.2,1-distance/16),.95+Math.random()*.1)},
     noise(kind,distance=4){
@@ -221,6 +226,19 @@ export function streetAudio(camera,horde,button){
     storyCue(key){if(ac&&clips[key])one(clips[key],.42)},
     trafficAlarm(distance){if(ac)one(clips.alarm,.45*Math.max(0,1-distance/24))},
     trafficBang(distance){if(ac)one(clips.bang,.48*Math.max(0,1-distance/5))},
+    clatter(kind){
+      if(!ac||muted||!enabled)return;
+      if(kind==='glass'||kind==='bottles'){
+        one(clips.glass,.53,kind==='glass'?1.12:.72);one(clips.shell,.24,1.32,.09);
+      }else if(kind==='leaves'){
+        one(clips.glass,.16,.48);one(clips.walk,.24,1.12,.06);
+      }else if(kind==='gate'){
+        one(clips.scrape,.45,.72);one(clips.bang,.44,.8,.21);
+      }else{
+        one(clips.bang,.45,kind==='bucket'?.66:1.18);
+        one(clips.shell,kind==='stone'?.13:.46,kind==='cans'?1.36:.69,.08);
+      }
+    },
     glass(){if(ac)one(clips.glass,.5)},
     click(rate=1){if(ac)one(clips.click,.54,rate)},
     storm(){thunder=.55+Math.random()*.9},

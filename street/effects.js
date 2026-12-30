@@ -1,5 +1,6 @@
+import {perches,flight} from './dusk.js?v=dz63';
 import * as T from '../vendor/three.module.min.js';
-import {drawn, random, v, sin, cos, PI, clamp} from './geometry.js?v=dz6';
+import {Batch,drawn, random, v, sin, cos, PI, clamp} from './geometry.js?v=dz6';
 
 function splatter(isBlood,seed) {
   const r=random(seed);
@@ -175,8 +176,42 @@ export function effects(ctx) {
   function blast(origin){
     smoke(origin);smoke(origin);smoke(origin);burst(origin,false,true);
   }
-  // No crows on dead bodies. Evening crows live in crows.js and use wires/roofs.
-  return {update,stamp,burst,smoke,blast,reset(){
+  const feather=new T.MeshBasicMaterial({color:0x151b21});
+  const form=new Batch().oval(0,.20,0,.115,.14,.22,0).oval(0,.33,.14,.095,.10,.10,0)
+    .rod([0,.33,.20],[0,.315,.365],.045,0,0,.005,5).box(0,.16,-.23,.14,.04,.24,0,0,.25);
+  for(const side of [-1,1])form.rod([side*.05,0,0],[side*.05,.14,.02],.014,0,0,.014,4);
+  const body=form.geometry(),wing=new T.BoxGeometry(.37,.026,.15);
+  const flock=perches.map((_,i)=>{
+    const bird=new T.Mesh(body,feather);bird.visible=false;scene.add(bird);
+    for(const side of [-1,1]){
+      const w=new T.Mesh(wing,feather);w.visible=false;bird.add(w);
+    }
+    return bird;
+  });
+  let cawWait=0;
+  function dusk(dt,t,phase,remaining,player,sound){
+    let nearest=Infinity;
+    for(let i=0;i<flock.length;i++){
+      const bird=flock[i],s=flight(phase,remaining,i),[x,y,z]=perches[i];
+      const distance=Math.hypot(x-player.x,z-player.z);
+      bird.visible=s!==null&&distance<29;
+      if(!bird.visible)continue;
+      nearest=Math.min(nearest,distance);
+      const side=i%2?1:-1;
+      bird.position.set(x+side*s*2,y+s*1.65,z+s*3);
+      bird.rotation.y=s?side*.59:side*1.28+.1*Math.sin(t*2+i);
+      bird.rotation.x=s?-.32:Math.sin(t*3+i)*.045;
+      const flap=Math.sin(t*16+i)*.85;
+      for(let j=0;j<2;j++){
+        const w=bird.children[j],k=j?1:-1;w.visible=s>0;
+        w.position.set(k*(.08+.18*Math.cos(flap)),.22+.18*Math.sin(flap),0);w.rotation.z=k*flap;
+      }
+    }
+    cawWait=Math.max(0,cawWait-dt);
+    if(dt>0&&!cawWait&&nearest<22&&remaining>170){sound.caw(nearest);cawWait=6+Math.random()*4}
+  }
+  return {update,stamp,burst,smoke,blast,dusk,reset(){
     ring.forEach(m=>m.visible=false);info.fill(0,0,free*4);
+    for(const bird of flock)bird.visible=false;cawWait=0;
   }};
 }

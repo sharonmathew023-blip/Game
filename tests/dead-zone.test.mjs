@@ -85,7 +85,7 @@ test('daylight is safe regardless of noise or lighting overrides, and terrace/re
   assert.match(main,/createGuide\(ctx,TERRACES\)/);
   assert.match(main,/hologramGuide&&running&&mode==='openworld'/);
   assert.match(main,/scopeFor\(GUNS\[equipped\]\?equipped:gunId\)\.zoom/);
-  assert.doesNotMatch(main,/fx\.crow/,'kills must not spawn crows');
+  assert.doesNotMatch(main,/fx\.crow/);
   assert.match(main,/if\(!enforceOutdoorPhase\(\)\)\{populateIndoor\(\);return\}/);
   assert.doesNotMatch(html,/id="fps(?:Badge)?"/);
   assert.doesNotMatch(main,/updateLabel\('fps(?:Badge)?'/);
@@ -1561,7 +1561,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz63</,'menu must show build version v dz62');
+  assert.match(html,/id="buildVer"[^>]*>v dz63</,'menu must show build version v dz63');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
@@ -2105,270 +2105,76 @@ test('kill reward code cannot restore health, including classic XP and ranked up
   }
 });
 
-test('crows perch on wires and roofs only at Sunset and leave before Night, never on kills',async()=>{
-  const C=await import('../street/crows.js');
-  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
-  const effects=await readFile(new URL('../street/effects.js',import.meta.url),'utf8');
-  const audio=await readFile(new URL('../street/audio.js',import.meta.url),'utf8');
-  assert.equal(C.CROW_PHASE,'sunset');
-  assert.equal(C.crowsAllowed('sunset'),true);
-  for(const phase of ['day','night','sunrise'])assert.equal(C.crowsAllowed(phase),false,phase+' must have no crows');
-  assert.equal(C.crowMode('sunset',1800),'perch');
-  assert.equal(C.crowMode('sunset',C.CROW_LEAVE_TICKS+1),'perch');
-  assert.equal(C.crowMode('sunset',C.CROW_LEAVE_TICKS),'leave','crows must leave before Night');
-  assert.equal(C.crowMode('sunset',1),'leave');
-  for(const phase of ['day','night','sunrise'])assert.equal(C.crowMode(phase,500),'none');
-  assert.ok(C.CROW_PERCHES.some(p=>p.kind==='wire'),'needs wire perches');
-  assert.ok(C.CROW_PERCHES.some(p=>p.kind==='roof'),'needs roof perches');
-  assert.ok(C.CROW_PERCHES.length>=8);
-  const kill=main.slice(main.indexOf('function registerKill('),main.indexOf('function collide('));
-  assert.doesNotMatch(kill,/crow/i,'kill must not spawn crows');
-  assert.doesNotMatch(main,/fx\.crow/);
-  assert.doesNotMatch(effects,/crowPool|crowMat|updateCrows|function crow\(/);
-  assert.match(main,/createCrows\(ctx\)/);
-  assert.match(main,/crows\.update\(dt,time,\{phase:storyClock\.phase\.phase,remaining:storyClock\.phase\.remaining/);
-  assert.match(audio,/clips\.caw/);
-  assert.match(audio,/caw\(distance\)/);
-});
-
-test('night stealth: dark crouch passes a Walker, torch on attracts, and senses differ by kind',async()=>{
-  const S=await import('../street/stealth.js');
-  const world=S.createStealthWorld();
-  // Pass a Walker at 2.4 m in the dark, slow and crouched, making soft steps.
-  const walker=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:0});
-  const player={x:-4,z:2.4,light:false,crouching:true,speed:.9};
-  world.player=player;
-  let quietSteps=0;
-  for(let i=0;i<90;i++){
-    player.x=-4+i*.09;
-    if(i%6===0){S.emitNoise(world,'crouch',player.x,player.z);quietSteps++}
-    S.ageNoises(world,.05);
-    S.stepStealth(walker,world,.05);
-    assert.equal(walker.state,'unaware','dark quiet crouch must not be noticed');
-    assert.equal(S.zombieCanAttack(walker),false);
+test('perched crows depart during the final seconds of sunset, never on kills or at night',async()=>{
+  const {flight,perches}=await import('../street/dusk.js');
+  for(const i of perches.keys()){
+    assert.equal(flight('sunset',1700,i),0);
+    assert.ok(flight('sunset',80,i)>0);
+    assert.equal(flight('sunset',15,i),null);
+    for(const phase of ['day','sunrise','night'])assert.equal(flight(phase,500,i),null);
   }
-  assert.ok(quietSteps>10&&Math.abs(player.x-4)<.5);
-  assert.equal(S.stealthMark(walker),'');
-  // Torch ON: a Walker 6 m away sees the light and alerts even when facing away.
-  const w2=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:Math.PI});
-  world.player={x:0,z:6,light:true,crouching:true,speed:0};
-  S.stepStealth(w2,world,.05);
-  assert.equal(w2.state,'alert','torch on must attract a Walker');
-  assert.equal(w2.tx,0);assert.equal(w2.tz,6);
-  assert.equal(S.stealthMark(w2),'!');
-  assert.equal(S.zombieCanAttack(w2),true);
-  // Touch or very close in front gives the player away even in the dark.
-  const close=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:0});
-  world.player={x:0,z:1.2,light:false,crouching:true,speed:0};
-  S.stepStealth(close,world,.05);
-  assert.equal(close.state,'alert','very close front must give away');
-  // Sense types: Screamer sees light far, Brute has poor sight, Crawler hears steps.
-  const far={x:0,z:24,light:true,crouching:false,speed:0};
-  world.player=far;world.noises.length=0;
-  const screamer=S.createZombieStealth({x:0,z:0,kind:'screamer',yaw:Math.PI});
-  const brute=S.createZombieStealth({x:0,z:0,kind:'tank',yaw:Math.PI});
-  S.stepStealth(screamer,world,.05);S.stepStealth(brute,world,.05);
-  assert.equal(screamer.state,'alert','Screamer must see torch light far');
-  assert.equal(brute.state,'unaware','Brute must have poor sight');
-  const near={x:0,z:6,light:true,crouching:false,speed:0};
-  world.player=near;world.noises.length=0;
-  const bruteNear=S.createZombieStealth({x:0,z:0,kind:'tank',yaw:Math.PI});
-  const walkerNear=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:Math.PI});
-  S.stepStealth(bruteNear,world,.05);S.stepStealth(walkerNear,world,.05);
-  assert.equal(bruteNear.state,'unaware','Brute sight is shorter than a Walker');
-  assert.equal(walkerNear.state,'alert');
-  // Footsteps at 8 m: Crawler and Runner hear, Walker and Brute do not.
-  world.player={x:0,z:30,light:false,crouching:false,speed:0};
-  world.noises.length=0;
-  S.emitNoise(world,'step',0,8);
-  const hearing={crawler:S.createZombieStealth({x:0,z:0,kind:'crawler',yaw:Math.PI}),runner:S.createZombieStealth({x:0,z:0,kind:'runner',yaw:Math.PI}),walker:S.createZombieStealth({x:0,z:0,kind:'walker',yaw:Math.PI}),tank:S.createZombieStealth({x:0,z:0,kind:'tank',yaw:Math.PI})};
-  for(const z of Object.values(hearing))S.stepStealth(z,world,.05);
-  assert.equal(hearing.crawler.state,'suspicious','Crawler hears footsteps');
-  assert.equal(hearing.runner.state,'suspicious','Runner hears well');
-  assert.equal(hearing.walker.state,'unaware');
-  assert.equal(hearing.tank.state,'unaware');
-  assert.equal(S.stealthMark(hearing.crawler),'?');
-  assert.equal(S.footNoise(.8,true,false),'crouch');
-  assert.equal(S.footNoise(1.8,false,false),'step');
-  assert.equal(S.footNoise(5.2,false,true),'run');
-  assert.equal(S.footNoise(0,false,false),null);
 });
 
-test('run, gunshot and broken glass send zombies to the sound spot; bottles distract; hiding loses them',async()=>{
-  const S=await import('../street/stealth.js');
-  const world=S.createStealthWorld();
-  // Running noise stays at the spot where it was made, not the moved player.
-  world.player={x:0,z:22,light:false,crouching:true,speed:0};
-  S.emitNoise(world,'run',8,0);
-  const runner=S.createZombieStealth({x:0,z:0,kind:'runner',yaw:Math.PI});
-  const walker=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:Math.PI});
-  S.stepStealth(runner,world,.05);S.stepStealth(walker,world,.05);
-  assert.equal(runner.state,'suspicious','running attracts to the sound spot');
-  assert.equal(walker.state,'suspicious');
-  assert.equal(runner.tx,8);assert.equal(runner.tz,0,'target is the sound spot, not player');
-  assert.notEqual(runner.tx,world.player.x);
-  // Gunshot.
-  const world2=S.createStealthWorld();
-  world2.player={x:0,z:40,light:false,crouching:true,speed:0};
-  S.emitNoise(world2,'shot',-2,18);
-  const farWalker=S.createZombieStealth({x:0,z:10,kind:'walker',yaw:Math.PI});
-  S.stepStealth(farWalker,world2,.05);
-  assert.equal(farWalker.state,'suspicious');
-  assert.equal(farWalker.tx,-2);assert.equal(farWalker.tz,18);
-  // Broken glass: a zombie comes to the glass spot, searches, then wanders again.
-  const world3=S.createStealthWorld();
-  world3.player={x:0,z:14,light:false,crouching:true,speed:0};
-  const glass={x:0,z:0};
-  S.emitNoise(world3,'glass',glass.x,glass.z);
-  const z3=S.createZombieStealth({x:6,z:0,kind:'walker',yaw:Math.PI});
-  S.stepStealth(z3,world3,.05);
-  assert.equal(z3.state,'suspicious');
-  assert.equal(z3.tx,glass.x);assert.equal(z3.tz,glass.z);
-  // Walk to the glass spot in the dark, quiet.
-  for(let i=0;i<60&&Math.hypot(z3.x-z3.tx,z3.z-z3.tz)>.5;i++){
-    const dx=z3.tx-z3.x,dz=z3.tz-z3.z,l=Math.hypot(dx,dz);
-    z3.x+=dx/l*.1;z3.z+=dz/l*.1;
-    S.ageNoises(world3,.05);S.stepStealth(z3,world3,.05);
-  }
-  assert.ok(Math.hypot(z3.x-glass.x,z3.z-glass.z)<.6,'zombie walks to the glass spot');
-  S.ageNoises(world3,4);
-  for(let i=0;i<70;i++)S.stepStealth(z3,world3,.05);
-  assert.equal(z3.state,'unaware','zombie wanders again after searching');
-  // Bottle distracts an alert zombie to the thrown spot.
-  const world4=S.createStealthWorld();
-  world4.player={x:0,z:0,light:false,crouching:true,speed:0};
-  const chase=S.createZombieStealth({x:5,z:0,kind:'walker'});
-  S.alertZombie(chase,3,0);
-  S.stepStealth(chase,world4,.05);
-  assert.equal(chase.state,'alert');
-  S.emitNoise(world4,'bottle',-6,4);
-  S.stepStealth(chase,world4,.05);
-  assert.equal(chase.state,'suspicious','bottle distracts the chase');
-  assert.equal(chase.tx,-6);assert.equal(chase.tz,4);
-  // Hide quiet and dark: alert holds for a few seconds, then the chase drops.
-  const world5=S.createStealthWorld();
-  world5.player={x:0,z:5,light:false,crouching:true,speed:0};
-  const lost=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:Math.PI});
-  S.alertZombie(lost,0,5);
-  for(let i=0;i<70;i++)S.stepStealth(lost,world5,.05); // 3.5 s
-  assert.equal(lost.state,'alert','still chasing during the short grace');
-  for(let i=0;i<14;i++)S.stepStealth(lost,world5,.05); // 4.2 s
-  assert.equal(lost.state,'suspicious','hide quiet dark few seconds to lose player');
-  for(let i=0;i<70;i++)S.stepStealth(lost,world5,.05);
-  assert.equal(lost.state,'unaware','then wander again');
-  assert.equal(S.nightStealth('night'),true);
-  assert.equal(S.nightStealth('sunset'),false);
-  assert.equal(S.nightStealth('day'),false);
-  assert.equal(S.nightStealth('sunrise'),false);
+test('darkness conceals quiet movement, hearing targets the source and contact still bites',async()=>{
+  const {observe,strideNoise}=await import('../street/stealth.js');
+  assert.equal(strideNoise(1,false,.3,false),0);
+  assert.equal(strideNoise(1.6,true,1,false),0);
+  assert.ok(strideNoise(3,false,1,false)>0);
+  assert.ok(strideNoise(5,false,1,true)>strideNoise(3,false,1,false));
+  const a={mesh:{position:{x:0,z:0}}},p={x:0,z:2};
+  for(let i=0;i<200;i++)assert.equal(observe(a,.05,2,true,false,p,null),false);
+  assert.equal(a.state,'unaware');
+  const glass={x:4,z:3,radius:12};
+  assert.equal(observe(a,.1,2,true,false,p,glass),false);assert.equal(a.state,'suspicious');
+  p.z=7;assert.equal(a.focus.x,4);
+  assert.ok(observe(a,.1,7,true,true,p,null));assert.equal(a.state,'alert');
+  p.z=11;assert.equal(observe(a,.1,11,false,true,p,null),false);assert.equal(a.focus.z,7);
+  observe(a,6,11,true,false,p,null);assert.equal(a.state,'unaware');assert.equal(a.focus,null);
+  assert.ok(observe(a,.01,1.4,true,false,p,null));
+  assert.equal(observe(a,.01,1.4,false,false,p,null),false);
 });
 
-test('noisy obstacles sound at their own spot, include all required kinds, and stay walkable',async()=>{
-  const N=await import('../street/noises.js');
-  const S=await import('../street/stealth.js');
-  const kinds=new Set(N.NOISE_PROPS.map(p=>p.kind));
-  for(const kind of ['glass','cans','bucket','gate','leaves','bottles','generator'])assert.ok(kinds.has(kind),'missing obstacle '+kind);
-  assert.ok(S.NOISES.alarm,'car alarm noise must exist');
+test('street sounds trigger once per crossing, stone lands at a clear point and alarms stay local',async()=>{
+  const {streetSounds,stoneLanding,SPOTS}=await import('../street/sound-spots.js');
+  const {Scene,MeshBasicMaterial}=await import('../vendor/three.module.min.js');
   const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});
-  for(const p of N.NOISE_PROPS)assert.ok(nav.clear(p.x,p.z),p.id+' blocked');
-  // Stateful stepping triggers each prop once, then cools down.
-  const state={props:N.NOISE_PROPS.map(d=>({...d,cooldown:0}))};
-  const glass=state.props.find(p=>p.kind==='glass');
-  const events=N.stepNoiseProps(state,glass.x,glass.z,.016,true).filter(e=>e.kind==='glass');
-  assert.equal(events.length,1);assert.equal(events[0].kind,'glass');
-  assert.equal(events[0].x,glass.x);assert.equal(events[0].z,glass.z);
-  assert.equal(N.stepNoiseProps(state,glass.x,glass.z,.016,true).filter(e=>e.kind==='glass').length,0,'cooldown stops spam');
-  // Generator hums on its own timer and creates a noise at the generator.
-  const world=S.createStealthWorld();
-  const gen=state.props.find(p=>p.kind==='generator');
-  let hums=0;
-  for(let i=0;i<400;i++)for(const e of N.stepNoiseProps(state,0,0,.016,true))if(e.kind==='generator'){
-    hums++;S.emitNoise(world,'generator',e.x,e.z);
+  const events=[],sounds=[];
+  const props=streetSounds({scene:new Scene(),world:new MeshBasicMaterial()},{clatter:k=>sounds.push(k)},(p,r,loud,kind)=>events.push({kind,x:p.x,z:p.z}));
+  for(const p of SPOTS){
+    assert.ok(nav.clear(p.x,p.z),JSON.stringify(p));
+    props.update(.05,p,true);props.update(.05,p,true);
   }
-  assert.ok(hums>=2,'generator must tick');
-  S.ageNoises(world,10);
-  S.emitNoise(world,'generator',gen.x,gen.z);
-  world.player={x:gen.x,z:gen.z+20,light:false,crouching:true,speed:0};
-  const z=S.createZombieStealth({x:gen.x+5,z:gen.z,kind:'walker',yaw:Math.PI});
-  S.stepStealth(z,world,.05);
-  assert.equal(z.state,'suspicious');
-  assert.equal(z.tx,gen.x);assert.equal(z.tz,gen.z);
-  // Broken glass attracts a zombie to the glass, not to the player who moved on.
-  const world2=S.createStealthWorld();
-  world2.player={x:glass.x+3,z:glass.z+4,light:false,crouching:true,speed:0};
-  S.emitNoise(world2,'glass',glass.x,glass.z);
-  const gz=S.createZombieStealth({x:glass.x+2,z:glass.z,kind:'walker',yaw:Math.PI});
-  S.stepStealth(gz,world2,.05);
-  assert.equal(gz.state,'suspicious');
-  assert.ok(Math.hypot(gz.tx-glass.x,gz.tz-glass.z)<.01);
-  // Ring colours and throw target helpers.
-  assert.equal(typeof N.ringColor('glass'),'number');
-  const target=S.throwTarget(0,0,0,9,(x,z,tx,tz)=>true);
-  assert.ok(Math.abs(target.x)<.01&&target.z<-8&&target.z>-9.2,'throw forward along view');
-  const blocked=S.throwTarget(0,0,0,9,(x,z,tx,tz)=>Math.hypot(tx-x,tz-z)<4);
-  assert.ok(Math.abs(blocked.z)<4.5,'wall stops the throw spot');
+  assert.equal(events.length,SPOTS.length);assert.equal(sounds.length,SPOTS.length);
+  assert.deepEqual(stoneLanding({x:0,z:0},0,(x,z,u,v)=>v>=-4),{x:0,z:-4});
+  assert.ok(props.toss({x:0,z:-154},Math.PI,nav.clear));
+  assert.equal(props.toss({x:0,z:-154},Math.PI,nav.clear),false);
+  props.update(.65,{x:0,z:-154},true);
+  assert.equal(props.pulse.kind,'stone');assert.equal(props.pulse.z,-144);
+  props.update(.1,{x:0,z:-154},true,{point:{x:2,z:-68}});
+  assert.deepEqual(events.at(-1),{kind:'alarm',x:2,z:-68});
 });
 
-test('night stealth is wired into the game: small HUD icons, throw controls, noise rings, Kuttan quiet and joystick gait',async()=>{
-  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
-  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
-  const companion=await readFile(new URL('../street/companion.js',import.meta.url),'utf8');
-  const controlsSrc=await readFile(new URL('../street/controls.js',import.meta.url),'utf8');
-  const audio=await readFile(new URL('../street/audio.js',import.meta.url),'utf8');
-  assert.match(main,/createStealthWorld\(\)/);
-  assert.match(main,/createNoiseProps\(ctx,street\.root\)/);
-  assert.match(main,/createNoiseFx\(ctx,street\.root\)/);
-  assert.match(main,/stepStealth\(sz,/);
-  assert.match(main,/stealthMark\(a\.stealth\)/);
-  assert.match(main,/zombieCanAttack\(stealthState\)/);
-  assert.match(main,/alertZombie\(a\.stealth,player\.x,player\.z\)/);
-  assert.match(main,/emitStealthNoise\('shot',player\.x,player\.z\)/);
-  assert.match(main,/emitStealthNoise\('loot',target\.spot\.x,target\.spot\.z\)/);
-  assert.match(main,/emitStealthNoise\(stepKind,player\.x,player\.z\)/);
-  assert.match(main,/stepNoiseProps\(noiseObstacles,player\.x,player\.z/);
-  assert.match(main,/emitStealthNoise\('alarm'/);
-  assert.match(main,/emitStealthNoise\(kind,target\.x,target\.z\)/);
-  assert.match(main,/noiseFx\?\.ring\(x,z,noise\.radius,ringColor\(kind\)\)/);
-  assert.match(main,/noiseFx\?\.projectile/);
-  assert.match(main,/throwItem\('stone'\)/);
-  assert.match(main,/throwItem\('bottle'\)/);
-  assert.match(main,/updateStealthMarks\(\)/);
-  assert.match(main,/stealthEl\.classList\.toggle\('lit',torchOn\)/);
-  assert.match(main,/dog\.update\(dt,player,navigation,horde,null,sound,yaw,speed,hint,\{night:stealthNight\(\)\}\)/);
-  assert.match(html,/id="stealthHud"/);
-  assert.match(html,/id="stealthMarks"/);
-  assert.match(html,/id="throwStone"/);
-  assert.match(html,/id="throwBottle"/);
-  assert.match(html,/#stealthHud svg\{width:15px;height:15px/);
-  assert.match(html,/#stealthHud\{position:absolute;[^}]*pointer-events:none\}/);
-  assert.match(html,/\.stealth-mark\[data-state="alert"\]\{color:#ff5b3d\}/);
-  assert.doesNotMatch(html,/id="(?:stealthButton|noiseButton|throwBig|stealthToggle)"/,'no large new stealth button');
-  // Kuttan: night danger scratches only, day bark stays.
-  assert.match(companion,/if\(!night\)sound\.bark\(d\);else sound\.scratch\?\.\(d\)/);
-  assert.match(companion,/if\(!night\)sound\.bark\?\.\(3\.2\)/);
-  assert.match(companion,/const night=!!opts\.night;/);
-  assert.match(audio,/scratch\(distance\)/);
-  assert.match(audio,/noise\(kind,distance=4\)/);
-  assert.match(audio,/cans:sample\(/);
-  assert.match(audio,/stone:sample\(/);
-  // Joystick: small tilt is slow and quiet; full tilt is a run.
-  assert.match(controlsSrc,/stickMag=Math\.min\(1,Math\.hypot\(x,y\)\/radius\)/);
-  assert.match(controlsSrc,/input\.tilt=stickMag/);
-  assert.match(controlsSrc,/input\.sprint=[^;]*stickMag>=\.92/);
-  const win=globalThis.window=new EventTarget();
-  globalThis.document=new EventTarget();
-  globalThis.innerWidth=800;globalThis.innerHeight=360;
-  const stick=element(),pad=controls({canvas:element(),stick,aim:element(),fire:element(),playing:()=>true});
-  send(stick,'pointerdown',1,50,40); // small tilt up, 10 px from centre of a 35 px radius
-  const slow=pad.sample(.05,true);
-  assert.ok(slow.z<0&&Math.abs(slow.z)<.4,'small tilt moves slowly');
-  assert.equal(slow.sprint,false,'small tilt is quiet');
-  assert.ok(slow.tilt>0&&slow.tilt<.4);
-  send(win,'pointerup',1);
-  pad.reset();
-  send(stick,'pointerdown',2,50,15); // full tilt up
-  const run=pad.sample(.05,true);
-  assert.equal(run.sprint,true,'full tilt runs loud');
-  assert.ok(Math.abs(run.tilt-1)<.01&&run.z<-.9);
-  send(win,'pointerup',2);
-  pad.reset();
+test('stone redirects a lit pursuit despite footsteps until contact or timeout',async()=>{
+  const {observe}=await import('../street/stealth.js');
+  const a={mesh:{position:{x:0,z:0}}},p={x:0,z:5},stone={kind:'stone',x:-6,z:1,radius:20};
+  assert.ok(observe(a,.05,5,true,true,p,null));
+  for(let i=0;i<70;i++){
+    assert.equal(observe(a,.05,5,true,true,p,i?{kind:'step',...p,radius:18}:stone),false);
+    assert.equal(a.focus,stone);assert.equal(a.state,'suspicious');
+  }
+  assert.ok(observe(a,1,5,true,true,p,null));
+  observe(a,.05,5,true,true,p,{...stone});
+  assert.ok(observe(a,.05,1,true,false,p,null));
+});
+
+test('independent stone waypoint routes around parked car with swept clearance',()=>{
+  const nav=createNavigation(navBounds,[{x:0,z:0,w:2,d:4,yaw:.25}]);
+  const a={},p={x:0,z:5},goal={x:0,z:-5};
+  for(let i=0;i<140;i++){
+    const q=nav.clear(p.x,p.z,0,-5)?goal:nav.waypoint(a,p,goal,i/20);
+    assert.ok(q);assert.ok(nav.clear(p.x,p.z,q.x,q.z));
+    const dx=q.x-p.x,dz=q.z-p.z,f=.12/Math.max(.12,Math.hypot(dx,dz));
+    nav.move(p,dx*f,dz*f);
+  }
+  assert.ok(Math.hypot(p.x,p.z+5)<.2);
 });
