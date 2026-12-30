@@ -28,6 +28,7 @@ import {attackFor,standOff,resetAttack,advanceEnemyAttack,canLand} from './enemy
 import {safeWorld,TERRACES,terraceNear,nearestRefugee,BOAT_FINALE,boatFinaleNear} from './world-layout.js?v=dz57';
 import {companion} from './companion.js?v=dz63';
 import {createCrows} from './crows.js?v=dz63';
+import {createNoiseProps,createNoiseFx,resetNoiseProps,stepNoiseProps} from './noises.js?v=dz63';
 import {LOOT_ITEMS,lootTarget,searchLoot,createLootState,addLootToBag,cleanBag,bagRows,useHealItem,lootSummary,nearestUnsearchedLoot,createLootMarkers,mapLootMarkers} from './loot.js?v=dz62';
 import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz57';
 import {streetAudio} from './audio.js?v=dz63';
