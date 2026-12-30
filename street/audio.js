@@ -79,6 +79,7 @@ export function streetAudio(camera,horde,button){
       }),
       boom:sample(1.1,(t,n,l,m)=>n*2.2*Math.exp(-24*t)+(m*3+l*5)*Math.exp(-5*t)+Math.sin(tau*(44*t+2*(1-Math.exp(-24*t))))*.9*Math.exp(-4*t)),
       bark:sample(.27,(t,n,l,m)=>{const f=tau*(220*t-170*t*t);return (Math.sin(f)+.66*Math.sin(2*f)+.32*Math.sin(4*f)+1.6*m)*Math.min(1,t*100)*Math.exp(-t*10)}),
+      caw:sample(.34,(t,n,l,m)=>{const f=tau*(760*t-150*t*t);return (Math.sin(f)+.55*Math.sin(2*f)+.28*Math.sin(3*f)+1.1*m)*(.6+.4*Math.sin(t*95))*Math.min(1,t*90)*Math.exp(-t*7)}),
       chirp:sample(.22,(t,n,l,m)=>{const f=tau*(1750*t+520*t*t);return (Math.sin(f)+.4*Math.sin(2*f)+.2*m)*Math.sin(t*Math.PI/.22)**2*Math.exp(-t*5)}),
       insect:sample(.3,(t,n)=>(Math.sin(t*4200)+Math.sin(t*4310))*.5*(.5+.5*Math.sin(t*44))*Math.sin(t*Math.PI/.3)),
       whistle:sample(.38,t=>Math.sin(tau*(1400*t+550*t*t))*Math.sin(Math.PI*t/.38)),
@@ -86,6 +87,13 @@ export function streetAudio(camera,horde,button){
       spit:sample(.65,(t,n,l,m)=>(m*2+Math.sin(tau*(125*t-48*t*t)))*Math.sin(Math.PI*t/.65)),
       scream:sample(1,(t,n,l,m)=>(Math.sin(tau*(560*t+90*t*t)+2*Math.sin(35*t))+.4*m)*Math.sin(Math.PI*t)),
       scrape:sample(.55,(t,n,l,m)=>(l*2+m)*Math.sin(Math.PI*t/.55)),
+      scratch:sample(.36,(t,n,l,m)=>(2.4*l+.5*m)*Math.sin(Math.PI*Math.min(1,t/.36))*(.6+.4*Math.sin(t*70))),
+      cans:sample(.3,(t,n,l,m)=>(Math.sin(t*2600)+.5*Math.sin(t*3900))*Math.exp(-22*t)+m*.8*Math.exp(-40*t)),
+      bucket:sample(.42,(t,n,l,m)=>(Math.sin(tau*96*t)*.9+.6*Math.sin(tau*190*t)+n*.4)*Math.exp(-9*t)),
+      gate:sample(.62,(t,n,l,m)=>(Math.sin(tau*(150*t+40*t*t))*.4+2*l+.7*m)*Math.sin(t*2.2)*Math.exp(-4*t)),
+      leaves:sample(.3,(t,n,l,m)=>(4*l+.8*m)*(.4+.6*Math.sin(t*150)**2)*Math.exp(-11*t)),
+      bottles:sample(.4,(t,n)=>(Math.sin(t*3100)+Math.sin(t*4300))*.42*Math.exp(-16*t)*(.4+.6*Math.sin(t*130)**2)),
+      stone:sample(.18,(t,n,l,m)=>(2.4*l+.4*m)*Math.exp(-26*t)),
       snarl:sample(.7,(t,n,l,m)=>{
         const f=tau*(115*t+70*t*t);
         return (Math.sin(f)+.6*Math.sin(2*f)+.4*Math.sin(3*f)+1.8*m)*(.6+.4*Math.sin(t*190))*Math.sin(t*Math.PI/.7);
@@ -203,6 +211,13 @@ export function streetAudio(camera,horde,button){
     shell(){if(ac&&clink<=0){clink=.075;one(clips.shell,.16,.9+Math.random()*.3)}},
     whistle(){if(ac)one(clips.whistle,.42)},
     bark(distance){if(ac&&enabled&&!muted){one(clips.bark,.65*Math.max(.15,1-distance/20),.92);one(clips.bark,.48*Math.max(.15,1-distance/20),1.06,.31)}},
+    scratch(distance){if(ac&&enabled&&!muted)one(clips.scratch,.3*Math.max(.2,1-distance/16),.95+Math.random()*.1)},
+    noise(kind,distance=4){
+      if(!ac||!enabled||muted)return;
+      const id=({glass:'glass',cans:'cans',bucket:'bucket',gate:'gate',leaves:'leaves',bottles:'bottles',generator:'buzz',alarm:'alarm',bottle:'glass',stone:'stone'})[kind];
+      if(id)one(clips[id],.42*Math.max(.2,1-distance/22),.95+Math.random()*.1);
+    },
+    caw(distance){if(ac&&enabled&&!muted){const lv=.46*Math.max(.18,1-distance/30);one(clips.caw,lv,.94+Math.random()*.12);one(clips.caw,lv*.72,1.04+Math.random()*.1,.27)}},
     storyCue(key){if(ac&&clips[key])one(clips[key],.42)},
     trafficAlarm(distance){if(ac)one(clips.alarm,.45*Math.max(0,1-distance/24))},
     trafficBang(distance){if(ac)one(clips.bang,.48*Math.max(0,1-distance/5))},

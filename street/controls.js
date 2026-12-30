@@ -3,7 +3,7 @@
 export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,jump,whistle,hop,callDog,torch,light,playing,toggle,refill,sensitivity}){
   const sense=()=>typeof sensitivity==='function'?sensitivity():sensitivity??1;
   const keys=new Set(), contacts=new Map();
-  let turn=0,tilt=0,strafe=0,forward=0,mouseFire=false,mouseAim=false;
+  let turn=0,tilt=0,strafe=0,forward=0,mouseFire=false,mouseAim=false,stickMag=0;
   let zoom=false,queued=false,rush=false,low=false;
   function setGait(run,duck){
     rush=run;low=duck;
@@ -16,13 +16,13 @@ export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,jump,
     return false;
   }
   function center(){
-    strafe=forward=0;
+    strafe=forward=0;stickMag=0;
     stickKnob.style.transform='';
   }
   function moveStick(e,box){
     const x=e.clientX-box.left-box.width/2,y=e.clientY-box.top-box.height/2;
     const radius=box.width*.35, length=Math.max(radius,Math.hypot(x,y));
-    strafe=x/length;forward=-y/length;
+    strafe=x/length;forward=-y/length;stickMag=Math.min(1,Math.hypot(x,y)/radius);
     stickKnob.style.transform='translate('+strafe*radius+'px,'+(-forward*radius)+'px)';
   }
   function reset(){
@@ -179,7 +179,9 @@ export function controls({canvas,stick,fire,aim,reload,pause,sprint,crouch,jump,
       fire:held||mouseFire||keys.has('Space')||queued
     };
     turn=tilt=0;
-    input.sprint=rush||keys.has('ShiftLeft')||keys.has('ShiftRight');
+    // Joystick small tilt is slow and quiet; full tilt is a loud run.
+    input.tilt=stickMag;
+    input.sprint=rush||keys.has('ShiftLeft')||keys.has('ShiftRight')||stickMag>=.92;
     input.crouch=low||keys.has('ControlLeft')||keys.has('ControlRight');
     if(ready)queued=false;
     return input;

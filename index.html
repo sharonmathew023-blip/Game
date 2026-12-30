@@ -508,6 +508,24 @@ code{font-family:monospace}
 #attackWarn{position:absolute;left:50%;top:calc(50% + 39px);transform:translateX(-50%);padding:3px 7px;font-size:10px;color:#ffad83;background:#251512d9;white-space:nowrap;pointer-events:none}
 #dogWarn{position:absolute;left:50%;top:calc(50% + 64px);transform:translateX(-50%);padding:3px 6px;font-size:10px;color:#ffcc8d;background:#161511b8;pointer-events:none;white-space:nowrap}
 .playing #dogWarn:not([hidden]){display:block}
+/* Night stealth status: small eye and ear icon, no large button. */
+#stealthHud{position:absolute;z-index:2;right:var(--right,12px);top:calc(var(--top,10px) + 52px);display:none;align-items:center;gap:7px;padding:4px 8px;border:1px solid #dedfcd55;border-radius:20px;background:#091111a8;pointer-events:none}
+.playing #stealthHud:not([hidden]){display:flex}
+#stealthHud svg{width:15px;height:15px;display:block}
+#stealthHud .eye{color:#8ee0c680}
+#stealthHud.lit .eye{color:#ffd166;filter:drop-shadow(0 0 4px #ffd166aa)}
+#stealthHud .ear{color:#8ee0c670}
+#stealthHud.noisy .ear{color:#ff9d5c;filter:drop-shadow(0 0 4px #ff9d5caa)}
+#stealthHud.stealth-on{border-color:#ffd16688}
+#stealthNoiseBarWrap{position:relative;width:28px;height:4px;background:#ffffff22;border-radius:3px;overflow:hidden}
+#stealthNoiseBar{position:absolute;inset:0;background:#ff9d5c;transform-origin:left center;transform:scaleX(0)}
+#stealthMarks{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.stealth-mark{position:absolute;display:none;font:900 22px/1 Arial,sans-serif;transform:translate(-50%,-50%);text-shadow:0 2px 6px #000,0 0 9px #000}
+.stealth-mark[data-state="suspicious"]{color:#ffd166}
+.stealth-mark[data-state="alert"]{color:#ff5b3d}
+@media(any-pointer:coarse),(max-width:700px){
+  .playing #stealthHud{right:var(--right);top:calc(var(--top) + var(--hud-icon) + var(--hud-gap) + min(72px,17vmin,max(0px,var(--hud-radar-room))) + var(--hud-gap))}
+}
 @media(max-width:700px){#weaponGuide{top:calc(var(--top) + 106px);font-size:9px}}
 @media(any-pointer:fine) and (min-width:701px){.playing #weaponGuide{top:calc(var(--top) + 56px)}}
 /* Keep the action row out of the movement cluster on short landscape screens. */
@@ -645,7 +663,7 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz62</div>
+<div id="buildVer" aria-label="Build version">v dz63</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -682,10 +700,18 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
       <button class="hud" id="scopeBtn" aria-label="Scope mode" title="Scope mode (N)" hidden>SCOPE</button>
       <button class="hud" id="beacon" aria-label="Beacon" hidden>BEACON</button>
       <button class="hud" id="terrace" aria-label="Terrace" hidden>CLIMB</button>
+      <button class="hud" id="throwStone" aria-label="Throw stone to distract (G)">STONE 6</button>
+      <button class="hud" id="throwBottle" aria-label="Throw bottle to distract (B)">BOTTLE 3</button>
     </div>
     <button id="pause" hidden aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18"><path stroke-width="3" d="M6 3v12M12 3v12"/></svg></button>
   </header>
   <canvas class="hud" id="radar" width="192" height="192" aria-label="Enemy radar, 30 metre range. Up is forward." hidden></canvas>
+  <div id="stealthHud" class="hud" hidden aria-label="Torch light and noise">
+    <span class="eye" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></span>
+    <span class="ear" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9a6 6 0 1 1 12 0c0 4-4 5-4 8a3 3 0 0 1-6 0"/><path d="M9 9a3 3 0 0 1 6 0"/></svg></span>
+    <span id="stealthNoiseBarWrap"><i id="stealthNoiseBar"></i></span>
+  </div>
+  <div id="stealthMarks" class="hud" aria-hidden="true"></div>
   <section>
     <div class="menu-info">
       <div id="pwaStatus" class="pwa-status" hidden><span id="pwaText"></span><button id="pwaUpdate">RELOAD</button></div>
@@ -1042,7 +1068,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz62',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz63',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -1055,5 +1081,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz62"></script>
+<script type="module" src="street/main.js?v=dz63"></script>
 </body></html>
