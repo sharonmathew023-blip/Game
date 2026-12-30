@@ -410,7 +410,7 @@ code{font-family:monospace}
   .playing #tally .track{height:3px;margin-top:3px}
   .playing header :is(#audio,#torch,#pause,#mapBtn,#whistle){display:grid;place-items:center;flex:none;width:var(--hud-icon);height:var(--hud-icon);padding:0;background:#09111166;border-color:#dedfcd55}
   .playing header :is(#audio,#torch,#pause,#mapBtn,#whistle) svg{width:17px;height:17px}
-  .playing #actionButtons{position:absolute;top:62px;left:0;display:flex;gap:var(--hud-gap);z-index:1;max-width:calc(100% - min(72px,17vmin) - var(--hud-gap))}
+  .playing #actionButtons{position:absolute;top:62px;left:0;right:calc(min(72px,17vmin,max(0px,var(--hud-radar-room))) + var(--hud-gap));display:flex;gap:var(--hud-gap);z-index:1;max-width:none;flex-wrap:wrap}
   .playing #actionButtons .hud{flex:none;height:36px;min-height:0;padding:0 9px;font-size:9px;background:#09111166;border-color:#dedfcd55;touch-action:manipulation}
   .playing header #torch[aria-pressed=true]{border-color:var(--gold)}
   .playing #radar{right:var(--right);top:calc(var(--top) + var(--hud-icon) + var(--hud-gap));width:min(72px,17vmin,max(0px,var(--hud-radar-room)));height:auto;aspect-ratio:1}
@@ -511,7 +511,24 @@ code{font-family:monospace}
 #dogWarn{position:absolute;left:50%;top:calc(50% + 64px);transform:translateX(-50%);padding:3px 6px;font-size:10px;color:#ffcc8d;background:#161511b8;pointer-events:none;white-space:nowrap}
 .playing #dogWarn:not([hidden]){display:block}
 @media(max-width:700px){#weaponGuide{top:calc(var(--top) + 106px);font-size:9px}}
-@media(max-width:360px){.playing #actionButtons .hud{padding:0 7px;font-size:8px}}
+@media(any-pointer:fine) and (min-width:701px){.playing #weaponGuide{top:calc(var(--top) + 56px)}}
+/* Keep the action row out of the movement cluster on short landscape screens. */
+@media(max-height:300px) and (min-width:400px){
+  .playing #actionButtons{left:calc(3*var(--hud-gait) + 3*var(--hud-gap));top:calc(var(--hud-icon) + var(--hud-gap) + 8px)}
+}
+@media(max-width:600px){
+  .playing #actionButtons{gap:4px}
+  .playing #actionButtons .hud{padding:0 5px;font-size:8px;letter-spacing:0}
+}
+@media(max-width:430px){
+  body.playing{--hud-icon:34px;--hud-gap:5px}
+  .story.playing #tally #next,.story.playing #objective{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:399px) and (max-height:399px){
+  .playing #actionButtons{top:44px}
+  .playing #actionButtons .hud{height:28px}
+  #weaponGuide{top:calc(var(--top) + 74px);transform:none;left:calc(var(--left) + 3*var(--hud-gait) + 3*var(--hud-gap))}
+}
 @media(max-width:380px) and (max-height:399px){.story.playing #objective,.story.playing #next{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#weaponGuide{font-size:8px;padding:3px 4px;gap:3px}#weaponDirection{font-size:14px}}
 
 @font-face{font-family:"DZ Malayalam";src:url("assets/fonts/NotoSansMalayalam-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0D00-0D7F}
@@ -628,7 +645,7 @@ body.playing.portrait-touch #rotateOverlay{display:flex}
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz57</div>
+<div id="buildVer" aria-label="Build version">v dz58</div>
 <span id="fpsBadge" class="fps-badge" aria-live="polite">-- FPS</span>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
@@ -1026,7 +1043,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz57',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz58',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -1039,5 +1056,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz57"></script>
+<script type="module" src="street/main.js?v=dz58"></script>
 </body></html>
