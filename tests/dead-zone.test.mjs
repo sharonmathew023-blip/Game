@@ -2130,3 +2130,180 @@ test('crows perch on wires and roofs only at Sunset and leave before Night, neve
   assert.match(audio,/clips\.caw/);
   assert.match(audio,/caw\(distance\)/);
 });
+
+test('night stealth: dark crouch passes a Walker, torch on attracts, and senses differ by kind',async()=>{
+  const S=await import('../street/stealth.js');
+  const world=S.createStealthWorld();
+  // Pass a Walker at 2.4 m in the dark, slow and crouched, making soft steps.
+  const walker=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:0});
+  const player={x:-4,z:2.4,light:false,crouching:true,speed:.9};
+  world.player=player;
+  let quietSteps=0;
+  for(let i=0;i<90;i++){
+    player.x=-4+i*.09;
+    if(i%6===0){S.emitNoise(world,'crouch',player.x,player.z);quietSteps++}
+    S.ageNoises(world,.05);
+    S.stepStealth(walker,world,.05);
+    assert.equal(walker.state,'unaware','dark quiet crouch must not be noticed');
+    assert.equal(S.zombieCanAttack(walker),false);
+  }
+  assert.ok(quietSteps>10&&Math.abs(player.x-4)<.5);
+  assert.equal(S.stealthMark(walker),'');
+  // Torch ON: a Walker 6 m away sees the light and alerts even when facing away.
+  const w2=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:Math.PI});
+  world.player={x:0,z:6,light:true,crouching:true,speed:0};
+  S.stepStealth(w2,world,.05);
+  assert.equal(w2.state,'alert','torch on must attract a Walker');
+  assert.equal(w2.tx,0);assert.equal(w2.tz,6);
+  assert.equal(S.stealthMark(w2),'!');
+  assert.equal(S.zombieCanAttack(w2),true);
+  // Touch or very close in front gives the player away even in the dark.
+  const close=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:0});
+  world.player={x:0,z:1.2,light:false,crouching:true,speed:0};
+  S.stepStealth(close,world,.05);
+  assert.equal(close.state,'alert','very close front must give away');
+  // Sense types: Screamer sees light far, Brute has poor sight, Crawler hears steps.
+  const far={x:0,z:24,light:true,crouching:false,speed:0};
+  world.player=far;world.noises.length=0;
+  const screamer=S.createZombieStealth({x:0,z:0,kind:'screamer',yaw:Math.PI});
+  const brute=S.createZombieStealth({x:0,z:0,kind:'tank',yaw:Math.PI});
+  S.stepStealth(screamer,world,.05);S.stepStealth(brute,world,.05);
+  assert.equal(screamer.state,'alert','Screamer must see torch light far');
+  assert.equal(brute.state,'unaware','Brute must have poor sight');
+  const near={x:0,z:6,light:true,crouching:false,speed:0};
+  world.player=near;world.noises.length=0;
+  const bruteNear=S.createZombieStealth({x:0,z:0,kind:'tank',yaw:Math.PI});
+  const walkerNear=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:Math.PI});
+  S.stepStealth(bruteNear,world,.05);S.stepStealth(walkerNear,world,.05);
+  assert.equal(bruteNear.state,'unaware','Brute sight is shorter than a Walker');
+  assert.equal(walkerNear.state,'alert');
+  // Footsteps at 8 m: Crawler and Runner hear, Walker and Brute do not.
+  world.player={x:0,z:30,light:false,crouching:false,speed:0};
+  world.noises.length=0;
+  S.emitNoise(world,'step',0,8);
+  const hearing={crawler:S.createZombieStealth({x:0,z:0,kind:'crawler',yaw:Math.PI}),runner:S.createZombieStealth({x:0,z:0,kind:'runner',yaw:Math.PI}),walker:S.createZombieStealth({x:0,z:0,kind:'walker',yaw:Math.PI}),tank:S.createZombieStealth({x:0,z:0,kind:'tank',yaw:Math.PI})};
+  for(const z of Object.values(hearing))S.stepStealth(z,world,.05);
+  assert.equal(hearing.crawler.state,'suspicious','Crawler hears footsteps');
+  assert.equal(hearing.runner.state,'suspicious','Runner hears well');
+  assert.equal(hearing.walker.state,'unaware');
+  assert.equal(hearing.tank.state,'unaware');
+  assert.equal(S.stealthMark(hearing.crawler),'?');
+  assert.equal(S.footNoise(.8,true,false),'crouch');
+  assert.equal(S.footNoise(1.8,false,false),'step');
+  assert.equal(S.footNoise(5.2,false,true),'run');
+  assert.equal(S.footNoise(0,false,false),null);
+});
+
+test('run, gunshot and broken glass send zombies to the sound spot; bottles distract; hiding loses them',async()=>{
+  const S=await import('../street/stealth.js');
+  const world=S.createStealthWorld();
+  // Running noise stays at the spot where it was made, not the moved player.
+  world.player={x:0,z:22,light:false,crouching:true,speed:0};
+  S.emitNoise(world,'run',8,0);
+  const runner=S.createZombieStealth({x:0,z:0,kind:'runner',yaw:Math.PI});
+  const walker=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:Math.PI});
+  S.stepStealth(runner,world,.05);S.stepStealth(walker,world,.05);
+  assert.equal(runner.state,'suspicious','running attracts to the sound spot');
+  assert.equal(walker.state,'suspicious');
+  assert.equal(runner.tx,8);assert.equal(runner.tz,0,'target is the sound spot, not player');
+  assert.notEqual(runner.tx,world.player.x);
+  // Gunshot.
+  const world2=S.createStealthWorld();
+  world2.player={x:0,z:40,light:false,crouching:true,speed:0};
+  S.emitNoise(world2,'shot',-2,18);
+  const farWalker=S.createZombieStealth({x:0,z:10,kind:'walker',yaw:Math.PI});
+  S.stepStealth(farWalker,world2,.05);
+  assert.equal(farWalker.state,'suspicious');
+  assert.equal(farWalker.tx,-2);assert.equal(farWalker.tz,18);
+  // Broken glass: a zombie comes to the glass spot, searches, then wanders again.
+  const world3=S.createStealthWorld();
+  world3.player={x:0,z:14,light:false,crouching:true,speed:0};
+  const glass={x:0,z:0};
+  S.emitNoise(world3,'glass',glass.x,glass.z);
+  const z3=S.createZombieStealth({x:6,z:0,kind:'walker',yaw:Math.PI});
+  S.stepStealth(z3,world3,.05);
+  assert.equal(z3.state,'suspicious');
+  assert.equal(z3.tx,glass.x);assert.equal(z3.tz,glass.z);
+  // Walk to the glass spot in the dark, quiet.
+  for(let i=0;i<60&&Math.hypot(z3.x-z3.tx,z3.z-z3.tz)>.5;i++){
+    const dx=z3.tx-z3.x,dz=z3.tz-z3.z,l=Math.hypot(dx,dz);
+    z3.x+=dx/l*.1;z3.z+=dz/l*.1;
+    S.ageNoises(world3,.05);S.stepStealth(z3,world3,.05);
+  }
+  assert.ok(Math.hypot(z3.x-glass.x,z3.z-glass.z)<.6,'zombie walks to the glass spot');
+  S.ageNoises(world3,4);
+  for(let i=0;i<70;i++)S.stepStealth(z3,world3,.05);
+  assert.equal(z3.state,'unaware','zombie wanders again after searching');
+  // Bottle distracts an alert zombie to the thrown spot.
+  const world4=S.createStealthWorld();
+  world4.player={x:0,z:0,light:false,crouching:true,speed:0};
+  const chase=S.createZombieStealth({x:5,z:0,kind:'walker'});
+  S.alertZombie(chase,3,0);
+  S.stepStealth(chase,world4,.05);
+  assert.equal(chase.state,'alert');
+  S.emitNoise(world4,'bottle',-6,4);
+  S.stepStealth(chase,world4,.05);
+  assert.equal(chase.state,'suspicious','bottle distracts the chase');
+  assert.equal(chase.tx,-6);assert.equal(chase.tz,4);
+  // Hide quiet and dark: alert holds for a few seconds, then the chase drops.
+  const world5=S.createStealthWorld();
+  world5.player={x:0,z:5,light:false,crouching:true,speed:0};
+  const lost=S.createZombieStealth({x:0,z:0,kind:'walker',yaw:Math.PI});
+  S.alertZombie(lost,0,5);
+  for(let i=0;i<70;i++)S.stepStealth(lost,world5,.05); // 3.5 s
+  assert.equal(lost.state,'alert','still chasing during the short grace');
+  for(let i=0;i<14;i++)S.stepStealth(lost,world5,.05); // 4.2 s
+  assert.equal(lost.state,'suspicious','hide quiet dark few seconds to lose player');
+  for(let i=0;i<70;i++)S.stepStealth(lost,world5,.05);
+  assert.equal(lost.state,'unaware','then wander again');
+  assert.equal(S.nightStealth('night'),true);
+  assert.equal(S.nightStealth('sunset'),false);
+  assert.equal(S.nightStealth('day'),false);
+  assert.equal(S.nightStealth('sunrise'),false);
+});
+
+test('noisy obstacles sound at their own spot, include all required kinds, and stay walkable',async()=>{
+  const N=await import('../street/noises.js');
+  const S=await import('../street/stealth.js');
+  const kinds=new Set(N.NOISE_PROPS.map(p=>p.kind));
+  for(const kind of ['glass','cans','bucket','gate','leaves','bottles','generator'])assert.ok(kinds.has(kind),'missing obstacle '+kind);
+  assert.ok(S.NOISES.alarm,'car alarm noise must exist');
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4});
+  for(const p of N.NOISE_PROPS)assert.ok(nav.clear(p.x,p.z),p.id+' blocked');
+  // Stateful stepping triggers each prop once, then cools down.
+  const state={props:N.NOISE_PROPS.map(d=>({...d,cooldown:0}))};
+  const glass=state.props.find(p=>p.kind==='glass');
+  const events=N.stepNoiseProps(state,glass.x,glass.z,.016,true).filter(e=>e.kind==='glass');
+  assert.equal(events.length,1);assert.equal(events[0].kind,'glass');
+  assert.equal(events[0].x,glass.x);assert.equal(events[0].z,glass.z);
+  assert.equal(N.stepNoiseProps(state,glass.x,glass.z,.016,true).filter(e=>e.kind==='glass').length,0,'cooldown stops spam');
+  // Generator hums on its own timer and creates a noise at the generator.
+  const world=S.createStealthWorld();
+  const gen=state.props.find(p=>p.kind==='generator');
+  let hums=0;
+  for(let i=0;i<400;i++)for(const e of N.stepNoiseProps(state,0,0,.016,true))if(e.kind==='generator'){
+    hums++;S.emitNoise(world,'generator',e.x,e.z);
+  }
+  assert.ok(hums>=2,'generator must tick');
+  S.ageNoises(world,10);
+  S.emitNoise(world,'generator',gen.x,gen.z);
+  world.player={x:gen.x,z:gen.z+20,light:false,crouching:true,speed:0};
+  const z=S.createZombieStealth({x:gen.x+5,z:gen.z,kind:'walker',yaw:Math.PI});
+  S.stepStealth(z,world,.05);
+  assert.equal(z.state,'suspicious');
+  assert.equal(z.tx,gen.x);assert.equal(z.tz,gen.z);
+  // Broken glass attracts a zombie to the glass, not to the player who moved on.
+  const world2=S.createStealthWorld();
+  world2.player={x:glass.x+3,z:glass.z+4,light:false,crouching:true,speed:0};
+  S.emitNoise(world2,'glass',glass.x,glass.z);
+  const gz=S.createZombieStealth({x:glass.x+2,z:glass.z,kind:'walker',yaw:Math.PI});
+  S.stepStealth(gz,world2,.05);
+  assert.equal(gz.state,'suspicious');
+  assert.ok(Math.hypot(gz.tx-glass.x,gz.tz-glass.z)<.01);
+  // Ring colours and throw target helpers.
+  assert.equal(typeof N.ringColor('glass'),'number');
+  const target=S.throwTarget(0,0,0,9,(x,z,tx,tz)=>true);
+  assert.ok(Math.abs(target.x)<.01&&target.z<-8&&target.z>-9.2,'throw forward along view');
+  const blocked=S.throwTarget(0,0,0,9,(x,z,tx,tz)=>Math.hypot(tx-x,tz-z)<4);
+  assert.ok(Math.abs(blocked.z)<4.5,'wall stops the throw spot');
+});
