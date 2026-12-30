@@ -798,7 +798,13 @@ def run():
                 page.locator("#torch").tap()
                 page.wait_for_timeout(5000)
                 print("AFTER_TORCH_5S",page.evaluate("__clockState()"),flush=True)
-                page.wait_for_function("__clockState().battery<100",timeout=10000)
+                print("ERRORS_SO_FAR",errors,flush=True)
+                try:
+                    page.wait_for_function("__clockState().battery<100",timeout=10000)
+                except Exception as e:
+                    print("BATTERY_TIMEOUT",flush=True)
+                    print("ERRORS",errors,flush=True)
+                    raise
                 page.locator("#pause").tap()
                 frozen=page.evaluate("__clockState()")
                 assert frozen["saved"]["torchOn"] and frozen["saved"]["battery"]<100,frozen
