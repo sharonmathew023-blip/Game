@@ -1,0 +1,163 @@
+Unit tests
+✔ milestones apply exactly once and a new run starts fresh (2.789558ms)
+✔ inventory order, per-gun scopes and scope vision modes stay consistent (2.309085ms)
+✔ device leaderboard records, filters and sorts scores without cloud (42.371966ms)
+✔ daylight is safe regardless of noise or lighting overrides, and terrace/refugee data is present (18.988641ms)
+✔ each gun has its own magazine, pace, recoil and close-range damage (0.67439ms)
+✔ kill points buy three shop tracks up to level 3 and reset on a new run (0.700272ms)
+✔ a retry resets run upgrades and shop levels but keeps saved best scores (0.360067ms)
+✔ shotgun unlocks at wave 3 and sniper at wave 6 (0.145402ms)
+✔ guns also unlock with kills so level mode can use all three (0.139678ms)
+✔ waves send 4, 6, then 8 zombies and stay at 8 (0.318487ms)
+✔ every fifth wave adds one boss to the normal group (0.168256ms)
+✔ kills give floating score with a headshot bonus (0.116343ms)
+✔ best wave and kills survive a bad or blocked store (0.604739ms)
+✔ a primary Pause tap finishes before replacing the button under the finger (0.950486ms)
+✔ movement, held fire, drag aim and zoom have independent lifetimes (1.219612ms)
+✔ reloading only moves available reserve rounds (0.128171ms)
+✔ speed, zoom, stance and continuous fire change the spread cone (0.144089ms)
+✔ momentum, sprint fatigue, recovery, crouch and aim speeds (0.715815ms)
+✔ rotating spawn routes respect the player heading and vehicle cover (0.799386ms)
+✔ bone hits include rounded ends and exclude targets behind the camera (0.255384ms)
+✔ settings clamp volume and sensitivity and survive bad storage (1.921174ms)
+✔ radar preference defaults on, persists off and survives other settings changes (0.271003ms)
+✔ radar puts enemies in front at the top and never mirrors left or right (39.908448ms)
+✔ radar filters hidden, dead and distant enemies and limits drawing to 10 Hz (6.686203ms)
+✔ sensitivity scales touch look by the chosen factor (0.717615ms)
+✔ Kerala outfits are assigned across the horde (0.392625ms)
+✔ CC0 sound files are present and small (6.004915ms)
+✔ navigation dimensions follow shifted map bounds and support a 64 x 180 m grid (277.363163ms)
+✔ zombie follows a real route around a rotated blocked building (16.162365ms)
+✔ navigation cannot route through a fully blocked wall or wrap map edges (13.053774ms)
+✔ a narrow offset doorway remains passable without clipping corners (9.821909ms)
+✔ a diagonal idavazhi stays connected without corner cutting (4.107403ms)
+✔ navigation flood is budgeted, cached and refreshes only when needed (20.650263ms)
+✔ blocked spawns are corrected once and destroyed barrels do not block a fresh grid (12.610017ms)
+✔ open world has exact 96 × 260 metre bounds and seamless zone detection (7.54217ms)
+✔ built open world connects village to terminal, both side paths and compound gates (809.471042ms)
+✔ town jam closes the direct road while two separate shortcuts remain walkable (420.924916ms)
+✔ boat finale engine point is walkable on the jetty (494.373544ms)
+✔ existing zombie flow field routes through the traffic jam in both directions (489.151337ms)
+✔ ruins, barricades and rubble stay solid and zombies route around them (252.226248ms)
+✔ vehicle alarms flash, attract only nearby actors for five seconds and share baked navigation (489.160477ms)
+✔ vehicle loot is explicit, reachable, one-time per run and resettable (555.498022ms)
+✔ open world is separate and unranked, with existing menu and offline wiring intact (18.716781ms)
+✔ four Kerala areas replace the old maps and differ in layout and mood (2.743833ms)
+✔ each Kerala area builds with supplies, barrels, lights and clear cover (281.953929ms)
+✔ Malayalam signs use real Malayalam words and the sound hooks are wired (9.147449ms)
+✔ 20 levels, five per area, boss on every fifth level and 1 to 3 stars (5.864807ms)
+✔ profile saves best score, wave, kills, stars and unlocks on the device (2.593763ms)
+✔ cloud scores are checked, friends boards filter, and Firestore rules reject silly scores (6.422002ms)
+✔ ranks, XP, achievements, gun skins, the daily challenge and the share card work (7.522123ms)
+✔ every static game UI lookup points to one element in the page (9.739538ms)
+✔ the offline shell covers every local module needed to boot (59.455575ms)
+✔ the PWA manifest, icons, service worker and offline registration are wired (15.23834ms)
+✔ both compressed GLBs contain a skin and animated locomotion (8.493231ms)
+✔ story opening uses six timed shots and both forms of address (2.876154ms)
+✔ map opens and closes from HUD, pause menu and the M key (6.967984ms)
+✔ map shows places, roads, bridges and a Malayalam and English legend (1.869075ms)
+✔ objective marker distance and map projection are correct (1.360502ms)
+✔ fog of war starts dim, clears around visits and saves for guests (2.659926ms)
+✔ weapon hint toggles and dismissals save for guest players (6.810723ms)
+✔ model LOD switches at 25 m and open-world sectors show the right version (112.821567ms)
+✔ procedural textures cover every surface, tile and stay fast to generate (301.341305ms)
+✔ quality profiles scale rain, shadows, fog and bloom; adaptive quality reduces steps (6.043511ms)
+✔ lightning flash and reduce motion toggles save for guest players (17.605219ms)
+✔ surface shader compiles and scene entity counter rejects zero or hidden meshes (4.552735ms)
+✔ set dressing is split into bus, town and village pieces with safe collision and no bad transforms (2.253638ms)
+✔ hero name accepts spaces and Malayalam, rejects empty with a visible message, Enter submits (3.033578ms)
+✔ surface texture layers fit mobile sampler limits and preserve every material (3.343573ms)
+✔ expanded road loop, new zones and weapon locations are reachable (260.766623ms)
+✔ local spawn populations respect quality, visibility, collision and safe home (262.502927ms)
+✔ story clock starts at sunset, wraps and supports all four lighting modes (1.761384ms)
+✔ weather varies, transitions smoothly and keeps roads wet after rain (4.814497ms)
+✔ day/night lighting, mist and hearing respond to conditions without changing the map (0.680796ms)
+✔ time mode and weather effects persist independently across settings writes (13.994305ms)
+✔ story report counts actual attacks, kill types, distinct areas and new objectives (6.108962ms)
+✔ guest survival report best score is finite, monotonic and separate from ranked profile (1.65618ms)
+✔ home report completes on reachable compound lane, not the solid house or outside road (287.043886ms)
+✔ swept movement slides against rotated walls and recovers trapped checkpoints (15.663869ms)
+✔ crowd slots cap four attacks and keep camera and bodies separated (8.595687ms)
+✔ melee starts immediately, registers one arc hit and recovers without stale taps (0.422824ms)
+✔ vehicle footprints and prop collision remain solid; step-over props stay passable (238.256391ms)
+✔ each first area encounter is deterministic, weighted reinforcement tables sum to 100 and roster fits Low cap (1.127444ms)
+✔ telegraphed attacks hit a stationary player and miss a player who steps away (1.201878ms)
+✔ stance anchors remain world-locked, gait advances with displacement, jump lands (1.504401ms)
+✔ island clock uses exact 20Hz phase boundaries and a 24,000 tick cycle (8.322867ms)
+✔ arrival holds at night until home and then grants exactly seven minutes of night (0.690517ms)
+✔ clock checkpoint and legacy migration preserve the correct stage without catch-up (0.374988ms)
+✔ torch runs on active elapsed time, restores charge and supports battery pickups (6.202868ms)
+✔ torch responds immediately and ignores a delayed compatibility click on slow touch devices (0.957411ms)
+✔ health uses ceil everywhere, never reports 0 while alive, and clamps the display (1.281799ms)
+✔ health recovery waits eight active seconds and restores exactly 1 HP per second at any frame rate (3.431862ms)
+✔ searchable buildings use logical loot, one-time searched state and reachable ground-floor containers (304.805192ms)
+✔ medicine and bandage stay in the bag and heal only when used (1.581817ms)
+✔ building loot uses the existing interaction button, persists in saves and wires Kuttan, glint and map hints (19.082906ms)
+✔ real building entrances and all stair landings stay reachable (415.978072ms)
+✔ kill reward code cannot restore health, including classic XP and ranked upgrades (9.760998ms)
+✔ perched crows depart during the final seconds of sunset, never on kills or at night (1.733817ms)
+✔ blind infected: torchlight and sight never alert, hearing and touch do (2.598987ms)
+✔ street sounds trigger once per crossing, stone lands at a clear point and alarms stay local (330.370043ms)
+✔ stone redirects a lit pursuit despite footsteps until contact or timeout (0.519347ms)
+✔ independent stone waypoint routes around parked car with swept clearance (19.789702ms)
+ℹ tests 101
+ℹ suites 0
+ℹ pass 101
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7514.535321
+
+HUD layout
+PASS 360×640 safe=(0, 0, 0, 0) mobile
+PASS 390×844 safe=(0, 47, 0, 34) mobile
+PASS 412×915 safe=(0, 24, 0, 24) mobile
+PASS 640×360 safe=(0, 0, 0, 0) mobile
+PASS 844×390 safe=(44, 0, 44, 21) mobile
+PASS 915×412 safe=(0, 0, 0, 24) mobile
+PASS 844×300 safe=(0, 0, 0, 16) mobile
+PASS 740×250 safe=(40, 0, 40, 18) mobile
+PASS 568×240 safe=(24, 0, 24, 16) mobile
+PASS 320×480 safe=(0, 0, 0, 16) mobile
+PASS 360×360 safe=(0, 10, 0, 10) mobile
+PASS 320×240 safe=(0, 0, 0, 0) mobile
+PASS 360×260 safe=(0, 0, 0, 0) mobile
+PASS 480×320 safe=(0, 0, 0, 0) mobile
+PASS 640×240 safe=(0, 0, 0, 0) mobile
+PASS 873×300 safe=(0, 0, 0, 0) mobile
+PASS 1280×500 safe=(0, 0, 0, 0) mobile
+PASS 1280×720 safe=(0, 0, 0, 0) desktop
+PASS 960×540 safe=(0, 0, 0, 0) desktop
+PASS 1920×1080 safe=(0, 0, 0, 0) desktop
+PASS fullscreen enter, exit, and pause menu
+PASS unsupported, rejected and silent fullscreen: Add to Home Screen hint
+PASS 640×270 safe=(0, 0, 0, 0) mobile
+PASS older browser visible-height fallback
+
+Rendering and gameplay
+PASS sunset, torch drain, pause/checkpoint persistence and early-night hold
+ROUTE {'start': {'x': 0, 'z': -154}, 'end': {'x': 0.6137224569947204, 'z': -104.72445512674143}, 'ticks': 442, 'walked': 49.785213777349604, 'blocked': 0, 'hp': 100, 'zone': 'town', 'dogMax': 1.8464002933742463, 'dogVisible': True, 'seen': {'town': ['walker', 'screamer', 'crawler']}, 'spawned': {'busstand': ['walker', 'runner', 'tank', 'crawler'], 'town': ['walker', 'runner', 'tank', 'spitter', 'screamer', 'crawler']}}
+PASS WebGL 2 weather pixels and Low rain toggle {'brightness': 137.3333333333331, 'drops': 0, 'volume': False, 'error': 0} {'brightness': 15.899739583333263, 'drops': 0, 'volume': False, 'error': 0} {'brightness': 152.39062500000006, 'drops': 1214, 'volume': False, 'error': 0} {'brightness': 152.44140625, 'drops': 0, 'volume': False, 'error': 0}
+PASS gameplay: real touch melee, torch, crowd escape, HP damage, single-walker death {'hp': 88, 'shots': 0, 'hitShots': 0, 'swing': 0, 'torchOn': False, 'torchUniform': False, 'shoveTime': 0, 'x': 0, 'z': -30, 'clear': True, 'close': 1, 'nearest': 1.1799999999999997, 'alive': 2} {'hp': 0, 'seconds': 12.8, 'report': True}
+PASS mobile death report, all six layouts, local best, PNG/text export, checkpoint retry and reachable home report
+PASS 120 seconds from sunrise + 120 seconds daytime, all outdoor infected and attacks zero [{'start': 22200, 'phases': {'sunrise': 1800, 'day': 600}, 'maxAlive': 0, 'maxVisible': 0, 'maxShots': 0, 'maxWind': 0, 'maxTraps': 0, 'damage': 0}, {'start': 400, 'phases': {'day': 2400}, 'maxAlive': 0, 'maxVisible': 0, 'maxShots': 0, 'maxWind': 0, 'maxTraps': 0, 'damage': 0}]
+PASS same-location sunrise, dusk emergence and blind night infected [{'phase': 'sunrise', 'x': 0, 'z': -145, 'yaw': 2.314573203950156, 'origin': 'bus', 'alive': 0, 'hp': 100, 'warning': 0}, {'phase': 'sunset', 'x': 0, 'z': -145, 'yaw': 2.314573203950156, 'origin': 'bus', 'alive': 5, 'hp': 100, 'warning': 0}, {'phase': 'night', 'x': 0, 'z': -145, 'yaw': 2.314573203950156, 'origin': 'bus', 'alive': 5, 'hp': 100, 'warning': 0}]
+PASS 8s post-hit wait, +10 HP in next 10s, pause, new-hit restart, integer HUD/bag/report {'first': 86, 'second': 74, 'waiting': 74, 'healed': 75} {'hp': 0.25, 'text': '1', 'bag': '1%'} Sharon · Village · HP 1%
+PASS three real building stair routes, Kuttan climbs with the player, saved floors and indoor-only sunrise/day attacks {'reached': True, 'hp': 76, 'live': 3, 'contained': True} {'exit': True, 'outside': True, 'before': 76, 'after': 76, 'contained': True, 'outdoors': 0} {'exit': True, 'outside': True, 'before': 76, 'after': 76, 'contained': True, 'outdoors': 0}
+PASS dz63 sunset {'state': 'unaware', 'sign': False, 'focus': None, 'phase': 'sunset', 'hp': 100, 'ring': None}
+PASS dz63 quiet {'state': 'unaware', 'sign': False, 'focus': None, 'phase': 'night', 'hp': 100, 'ring': None}
+PASS dz63 suspicious {'state': 'suspicious', 'sign': True, 'focus': -139, 'phase': 'night', 'hp': 100, 'ring': 'stone'}
+PASS dz63 alert {'state': 'unaware', 'sign': False, 'focus': None, 'phase': 'night', 'hp': 100, 'ring': None}
+PASS dz63 glass {'state': 'suspicious', 'sign': True, 'focus': -145, 'phase': 'night', 'hp': 100, 'ring': 'glass'}
+PASS WebGL 2 pixel differences 298329 30676 10067 surface samplers 7
+PASS WebGL 1 weather pixels and Low rain toggle {'brightness': 131.95833333333354, 'drops': 0, 'volume': False, 'error': 0} {'brightness': 21.6666666666667, 'drops': 0, 'volume': False, 'error': 0} {'brightness': 163.31510416666669, 'drops': 1214, 'volume': False, 'error': 0} {'brightness': 163.31901041666663, 'drops': 0, 'volume': False, 'error': 0}
+PASS WebGL 1 pixel differences 247250 7524 21338 surface samplers 0
+PASS WebGL 2 injected shader failure weather pixels and Low rain toggle {'brightness': 139.81380208333346, 'drops': 0, 'volume': False, 'error': 0} {'brightness': 23.204427083333435, 'drops': 0, 'volume': False, 'error': 0} {'brightness': 153.01562500000006, 'drops': 1214, 'volume': False, 'error': 0} {'brightness': 153.02734375, 'drops': 0, 'volume': False, 'error': 0}
+PASS WebGL 2 injected shader failure pixel differences 279930 32724 9728 surface samplers 0
+
+Offline guest
+CACHED {'keys': ['dead-zone-shell-dz-v40'], 'count': 84}
+OFFLINE READY v dz63
+OFFLINE GUEST PASS {'webgl': 2, 'fragmentUnits': 32, 'compatibility': False, 'shaderErrors': [], 'reason': ''}
+

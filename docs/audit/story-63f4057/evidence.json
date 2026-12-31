@@ -1,0 +1,7563 @@
+{
+  "route": [
+    {
+      "step": "START",
+      "result": {
+        "x": 0,
+        "z": -154,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12000,
+        "phase": "sunset",
+        "report": null,
+        "objective": "",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "03-iron-rod",
+      "result": {
+        "goal": {
+          "x": 2.4,
+          "z": -149
+        },
+        "start": {
+          "x": 0,
+          "z": -154,
+          "hp": 100
+        },
+        "steps": 19,
+        "blocked": 0,
+        "stuck": 0,
+        "reached": true,
+        "state": {
+          "x": 2.37,
+          "z": -149.06,
+          "yaw": -2.6940726784326268,
+          "stage": "arrival",
+          "tick": 12027,
+          "phase": "sunset",
+          "report": null,
+          "objective": "Veettilekku pokuka. Vegam. · 110 m",
+          "running": true,
+          "hp": 100,
+          "battery": 100,
+          "equipped": "iron-rod",
+          "collected": [
+            "iron-rod"
+          ],
+          "ammo": 0,
+          "reserve": 0,
+          "shots": 0,
+          "kills": 0,
+          "bag": {},
+          "searched": [],
+          "petrolCans": 0,
+          "stones": 6,
+          "bottles": 3,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "iron-rod"
+          ],
+          "checkpoint": {
+            "x": 2.072990374091881,
+            "z": -149.68127005397525,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 0,
+            "reserve": 0
+          },
+          "nearby": []
+        }
+      }
+    },
+    {
+      "step": "04-town-vettukathi",
+      "result": {
+        "goal": {
+          "x": -4.2,
+          "z": -94
+        },
+        "start": {
+          "x": 2.37,
+          "z": -149.06,
+          "hp": 100
+        },
+        "steps": 309,
+        "blocked": 0,
+        "stuck": 0,
+        "reached": true,
+        "state": {
+          "x": -4.2,
+          "z": -94.32,
+          "yaw": -3.1385714680074415,
+          "stage": "arrival",
+          "tick": 12342,
+          "phase": "sunset",
+          "report": null,
+          "objective": "Veettilekku pokuka. Vegam. · 55 m",
+          "running": true,
+          "hp": 100,
+          "battery": 100,
+          "equipped": "vettukathi",
+          "collected": [
+            "iron-rod",
+            "vettukathi"
+          ],
+          "ammo": 0,
+          "reserve": 0,
+          "shots": 0,
+          "kills": 0,
+          "bag": {},
+          "searched": [],
+          "petrolCans": 0,
+          "stones": 6,
+          "bottles": 3,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "iron-rod",
+            "vettukathi"
+          ],
+          "checkpoint": {
+            "x": -4.202482041541184,
+            "z": -94.82154304059121,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 0,
+            "reserve": 0
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              4.9
+            ],
+            [
+              "runner",
+              null,
+              6.8
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "step": "05-home",
+      "result": {
+        "goal": {
+          "x": -12.4,
+          "z": -43
+        },
+        "start": {
+          "x": -4.2,
+          "z": -94.32,
+          "hp": 100
+        },
+        "steps": 378,
+        "blocked": 0,
+        "stuck": 0,
+        "reached": false,
+        "state": {
+          "x": -9.03,
+          "z": -43.32,
+          "yaw": 1.6644850070828374,
+          "stage": "home-night",
+          "tick": 13800,
+          "phase": "night",
+          "report": "home",
+          "objective": "Veettilekku pokuka. Vegam. · 5 m",
+          "running": false,
+          "hp": 100,
+          "battery": 100,
+          "equipped": "vettukathi",
+          "collected": [
+            "iron-rod",
+            "vettukathi"
+          ],
+          "ammo": 0,
+          "reserve": 0,
+          "shots": 0,
+          "kills": 0,
+          "bag": {},
+          "searched": [],
+          "petrolCans": 0,
+          "stones": 6,
+          "bottles": 3,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "iron-rod",
+            "vettukathi",
+            "home"
+          ],
+          "checkpoint": {
+            "x": -9.030301226394652,
+            "z": -43.3165789455709,
+            "chapters": [
+              "1",
+              "3"
+            ],
+            "ammo": 0,
+            "reserve": 0
+          },
+          "nearby": []
+        }
+      }
+    },
+    {
+      "step": "NIGHT START",
+      "result": {
+        "x": -9.03,
+        "z": -43.32,
+        "yaw": 1.6644850070828374,
+        "stage": "home-night",
+        "tick": 13800,
+        "phase": "night",
+        "report": "home",
+        "objective": "Veedu · Survive the night",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": "vettukathi",
+        "collected": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "home"
+        ],
+        "checkpoint": {
+          "x": -9.030301226394652,
+          "z": -43.3165789455709,
+          "chapters": [
+            "1",
+            "3"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "NIGHT END",
+      "result": {
+        "x": -9.29,
+        "z": -43.29,
+        "yaw": 1.6644850070828374,
+        "stage": "explore",
+        "tick": 22250,
+        "phase": "sunrise",
+        "report": "home",
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": "vettukathi",
+        "collected": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "home"
+        ],
+        "checkpoint": {
+          "x": -9.291360508504809,
+          "z": -43.291946334955995,
+          "chapters": [
+            "1",
+            "3",
+            "4"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "08-jetty",
+      "result": {
+        "goal": {
+          "x": 1.2,
+          "z": -12.8
+        },
+        "start": {
+          "x": -9.29,
+          "z": -43.29,
+          "hp": 100
+        },
+        "steps": 139,
+        "blocked": 0,
+        "stuck": 0,
+        "reached": true,
+        "state": {
+          "x": 1.15,
+          "z": -13.07,
+          "yaw": -2.953285179346643,
+          "stage": "explore",
+          "tick": 22395,
+          "phase": "sunrise",
+          "report": "home",
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 100,
+          "battery": 100,
+          "equipped": "vettukathi",
+          "collected": [
+            "iron-rod",
+            "vettukathi"
+          ],
+          "ammo": 0,
+          "reserve": 0,
+          "shots": 0,
+          "kills": 0,
+          "bag": {},
+          "searched": [],
+          "petrolCans": 0,
+          "stones": 6,
+          "bottles": 3,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": true,
+          "boatWake": false,
+          "attempt": [
+            "iron-rod",
+            "vettukathi",
+            "home"
+          ],
+          "checkpoint": {
+            "x": -9.291360508504809,
+            "z": -43.291946334955995,
+            "chapters": [
+              "1",
+              "3",
+              "4"
+            ],
+            "ammo": 0,
+            "reserve": 0
+          },
+          "nearby": []
+        }
+      }
+    },
+    {
+      "step": "ENGINE WAIT",
+      "result": {
+        "x": 1.15,
+        "z": -13.06,
+        "yaw": -2.953285179346643,
+        "stage": "explore",
+        "tick": 795,
+        "phase": "day",
+        "report": "home",
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": "vettukathi",
+        "collected": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": true,
+        "boatWake": false,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "home"
+        ],
+        "checkpoint": {
+          "x": 1.149933059218043,
+          "z": -13.062728555804348,
+          "chapters": [
+            "1",
+            "3",
+            "4"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "SAVE",
+      "result": {
+        "name": "Sharon",
+        "sex": "male",
+        "x": 1.149933059218043,
+        "z": -13.062728555804348,
+        "yaw": -2.953285179346643,
+        "collected": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "equipped": "vettukathi",
+        "ammo": 0,
+        "reserve": 0,
+        "storySeconds": 585.7878000000152,
+        "homeCompleted": true,
+        "clock": {
+          "version": 1,
+          "tick": 795,
+          "stage": "explore"
+        },
+        "battery": 100,
+        "torchOn": false,
+        "buildingFloor": 0,
+        "bag": {},
+        "searched": {},
+        "chapterCheckpoints": {
+          "1": {
+            "name": "Sharon",
+            "sex": "male",
+            "x": 0,
+            "z": -154,
+            "yaw": 3.141592653589793,
+            "collected": [],
+            "equipped": null,
+            "ammo": 0,
+            "reserve": 0,
+            "storySeconds": 0,
+            "homeCompleted": false,
+            "clock": {
+              "version": 1,
+              "tick": 12000,
+              "stage": "arrival"
+            },
+            "battery": 100,
+            "torchOn": false,
+            "buildingFloor": 0,
+            "bag": {},
+            "searched": {}
+          },
+          "3": {
+            "name": "Sharon",
+            "sex": "male",
+            "x": -9.030301226394652,
+            "z": -43.3165789455709,
+            "yaw": 1.6644850070828374,
+            "collected": [
+              "iron-rod",
+              "vettukathi"
+            ],
+            "equipped": "vettukathi",
+            "ammo": 0,
+            "reserve": 0,
+            "storySeconds": 36.037800000000104,
+            "homeCompleted": true,
+            "clock": {
+              "version": 1,
+              "tick": 13800,
+              "stage": "home-night"
+            },
+            "battery": 100,
+            "torchOn": false,
+            "buildingFloor": 0,
+            "bag": {},
+            "searched": {}
+          },
+          "4": {
+            "name": "Sharon",
+            "sex": "male",
+            "x": -9.291360508504809,
+            "z": -43.291946334955995,
+            "yaw": 1.6644850070828374,
+            "collected": [
+              "iron-rod",
+              "vettukathi"
+            ],
+            "equipped": "vettukathi",
+            "ammo": 0,
+            "reserve": 0,
+            "storySeconds": 456.03780000006947,
+            "homeCompleted": true,
+            "clock": {
+              "version": 1,
+              "tick": 22200,
+              "stage": "explore"
+            },
+            "battery": 100,
+            "torchOn": false,
+            "buildingFloor": 0,
+            "bag": {},
+            "searched": {}
+          }
+        }
+      }
+    },
+    {
+      "note": "ERRORS [] NETWORK []"
+    }
+  ],
+  "weapons": [
+    {
+      "step": "START",
+      "result": {
+        "x": 0,
+        "z": -154,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12000,
+        "phase": "sunset",
+        "report": null,
+        "objective": "",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "PICKUP iron-rod",
+      "result": {
+        "x": 2.4,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16001,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": "iron-rod",
+        "collected": [
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": 2.4,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [],
+        "clear": true
+      }
+    },
+    {
+      "step": "TARGET iron-rod",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16002,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.98,
+        "equipped": "iron-rod",
+        "collected": [
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": 2.4,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            1.7
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -147.3
+        ]
+      }
+    },
+    {
+      "step": "FIRE iron-rod",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16016,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.77,
+        "equipped": "iron-rod",
+        "collected": [
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 2,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": 2.4,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "HIT iron-rod",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "state": "alert",
+        "focus": {
+          "x": 0,
+          "z": -149,
+          "radius": 8,
+          "loud": true,
+          "kind": "swing",
+          "left": 0.05000000000000002
+        },
+        "stealth": null,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16016,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.77,
+        "equipped": "iron-rod",
+        "collected": [
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 2,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": 2.4,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "PICKUP vettukathi",
+      "result": {
+        "x": -4.2,
+        "z": -94,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16001,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.76,
+        "equipped": "vettukathi",
+        "collected": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 2,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "checkpoint": {
+          "x": -4.2,
+          "z": -94,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6.8
+          ]
+        ],
+        "clear": true
+      }
+    },
+    {
+      "step": "TARGET vettukathi",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16002,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.74,
+        "equipped": "vettukathi",
+        "collected": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 2,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            1.7
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -147.3
+        ]
+      }
+    },
+    {
+      "step": "FIRE vettukathi",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16016,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.53,
+        "equipped": "vettukathi",
+        "collected": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 4,
+        "kills": 2,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "HIT vettukathi",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "state": "alert",
+        "focus": {
+          "x": 0,
+          "z": -149,
+          "radius": 8,
+          "loud": true,
+          "kind": "swing",
+          "left": -0.04999999999999999
+        },
+        "stealth": null,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16016,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.53,
+        "equipped": "vettukathi",
+        "collected": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 4,
+        "kills": 2,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "PICKUP pistol",
+      "result": {
+        "x": 1.8,
+        "z": -15,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16001,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.52,
+        "equipped": "pistol",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 96,
+        "shots": 4,
+        "kills": 2,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": true,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "checkpoint": {
+          "x": 1.8,
+          "z": -15,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": [],
+        "clear": true
+      }
+    },
+    {
+      "step": "TARGET pistol",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16002,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.5,
+        "equipped": "pistol",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 96,
+        "shots": 4,
+        "kills": 2,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -145
+        ]
+      }
+    },
+    {
+      "step": "FIRE pistol",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.32,
+        "equipped": "pistol",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol"
+        ],
+        "ammo": 10,
+        "reserve": 96,
+        "shots": 6,
+        "kills": 2,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ]
+      }
+    },
+    {
+      "step": "HIT pistol",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "state": "suspicious",
+        "focus": {
+          "x": 0,
+          "z": -149,
+          "radius": 30,
+          "loud": false,
+          "kind": "shot",
+          "left": 0.10000000000000002
+        },
+        "stealth": null,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.32,
+        "equipped": "pistol",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol"
+        ],
+        "ammo": 10,
+        "reserve": 96,
+        "shots": 6,
+        "kills": 2,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ]
+      }
+    },
+    {
+      "step": "PICKUP rifle",
+      "result": {
+        "x": 4.1,
+        "z": -91,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16001,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.31,
+        "equipped": "rifle",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle"
+        ],
+        "ammo": 12,
+        "reserve": 96,
+        "shots": 6,
+        "kills": 2,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 4.1,
+          "z": -91,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": [],
+        "clear": true
+      }
+    },
+    {
+      "step": "TARGET rifle",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16002,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.29,
+        "equipped": "rifle",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle"
+        ],
+        "ammo": 12,
+        "reserve": 96,
+        "shots": 6,
+        "kills": 2,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -145
+        ]
+      }
+    },
+    {
+      "step": "FIRE rifle",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.11,
+        "equipped": "rifle",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle"
+        ],
+        "ammo": 7,
+        "reserve": 96,
+        "shots": 11,
+        "kills": 3,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "HIT rifle",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "state": "suspicious",
+        "focus": {
+          "x": 0,
+          "z": -149,
+          "radius": 30,
+          "loud": false,
+          "kind": "shot",
+          "left": 0.2
+        },
+        "stealth": null,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.11,
+        "equipped": "rifle",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle"
+        ],
+        "ammo": 7,
+        "reserve": 96,
+        "shots": 11,
+        "kills": 3,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "PICKUP shotgun",
+      "result": {
+        "x": -39,
+        "z": -48,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16001,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": "shotgun",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun"
+        ],
+        "ammo": 6,
+        "reserve": 90,
+        "shots": 11,
+        "kills": 3,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": -39,
+          "z": -48,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 6,
+          "reserve": 90
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            7.7
+          ]
+        ],
+        "clear": true
+      }
+    },
+    {
+      "step": "TARGET shotgun",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16002,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.98,
+        "equipped": "shotgun",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun"
+        ],
+        "ammo": 6,
+        "reserve": 90,
+        "shots": 11,
+        "kills": 3,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 6,
+          "reserve": 90
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -145
+        ]
+      }
+    },
+    {
+      "step": "FIRE shotgun",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.8,
+        "equipped": "shotgun",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun"
+        ],
+        "ammo": 5,
+        "reserve": 90,
+        "shots": 12,
+        "kills": 4,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 6,
+          "reserve": 90
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "HIT shotgun",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "state": "suspicious",
+        "focus": {
+          "x": 0,
+          "z": -149,
+          "radius": 30,
+          "loud": false,
+          "kind": "shot",
+          "left": 0.2
+        },
+        "stealth": null,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.8,
+        "equipped": "shotgun",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun"
+        ],
+        "ammo": 5,
+        "reserve": 90,
+        "shots": 12,
+        "kills": 4,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 6,
+          "reserve": 90
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "PICKUP sniper",
+      "result": {
+        "x": 1.8,
+        "z": 22,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16001,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.79,
+        "equipped": "sniper",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper"
+        ],
+        "ammo": 5,
+        "reserve": 40,
+        "shots": 12,
+        "kills": 4,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.8,
+          "z": 22,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 5,
+          "reserve": 40
+        },
+        "nearby": [],
+        "clear": true
+      }
+    },
+    {
+      "step": "TARGET sniper",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16002,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.77,
+        "equipped": "sniper",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper"
+        ],
+        "ammo": 5,
+        "reserve": 40,
+        "shots": 12,
+        "kills": 4,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 5,
+          "reserve": 40
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -145
+        ]
+      }
+    },
+    {
+      "step": "FIRE sniper",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.59,
+        "equipped": "sniper",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper"
+        ],
+        "ammo": 4,
+        "reserve": 40,
+        "shots": 13,
+        "kills": 5,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 5,
+          "reserve": 40
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "HIT sniper",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "state": "unaware",
+        "focus": null,
+        "stealth": null,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.59,
+        "equipped": "sniper",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper"
+        ],
+        "ammo": 4,
+        "reserve": 40,
+        "shots": 13,
+        "kills": 5,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 5,
+          "reserve": 40
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "PICKUP flamegun",
+      "result": {
+        "x": 1.5,
+        "z": 40,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16001,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.58,
+        "equipped": "flamegun",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun"
+        ],
+        "ammo": 40,
+        "reserve": 144,
+        "shots": 13,
+        "kills": 5,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.5,
+          "z": 40,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 40,
+          "reserve": 144
+        },
+        "nearby": [],
+        "clear": true
+      }
+    },
+    {
+      "step": "TARGET flamegun",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16002,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.56,
+        "equipped": "flamegun",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun"
+        ],
+        "ammo": 40,
+        "reserve": 144,
+        "shots": 13,
+        "kills": 5,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 40,
+          "reserve": 144
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -145
+        ]
+      }
+    },
+    {
+      "step": "FIRE flamegun",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.38,
+        "equipped": "flamegun",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun"
+        ],
+        "ammo": 32,
+        "reserve": 144,
+        "shots": 21,
+        "kills": 6,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 40,
+          "reserve": 144
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "HIT flamegun",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "state": "suspicious",
+        "focus": {
+          "x": 0,
+          "z": -149,
+          "radius": 30,
+          "loud": false,
+          "kind": "shot",
+          "left": 0.25
+        },
+        "stealth": null,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.38,
+        "equipped": "flamegun",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun"
+        ],
+        "ammo": 32,
+        "reserve": 144,
+        "shots": 21,
+        "kills": 6,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 40,
+          "reserve": 144
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "PICKUP shockwave",
+      "result": {
+        "x": 1.5,
+        "z": -178,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16001,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.37,
+        "equipped": "shockwave",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun",
+          "shockwave"
+        ],
+        "ammo": 4,
+        "reserve": 24,
+        "shots": 21,
+        "kills": 6,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.5,
+          "z": -178,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 4,
+          "reserve": 24
+        },
+        "nearby": [],
+        "clear": true
+      }
+    },
+    {
+      "step": "TARGET shockwave",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16002,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.35,
+        "equipped": "shockwave",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun",
+          "shockwave"
+        ],
+        "ammo": 4,
+        "reserve": 24,
+        "shots": 21,
+        "kills": 6,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.5,
+          "z": -178,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 4,
+          "reserve": 24
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -145
+        ]
+      }
+    },
+    {
+      "step": "FIRE shockwave",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.17,
+        "equipped": "shockwave",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun",
+          "shockwave"
+        ],
+        "ammo": 3,
+        "reserve": 24,
+        "shots": 22,
+        "kills": 7,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.5,
+          "z": -178,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 4,
+          "reserve": 24
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "HIT shockwave",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "state": "suspicious",
+        "focus": {
+          "x": 0,
+          "z": -149,
+          "radius": 30,
+          "loud": false,
+          "kind": "shot",
+          "left": 0.15000000000000002
+        },
+        "stealth": null,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16014,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.17,
+        "equipped": "shockwave",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun",
+          "shockwave"
+        ],
+        "ammo": 3,
+        "reserve": 24,
+        "shots": 22,
+        "kills": 7,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.5,
+          "z": -178,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 4,
+          "reserve": 24
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "SCOPE normal",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16024,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.02,
+        "equipped": "shockwave",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun",
+          "shockwave"
+        ],
+        "ammo": 2,
+        "reserve": 24,
+        "shots": 23,
+        "kills": 7,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.5,
+          "z": -178,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 4,
+          "reserve": 24
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "SCOPE night",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16034,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 98.87,
+        "equipped": "shockwave",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun",
+          "shockwave"
+        ],
+        "ammo": 2,
+        "reserve": 24,
+        "shots": 23,
+        "kills": 7,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "night",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.5,
+          "z": -178,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 4,
+          "reserve": 24
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "SCOPE thermal",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16044,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 98.72,
+        "equipped": "shockwave",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun",
+          "shockwave"
+        ],
+        "ammo": 1,
+        "reserve": 24,
+        "shots": 24,
+        "kills": 7,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "thermal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.5,
+          "z": -178,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 4,
+          "reserve": 24
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "BEFORE-SWITCH",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16044,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 98.72,
+        "equipped": "shockwave",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun",
+          "shockwave"
+        ],
+        "ammo": 1,
+        "reserve": 24,
+        "shots": 24,
+        "kills": 7,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "thermal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.5,
+          "z": -178,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 4,
+          "reserve": 24
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "AFTER-SWITCH",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16044,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 98.72,
+        "equipped": "shockwave",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun",
+          "shockwave"
+        ],
+        "ammo": 4,
+        "reserve": 24,
+        "shots": 24,
+        "kills": 7,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "thermal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.5,
+          "z": -178,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 4,
+          "reserve": 24
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "NIGHT TARGET",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16045,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 98.71,
+        "equipped": "shockwave",
+        "collected": [
+          "iron-rod",
+          "vettukathi",
+          "pistol",
+          "rifle",
+          "shotgun",
+          "sniper",
+          "flamegun",
+          "shockwave"
+        ],
+        "ammo": 4,
+        "reserve": 24,
+        "shots": 24,
+        "kills": 7,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "thermal",
+        "boatEngineOn": false,
+        "boatWake": true,
+        "attempt": [
+          "iron-rod",
+          "vettukathi",
+          "rifle",
+          "shotgun"
+        ],
+        "checkpoint": {
+          "x": 1.5,
+          "z": -178,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 4,
+          "reserve": 24
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -143
+        ]
+      }
+    }
+  ],
+  "explosives-loot-save": [
+    {
+      "step": "START",
+      "result": {
+        "x": 0,
+        "z": -154,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12000,
+        "phase": "sunset",
+        "report": null,
+        "objective": "",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "NIGHT TARGET",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12011,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "battery": 99.98,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -143
+        ]
+      }
+    },
+    {
+      "step": "STONE START",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 1.57,
+        "stage": "arrival",
+        "tick": 12011,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "hp": 100,
+        "battery": 99.98,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6
+          ]
+        ],
+        "targetHP": 3,
+        "targetX": 0,
+        "targetZ": -143,
+        "state": "unaware",
+        "focus": null,
+        "stealth": null
+      }
+    },
+    {
+      "step": "STONE 1.5S",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 1.57,
+        "stage": "arrival",
+        "tick": 12041,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4.5
+          ]
+        ]
+      }
+    },
+    {
+      "step": "STONE ACTOR",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 1.57,
+        "stage": "arrival",
+        "tick": 12041,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4.5
+          ]
+        ],
+        "targetHP": 3,
+        "targetX": 0,
+        "targetZ": -144.50000000000034,
+        "state": "unaware",
+        "focus": null,
+        "stealth": null
+      }
+    },
+    {
+      "step": "BOTTLE 1.5S",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": -1.57,
+        "stage": "arrival",
+        "tick": 12071,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "step": "BOTTLE ACTOR",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": -1.57,
+        "stage": "arrival",
+        "tick": 12071,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            3
+          ]
+        ],
+        "targetHP": 3,
+        "targetX": 0,
+        "targetZ": -146.00000000000068,
+        "state": "unaware",
+        "focus": null,
+        "stealth": null
+      }
+    },
+    {
+      "step": "GRENADE TARGET",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12072,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "battery": 99.98,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -141
+        ]
+      }
+    },
+    {
+      "step": "GRENADE BLAST",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12090,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "hp": 100,
+        "battery": 99.71,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "GRENADE ACTOR",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12090,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "hp": 100,
+        "battery": 99.71,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [],
+        "targetHP": 0,
+        "targetX": 0,
+        "targetZ": -141,
+        "state": "unaware",
+        "focus": null,
+        "stealth": null
+      }
+    },
+    {
+      "step": "BARREL BEFORE",
+      "result": {
+        "x": -5.05,
+        "z": -20,
+        "alive": true,
+        "hp": 5
+      }
+    },
+    {
+      "step": "BARREL FIRE",
+      "result": {
+        "x": -5.05,
+        "z": -22.8,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12116,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 18 m",
+        "running": true,
+        "hp": 93,
+        "battery": 99.32,
+        "equipped": "rifle",
+        "collected": [
+          "rifle"
+        ],
+        "ammo": 3,
+        "reserve": 96,
+        "shots": 9,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": -5.05,
+          "z": -22.8,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "LOOT LOC panchayat",
+      "result": {
+        "room": "Panchayat Office",
+        "id": "panchayat",
+        "target": "panchayat",
+        "state": {
+          "x": 31,
+          "z": -78.02,
+          "yaw": 1.5707963267948966,
+          "stage": "arrival",
+          "tick": 12117,
+          "phase": "sunset",
+          "report": null,
+          "objective": "Veettilekku pokuka. Vegam. · 58 m",
+          "running": true,
+          "hp": 93,
+          "battery": 99.31,
+          "equipped": "rifle",
+          "collected": [
+            "rifle"
+          ],
+          "ammo": 3,
+          "reserve": 96,
+          "shots": 9,
+          "kills": 1,
+          "bag": {},
+          "searched": [],
+          "petrolCans": 0,
+          "stones": 6,
+          "bottles": 3,
+          "grenades": 2,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle"
+          ],
+          "checkpoint": {
+            "x": 31,
+            "z": -78.02,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 3,
+            "reserve": 96
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              6.9
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "step": "LOOT RESULT panchayat",
+      "result": {
+        "x": 31,
+        "z": -78.02,
+        "yaw": 1.5707963267948966,
+        "stage": "arrival",
+        "tick": 12117,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 58 m",
+        "running": true,
+        "hp": 93,
+        "battery": 99.31,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 9,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1
+        },
+        "searched": [
+          "panchayat"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 31,
+          "z": -78.02,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6.9
+          ]
+        ]
+      }
+    },
+    {
+      "step": "RESCAN panchayat",
+      "result": {
+        "x": 31,
+        "z": -78.02,
+        "yaw": 1.5707963267948966,
+        "stage": "arrival",
+        "tick": 12119,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 58 m",
+        "running": true,
+        "hp": 93,
+        "battery": 99.28,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 9,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1
+        },
+        "searched": [
+          "panchayat"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 31,
+          "z": -78.02,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6.9
+          ]
+        ]
+      }
+    },
+    {
+      "step": "LOOT LOC boat shed",
+      "result": {
+        "room": "Boat Shed",
+        "id": "boat-shed",
+        "target": "boat-shed",
+        "state": {
+          "x": 32.4,
+          "z": 11.04,
+          "yaw": 1.5707963267948966,
+          "stage": "arrival",
+          "tick": 12120,
+          "phase": "sunset",
+          "report": null,
+          "objective": "Veettilekku pokuka. Vegam. · 68 m",
+          "running": true,
+          "hp": 93,
+          "battery": 99.26,
+          "equipped": "pistol",
+          "collected": [
+            "rifle",
+            "pistol"
+          ],
+          "ammo": 12,
+          "reserve": 120,
+          "shots": 9,
+          "kills": 1,
+          "bag": {
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1
+          },
+          "searched": [
+            "panchayat"
+          ],
+          "petrolCans": 0,
+          "stones": 6,
+          "bottles": 3,
+          "grenades": 2,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle"
+          ],
+          "checkpoint": {
+            "x": 32.4,
+            "z": 11.044,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 12,
+            "reserve": 120
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              4
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "step": "LOOT RESULT boat shed",
+      "result": {
+        "x": 32.4,
+        "z": 11.04,
+        "yaw": 1.5707963267948966,
+        "stage": "arrival",
+        "tick": 12120,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 68 m",
+        "running": true,
+        "hp": 93,
+        "battery": 99.26,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 9,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1
+        },
+        "searched": [
+          "panchayat"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 32.4,
+          "z": 11.044,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ]
+      }
+    },
+    {
+      "step": "RESCAN boat shed",
+      "result": {
+        "x": 32.4,
+        "z": 11.04,
+        "yaw": 1.5707963267948966,
+        "stage": "arrival",
+        "tick": 12122,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 68 m",
+        "running": true,
+        "hp": 93,
+        "battery": 99.23,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 9,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1
+        },
+        "searched": [
+          "panchayat"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 32.4,
+          "z": 11.044,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            3.9
+          ]
+        ]
+      }
+    },
+    {
+      "step": "LOOT LOC village house",
+      "result": {
+        "room": "Village House",
+        "id": "house--12.4--13.65",
+        "target": "house--12.4--13.65",
+        "state": {
+          "x": -10.65,
+          "z": -12.66,
+          "yaw": -1.5707963267948966,
+          "stage": "arrival",
+          "tick": 12123,
+          "phase": "sunset",
+          "report": null,
+          "objective": "Veettilekku pokuka. Vegam. · 27 m",
+          "running": true,
+          "hp": 93,
+          "battery": 99.22,
+          "equipped": "pistol",
+          "collected": [
+            "rifle",
+            "pistol"
+          ],
+          "ammo": 12,
+          "reserve": 120,
+          "shots": 9,
+          "kills": 1,
+          "bag": {
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1
+          },
+          "searched": [
+            "panchayat"
+          ],
+          "petrolCans": 0,
+          "stones": 6,
+          "bottles": 3,
+          "grenades": 2,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle"
+          ],
+          "checkpoint": {
+            "x": -10.65,
+            "z": -12.66,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 12,
+            "reserve": 120
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              4.2
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "step": "LOOT RESULT village house",
+      "result": {
+        "x": -10.65,
+        "z": -12.66,
+        "yaw": -1.5707963267948966,
+        "stage": "arrival",
+        "tick": 12123,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 27 m",
+        "running": true,
+        "hp": 93,
+        "battery": 99.22,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 9,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1
+        },
+        "searched": [
+          "panchayat"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": -10.65,
+          "z": -12.66,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4.2
+          ]
+        ]
+      }
+    },
+    {
+      "step": "RESCAN village house",
+      "result": {
+        "x": -10.65,
+        "z": -12.66,
+        "yaw": -1.5707963267948966,
+        "stage": "arrival",
+        "tick": 12125,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 27 m",
+        "running": true,
+        "hp": 93,
+        "battery": 99.19,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 9,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1
+        },
+        "searched": [
+          "panchayat"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": -10.65,
+          "z": -12.66,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4.1
+          ]
+        ]
+      }
+    },
+    {
+      "step": "LOOT LOC school",
+      "result": {
+        "room": "Government School",
+        "id": "school",
+        "target": "school",
+        "state": {
+          "x": -36.6,
+          "z": -46.02,
+          "yaw": 1.5707963267948966,
+          "stage": "arrival",
+          "tick": 12126,
+          "phase": "sunset",
+          "report": null,
+          "objective": "Veettilekku pokuka. Vegam. · 25 m",
+          "running": true,
+          "hp": 93,
+          "battery": 99.17,
+          "equipped": "pistol",
+          "collected": [
+            "rifle",
+            "pistol"
+          ],
+          "ammo": 12,
+          "reserve": 120,
+          "shots": 9,
+          "kills": 1,
+          "bag": {
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1
+          },
+          "searched": [
+            "panchayat"
+          ],
+          "petrolCans": 0,
+          "stones": 6,
+          "bottles": 3,
+          "grenades": 2,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle"
+          ],
+          "checkpoint": {
+            "x": -36.599999999999994,
+            "z": -46.02,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 12,
+            "reserve": 120
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              6.2
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "step": "LOOT RESULT school",
+      "result": {
+        "x": -36.6,
+        "z": -46.02,
+        "yaw": 1.5707963267948966,
+        "stage": "arrival",
+        "tick": 12126,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 25 m",
+        "running": true,
+        "hp": 93,
+        "battery": 100,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 9,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "battery": 1,
+          "bag": 1,
+          "clue": 1
+        },
+        "searched": [
+          "panchayat",
+          "school"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": -36.599999999999994,
+          "z": -46.02,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6.2
+          ]
+        ]
+      }
+    },
+    {
+      "step": "RESCAN school",
+      "result": {
+        "x": -36.6,
+        "z": -46.02,
+        "yaw": 1.5707963267948966,
+        "stage": "arrival",
+        "tick": 12128,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 25 m",
+        "running": true,
+        "hp": 93,
+        "battery": 99.97,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 9,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "battery": 1,
+          "bag": 1,
+          "clue": 1
+        },
+        "searched": [
+          "panchayat",
+          "school"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": -36.599999999999994,
+          "z": -46.02,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6.1
+          ]
+        ]
+      }
+    },
+    {
+      "step": "ATTACK TARGET",
+      "result": {
+        "hp": 93,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12129,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "battery": 99.95,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 9,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "battery": 1,
+          "bag": 1,
+          "clue": 1
+        },
+        "searched": [
+          "panchayat",
+          "school"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            1.4
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -147.55
+        ]
+      }
+    },
+    {
+      "step": "ATTACK AFTER",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12229,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "hp": 57,
+        "battery": 98.45,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 9,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "battery": 1,
+          "bag": 1,
+          "clue": 1
+        },
+        "searched": [
+          "panchayat",
+          "school"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            1.4
+          ],
+          [
+            "walker",
+            null,
+            4.4
+          ],
+          [
+            "runner",
+            null,
+            1.4
+          ],
+          [
+            "tank",
+            null,
+            7.8
+          ]
+        ]
+      }
+    },
+    {
+      "step": "BEFORE RELOAD",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12229,
+        "phase": "sunset",
+        "report": null,
+        "objective": "Veettilekku pokuka. Vegam. · 110 m",
+        "running": true,
+        "hp": 57,
+        "battery": 98.45,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 9,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "battery": 1,
+          "bag": 1,
+          "clue": 1
+        },
+        "searched": [
+          "panchayat",
+          "school"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 2,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            1.4
+          ],
+          [
+            "walker",
+            null,
+            4.4
+          ],
+          [
+            "runner",
+            null,
+            1.4
+          ],
+          [
+            "tank",
+            null,
+            7.8
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SAVE",
+      "result": {
+        "name": "Sharon",
+        "sex": "male",
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "equipped": "pistol",
+        "ammo": 12,
+        "reserve": 120,
+        "storySeconds": 11.45000000000003,
+        "homeCompleted": false,
+        "clock": {
+          "version": 1,
+          "tick": 12229,
+          "stage": "arrival"
+        },
+        "battery": 98.45499999999994,
+        "torchOn": true,
+        "buildingFloor": 0,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "battery": 1,
+          "bag": 1,
+          "clue": 1
+        },
+        "searched": {
+          "panchayat": {
+            "searched": true,
+            "taken": [
+              "key",
+              "pistol",
+              "rifle",
+              "ammo"
+            ]
+          },
+          "school": {
+            "searched": true,
+            "taken": [
+              "battery",
+              "bag",
+              "clue"
+            ]
+          }
+        },
+        "chapterCheckpoints": {
+          "1": {
+            "name": "Sharon",
+            "sex": "male",
+            "x": 0,
+            "z": -154,
+            "yaw": 3.141592653589793,
+            "collected": [],
+            "equipped": null,
+            "ammo": 0,
+            "reserve": 0,
+            "storySeconds": 0,
+            "homeCompleted": false,
+            "clock": {
+              "version": 1,
+              "tick": 12000,
+              "stage": "arrival"
+            },
+            "battery": 100,
+            "torchOn": false,
+            "buildingFloor": 0,
+            "bag": {},
+            "searched": {
+              "panchayat": {
+                "searched": true,
+                "taken": [
+                  "key",
+                  "pistol",
+                  "rifle",
+                  "ammo"
+                ]
+              },
+              "school": {
+                "searched": true,
+                "taken": [
+                  "battery",
+                  "bag",
+                  "clue"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "step": "AFTER RELOAD",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12229,
+        "phase": "sunset",
+        "report": null,
+        "objective": "",
+        "running": true,
+        "hp": 100,
+        "battery": 98.45,
+        "equipped": "pistol",
+        "collected": [
+          "rifle",
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "battery": 1,
+          "bag": 1,
+          "clue": 1,
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1
+        },
+        "searched": [
+          "panchayat",
+          "school"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": []
+      }
+    },
+    {
+      "note": "ERRORS [] NETWORK []"
+    }
+  ],
+  "night-and-loot": [
+    {
+      "step": "START",
+      "result": {
+        "x": 0,
+        "z": -154,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12000,
+        "phase": "sunset",
+        "report": null,
+        "objective": "",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "NIGHT QUIET",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16001,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.98,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -145
+        ]
+      }
+    },
+    {
+      "step": "QUIET 5s",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16101,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 98.48,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ]
+      }
+    },
+    {
+      "step": "G STONE",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16101,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 98.48,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ],
+        "targetHP": 3,
+        "targetX": 0,
+        "targetZ": -145,
+        "state": "unaware",
+        "focus": null,
+        "stealth": null
+      }
+    },
+    {
+      "step": "STONE WALK",
+      "result": {
+        "x": -0.0,
+        "z": -146.73,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16131,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 98.03,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            2.4
+          ]
+        ],
+        "targetHP": 3,
+        "targetX": -1.4497934029905284e-16,
+        "targetZ": -144.3700000000004,
+        "state": "suspicious",
+        "focus": {
+          "x": -1.0470730132709868e-15,
+          "z": -140.45,
+          "radius": 16,
+          "loud": true,
+          "kind": "stone",
+          "left": -0.04999999999999999
+        },
+        "stealth": null
+      }
+    },
+    {
+      "step": "BOTTLE SETUP",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16132,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 98.02,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -143
+        ]
+      }
+    },
+    {
+      "step": "BOTTLE THROW",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16132,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 98.02,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6
+          ]
+        ],
+        "targetHP": 3,
+        "targetX": 0,
+        "targetZ": -143,
+        "state": "unaware",
+        "focus": null,
+        "stealth": null
+      }
+    },
+    {
+      "step": "BOTTLE RUN",
+      "result": {
+        "x": -0.0,
+        "z": -143.61,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16152,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 97.72,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            1.7
+          ]
+        ],
+        "targetHP": 3,
+        "targetX": 2.5555444257346984e-16,
+        "targetZ": -141.87099999999998,
+        "state": "suspicious",
+        "focus": {
+          "x": -5.132543808392132e-16,
+          "z": -144.80895992871936,
+          "radius": 9,
+          "loud": false,
+          "kind": "shove",
+          "left": 0.15000000000000002
+        },
+        "stealth": null
+      }
+    },
+    {
+      "step": "MOBILE STONE SETUP",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16153,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 97.7,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -143
+        ]
+      }
+    },
+    {
+      "note": "BUTTON STONE"
+    },
+    {
+      "step": "MOBILE STONE START",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16155,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 97.72,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6
+          ]
+        ],
+        "targetHP": 3,
+        "targetX": -1.191661774979602e-17,
+        "targetZ": -143.04199999999997,
+        "state": "suspicious",
+        "focus": {
+          "x": -5.132543808392132e-16,
+          "z": -144.80895992871936,
+          "radius": 9,
+          "loud": false,
+          "kind": "shove",
+          "left": 1.3877787807814457e-17
+        },
+        "stealth": null
+      }
+    },
+    {
+      "step": "MOBILE STONE IMPACT",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16185,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 97.94,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6.1
+          ]
+        ]
+      }
+    },
+    {
+      "step": "MOBILE STONE TARGET",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16185,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 97.94,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6.1
+          ]
+        ],
+        "targetHP": 3,
+        "targetX": -1.8387862501981827e-16,
+        "targetZ": -142.91600000000005,
+        "state": "suspicious",
+        "focus": {
+          "x": -1.2246467991473533e-15,
+          "z": -139,
+          "radius": 20,
+          "loud": false,
+          "kind": "stone",
+          "left": -0.04999999999999999
+        },
+        "stealth": null
+      }
+    },
+    {
+      "step": "NIGHT CONTACT",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16186,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 97.93,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            1.1
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -147.9
+        ]
+      }
+    },
+    {
+      "step": "ATTACK 5s",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16286,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 64,
+        "battery": 96.43,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            1.4
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SEARCH DEFAULT medical store",
+      "result": {
+        "room": "MEDICAL STORE",
+        "id": "medical-store",
+        "target": "medical-store",
+        "state": {
+          "x": 7.55,
+          "z": -71.7,
+          "yaw": 1.5707963267948966,
+          "stage": "explore",
+          "tick": 16287,
+          "phase": "night",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 64,
+          "battery": 96.41,
+          "equipped": null,
+          "collected": [],
+          "ammo": 0,
+          "reserve": 0,
+          "shots": 0,
+          "kills": 0,
+          "bag": {},
+          "searched": [],
+          "petrolCans": 0,
+          "stones": 5,
+          "bottles": 2,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [],
+          "checkpoint": {
+            "x": 7.55,
+            "z": -71.704,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 0,
+            "reserve": 0
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              4.2
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "step": "SEARCH FIRST medical store",
+      "result": {
+        "x": 7.55,
+        "z": -71.7,
+        "yaw": 1.5707963267948966,
+        "stage": "explore",
+        "tick": 16287,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 64,
+        "battery": 96.41,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "medicine": 1,
+          "bandage": 1
+        },
+        "searched": [
+          "medical-store"
+        ],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 7.55,
+          "z": -71.704,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4.2
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SEARCH ALT medical store",
+      "result": {
+        "name": "MEDICAL STORE",
+        "num": 57,
+        "state": {
+          "x": 6.67,
+          "z": -71.1,
+          "yaw": 0,
+          "stage": "explore",
+          "tick": 16288,
+          "phase": "night",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 64,
+          "battery": 96.4,
+          "equipped": null,
+          "collected": [],
+          "ammo": 0,
+          "reserve": 0,
+          "shots": 0,
+          "kills": 0,
+          "bag": {
+            "medicine": 1,
+            "bandage": 1
+          },
+          "searched": [
+            "medical-store"
+          ],
+          "petrolCans": 0,
+          "stones": 5,
+          "bottles": 2,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [],
+          "checkpoint": {
+            "x": 7.55,
+            "z": -71.704,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 0,
+            "reserve": 0
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              5.3
+            ]
+          ]
+        },
+        "target": "medical-store",
+        "door": false
+      }
+    },
+    {
+      "step": "SEARCH SECOND medical store",
+      "result": {
+        "x": 6.67,
+        "z": -71.1,
+        "yaw": 0,
+        "stage": "explore",
+        "tick": 16288,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 64,
+        "battery": 96.4,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "medicine": 1,
+          "bandage": 1
+        },
+        "searched": [
+          "medical-store"
+        ],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 7.55,
+          "z": -71.704,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            5.3
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SEARCH DEFAULT panchayat",
+      "result": {
+        "room": "Panchayat Office",
+        "id": "panchayat",
+        "target": "panchayat",
+        "state": {
+          "x": 31,
+          "z": -78.02,
+          "yaw": 1.5707963267948966,
+          "stage": "explore",
+          "tick": 16289,
+          "phase": "night",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 64,
+          "battery": 96.38,
+          "equipped": null,
+          "collected": [],
+          "ammo": 0,
+          "reserve": 0,
+          "shots": 0,
+          "kills": 0,
+          "bag": {
+            "medicine": 1,
+            "bandage": 1
+          },
+          "searched": [
+            "medical-store"
+          ],
+          "petrolCans": 0,
+          "stones": 5,
+          "bottles": 2,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [],
+          "checkpoint": {
+            "x": 31,
+            "z": -78.02,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 0,
+            "reserve": 0
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              6.9
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "step": "SEARCH FIRST panchayat",
+      "result": {
+        "x": 31,
+        "z": -78.02,
+        "yaw": 1.5707963267948966,
+        "stage": "explore",
+        "tick": 16289,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 64,
+        "battery": 96.38,
+        "equipped": "rifle",
+        "collected": [
+          "pistol",
+          "rifle"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "medicine": 1,
+          "bandage": 1,
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1
+        },
+        "searched": [
+          "medical-store",
+          "panchayat"
+        ],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 31,
+          "z": -78.02,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6.9
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SEARCH ALT panchayat",
+      "result": {
+        "name": "Panchayat Office",
+        "num": 82,
+        "state": {
+          "x": 30.12,
+          "z": -78.02,
+          "yaw": 0,
+          "stage": "explore",
+          "tick": 16290,
+          "phase": "night",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 64,
+          "battery": 96.37,
+          "equipped": "rifle",
+          "collected": [
+            "pistol",
+            "rifle"
+          ],
+          "ammo": 12,
+          "reserve": 120,
+          "shots": 0,
+          "kills": 0,
+          "bag": {
+            "medicine": 1,
+            "bandage": 1,
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1
+          },
+          "searched": [
+            "medical-store",
+            "panchayat"
+          ],
+          "petrolCans": 0,
+          "stones": 5,
+          "bottles": 2,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle"
+          ],
+          "checkpoint": {
+            "x": 31,
+            "z": -78.02,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 12,
+            "reserve": 120
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              7.6
+            ]
+          ]
+        },
+        "target": "panchayat",
+        "door": false
+      }
+    },
+    {
+      "step": "SEARCH SECOND panchayat",
+      "result": {
+        "x": 30.12,
+        "z": -78.02,
+        "yaw": 0,
+        "stage": "explore",
+        "tick": 16290,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 64,
+        "battery": 96.37,
+        "equipped": "rifle",
+        "collected": [
+          "pistol",
+          "rifle"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "medicine": 1,
+          "bandage": 1,
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1
+        },
+        "searched": [
+          "medical-store",
+          "panchayat"
+        ],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 31,
+          "z": -78.02,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            7.6
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SEARCH DEFAULT boat shed",
+      "result": {
+        "room": "Boat Shed",
+        "id": "boat-shed",
+        "target": "boat-shed",
+        "state": {
+          "x": 32.4,
+          "z": 11.04,
+          "yaw": 1.5707963267948966,
+          "stage": "explore",
+          "tick": 16291,
+          "phase": "night",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 64,
+          "battery": 96.35,
+          "equipped": "rifle",
+          "collected": [
+            "pistol",
+            "rifle"
+          ],
+          "ammo": 12,
+          "reserve": 120,
+          "shots": 0,
+          "kills": 0,
+          "bag": {
+            "medicine": 1,
+            "bandage": 1,
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1
+          },
+          "searched": [
+            "medical-store",
+            "panchayat"
+          ],
+          "petrolCans": 0,
+          "stones": 5,
+          "bottles": 2,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle"
+          ],
+          "checkpoint": {
+            "x": 32.4,
+            "z": 11.044,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 12,
+            "reserve": 120
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              4
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "step": "SEARCH FIRST boat shed",
+      "result": {
+        "x": 32.4,
+        "z": 11.04,
+        "yaw": 1.5707963267948966,
+        "stage": "explore",
+        "tick": 16291,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 64,
+        "battery": 96.35,
+        "equipped": "rifle",
+        "collected": [
+          "pistol",
+          "rifle"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "medicine": 1,
+          "bandage": 1,
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1
+        },
+        "searched": [
+          "medical-store",
+          "panchayat"
+        ],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 32.4,
+          "z": 11.044,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SEARCH ALT boat shed",
+      "result": {
+        "name": "Boat Shed",
+        "num": 49,
+        "state": {
+          "x": 31.52,
+          "z": 11.84,
+          "yaw": 0,
+          "stage": "explore",
+          "tick": 16292,
+          "phase": "night",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 64,
+          "battery": 96.34,
+          "equipped": "rifle",
+          "collected": [
+            "pistol",
+            "rifle"
+          ],
+          "ammo": 12,
+          "reserve": 120,
+          "shots": 0,
+          "kills": 0,
+          "bag": {
+            "medicine": 1,
+            "bandage": 1,
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1
+          },
+          "searched": [
+            "medical-store",
+            "panchayat"
+          ],
+          "petrolCans": 0,
+          "stones": 5,
+          "bottles": 2,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle"
+          ],
+          "checkpoint": {
+            "x": 32.4,
+            "z": 11.044,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 12,
+            "reserve": 120
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              5.2
+            ]
+          ]
+        },
+        "target": "boat-shed",
+        "door": false
+      }
+    },
+    {
+      "step": "SEARCH SECOND boat shed",
+      "result": {
+        "x": 31.52,
+        "z": 11.84,
+        "yaw": 0,
+        "stage": "explore",
+        "tick": 16292,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 64,
+        "battery": 96.34,
+        "equipped": "iron-rod",
+        "collected": [
+          "pistol",
+          "rifle",
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 120,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "medicine": 1,
+          "bandage": 1,
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "fuel": 1,
+          "rope": 1,
+          "boat-parts": 1,
+          "iron-rod": 1
+        },
+        "searched": [
+          "medical-store",
+          "panchayat",
+          "boat-shed"
+        ],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle",
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": 31.52,
+          "z": 11.844000000000001,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            5.2
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SEARCH DEFAULT village house",
+      "result": {
+        "room": "Village House",
+        "id": "house--12.4--13.65",
+        "target": "house--12.4--13.65",
+        "state": {
+          "x": -10.65,
+          "z": -12.66,
+          "yaw": -1.5707963267948966,
+          "stage": "explore",
+          "tick": 16293,
+          "phase": "night",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 64,
+          "battery": 96.32,
+          "equipped": "iron-rod",
+          "collected": [
+            "pistol",
+            "rifle",
+            "iron-rod"
+          ],
+          "ammo": 0,
+          "reserve": 120,
+          "shots": 0,
+          "kills": 0,
+          "bag": {
+            "medicine": 1,
+            "bandage": 1,
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1,
+            "fuel": 1,
+            "rope": 1,
+            "boat-parts": 1,
+            "iron-rod": 1
+          },
+          "searched": [
+            "medical-store",
+            "panchayat",
+            "boat-shed"
+          ],
+          "petrolCans": 0,
+          "stones": 5,
+          "bottles": 2,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle",
+            "iron-rod"
+          ],
+          "checkpoint": {
+            "x": -10.65,
+            "z": -12.66,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 0,
+            "reserve": 120
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              4.2
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "step": "SEARCH FIRST village house",
+      "result": {
+        "x": -10.65,
+        "z": -12.66,
+        "yaw": -1.5707963267948966,
+        "stage": "explore",
+        "tick": 16293,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 64,
+        "battery": 96.32,
+        "equipped": "iron-rod",
+        "collected": [
+          "pistol",
+          "rifle",
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 120,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "medicine": 1,
+          "bandage": 1,
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "fuel": 1,
+          "rope": 1,
+          "boat-parts": 1,
+          "iron-rod": 1
+        },
+        "searched": [
+          "medical-store",
+          "panchayat",
+          "boat-shed"
+        ],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle",
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": -10.65,
+          "z": -12.66,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4.2
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SEARCH ALT village house",
+      "result": {
+        "name": "Village House",
+        "num": 47,
+        "state": {
+          "x": -11.17,
+          "z": -13.66,
+          "yaw": -2.191045812777718,
+          "stage": "explore",
+          "tick": 16294,
+          "phase": "night",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 64,
+          "battery": 96.31,
+          "equipped": "iron-rod",
+          "collected": [
+            "pistol",
+            "rifle",
+            "iron-rod"
+          ],
+          "ammo": 0,
+          "reserve": 120,
+          "shots": 0,
+          "kills": 0,
+          "bag": {
+            "medicine": 1,
+            "bandage": 1,
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1,
+            "fuel": 1,
+            "rope": 1,
+            "boat-parts": 1,
+            "iron-rod": 1
+          },
+          "searched": [
+            "medical-store",
+            "panchayat",
+            "boat-shed"
+          ],
+          "petrolCans": 0,
+          "stones": 5,
+          "bottles": 2,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle",
+            "iron-rod"
+          ],
+          "checkpoint": {
+            "x": -10.65,
+            "z": -12.66,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 0,
+            "reserve": 120
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              3.3
+            ]
+          ]
+        },
+        "target": "house--12.4--13.65",
+        "door": false
+      }
+    },
+    {
+      "step": "SEARCH SECOND village house",
+      "result": {
+        "x": -11.17,
+        "z": -13.66,
+        "yaw": -2.191045812777718,
+        "stage": "explore",
+        "tick": 16294,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 64,
+        "battery": 96.31,
+        "equipped": "iron-rod",
+        "collected": [
+          "pistol",
+          "rifle",
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 120,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "medicine": 1,
+          "bandage": 1,
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "fuel": 1,
+          "rope": 1,
+          "boat-parts": 1,
+          "iron-rod": 1,
+          "food": 1,
+          "matches": 1,
+          "knife": 1
+        },
+        "searched": [
+          "medical-store",
+          "panchayat",
+          "boat-shed",
+          "house--12.4--13.65"
+        ],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle",
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": -11.17,
+          "z": -13.66,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            3.3
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SEARCH DEFAULT school",
+      "result": {
+        "room": "Government School",
+        "id": "school",
+        "target": "school",
+        "state": {
+          "x": -36.6,
+          "z": -46.02,
+          "yaw": 1.5707963267948966,
+          "stage": "explore",
+          "tick": 16295,
+          "phase": "night",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 64,
+          "battery": 96.29,
+          "equipped": "iron-rod",
+          "collected": [
+            "pistol",
+            "rifle",
+            "iron-rod"
+          ],
+          "ammo": 0,
+          "reserve": 120,
+          "shots": 0,
+          "kills": 0,
+          "bag": {
+            "medicine": 1,
+            "bandage": 1,
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1,
+            "fuel": 1,
+            "rope": 1,
+            "boat-parts": 1,
+            "iron-rod": 1,
+            "food": 1,
+            "matches": 1,
+            "knife": 1
+          },
+          "searched": [
+            "medical-store",
+            "panchayat",
+            "boat-shed",
+            "house--12.4--13.65"
+          ],
+          "petrolCans": 0,
+          "stones": 5,
+          "bottles": 2,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle",
+            "iron-rod"
+          ],
+          "checkpoint": {
+            "x": -36.599999999999994,
+            "z": -46.02,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 0,
+            "reserve": 120
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              6.2
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "step": "SEARCH FIRST school",
+      "result": {
+        "x": -36.6,
+        "z": -46.02,
+        "yaw": 1.5707963267948966,
+        "stage": "explore",
+        "tick": 16295,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 64,
+        "battery": 100,
+        "equipped": "iron-rod",
+        "collected": [
+          "pistol",
+          "rifle",
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 120,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "medicine": 1,
+          "bandage": 1,
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "fuel": 1,
+          "rope": 1,
+          "boat-parts": 1,
+          "iron-rod": 1,
+          "food": 1,
+          "matches": 1,
+          "knife": 1,
+          "battery": 1,
+          "bag": 1,
+          "clue": 1
+        },
+        "searched": [
+          "medical-store",
+          "panchayat",
+          "boat-shed",
+          "house--12.4--13.65",
+          "school"
+        ],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle",
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": -36.599999999999994,
+          "z": -46.02,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6.2
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SEARCH ALT school",
+      "result": {
+        "name": "Government School",
+        "num": 82,
+        "state": {
+          "x": -37.48,
+          "z": -46.02,
+          "yaw": 0,
+          "stage": "explore",
+          "tick": 16296,
+          "phase": "night",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 64,
+          "battery": 99.98,
+          "equipped": "iron-rod",
+          "collected": [
+            "pistol",
+            "rifle",
+            "iron-rod"
+          ],
+          "ammo": 0,
+          "reserve": 120,
+          "shots": 0,
+          "kills": 0,
+          "bag": {
+            "medicine": 1,
+            "bandage": 1,
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1,
+            "fuel": 1,
+            "rope": 1,
+            "boat-parts": 1,
+            "iron-rod": 1,
+            "food": 1,
+            "matches": 1,
+            "knife": 1,
+            "battery": 1,
+            "bag": 1,
+            "clue": 1
+          },
+          "searched": [
+            "medical-store",
+            "panchayat",
+            "boat-shed",
+            "house--12.4--13.65",
+            "school"
+          ],
+          "petrolCans": 0,
+          "stones": 5,
+          "bottles": 2,
+          "grenades": 3,
+          "scopeMode": "normal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle",
+            "iron-rod"
+          ],
+          "checkpoint": {
+            "x": -36.599999999999994,
+            "z": -46.02,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 0,
+            "reserve": 120
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              6.9
+            ]
+          ]
+        },
+        "target": "school",
+        "door": false
+      }
+    },
+    {
+      "step": "SEARCH SECOND school",
+      "result": {
+        "x": -37.48,
+        "z": -46.02,
+        "yaw": 0,
+        "stage": "explore",
+        "tick": 16296,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 64,
+        "battery": 99.98,
+        "equipped": "iron-rod",
+        "collected": [
+          "pistol",
+          "rifle",
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 120,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "medicine": 1,
+          "bandage": 1,
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "fuel": 1,
+          "rope": 1,
+          "boat-parts": 1,
+          "iron-rod": 1,
+          "food": 1,
+          "matches": 1,
+          "knife": 1,
+          "battery": 1,
+          "bag": 1,
+          "clue": 1
+        },
+        "searched": [
+          "medical-store",
+          "panchayat",
+          "boat-shed",
+          "house--12.4--13.65",
+          "school"
+        ],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle",
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": -36.599999999999994,
+          "z": -46.02,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            6.9
+          ]
+        ]
+      }
+    },
+    {
+      "step": "HEAL",
+      "result": {
+        "x": -37.48,
+        "z": -46.02,
+        "yaw": 0,
+        "stage": "explore",
+        "tick": 16296,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.98,
+        "equipped": "iron-rod",
+        "collected": [
+          "pistol",
+          "rifle",
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 120,
+        "shots": 0,
+        "kills": 0,
+        "bag": {
+          "bandage": 1,
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "fuel": 1,
+          "rope": 1,
+          "boat-parts": 1,
+          "iron-rod": 1,
+          "food": 1,
+          "matches": 1,
+          "knife": 1,
+          "battery": 1,
+          "bag": 1,
+          "clue": 1
+        },
+        "searched": [
+          "medical-store",
+          "panchayat",
+          "boat-shed",
+          "house--12.4--13.65",
+          "school"
+        ],
+        "petrolCans": 0,
+        "stones": 5,
+        "bottles": 2,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle",
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": -37.48,
+          "z": -46.02,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 120
+        },
+        "nearby": []
+      }
+    },
+    {
+      "note": "ERRORS [] NETWORK []"
+    }
+  ],
+  "opening-scope-parts": [
+    {
+      "step": "FILM 8",
+      "result": {
+        "film": true,
+        "caption": "2 divasam munne..."
+      }
+    },
+    {
+      "step": "FILM 20",
+      "result": {
+        "film": true,
+        "caption": "[Growling]"
+      }
+    },
+    {
+      "step": "FILM 32",
+      "result": {
+        "film": true,
+        "caption": "AMMA  /  Monu, nee eppo ethum? Ivide entho preshnam undu. Aalkkar... aalkkar kadikkunnu."
+      }
+    },
+    {
+      "step": "FILM 47",
+      "result": {
+        "film": true,
+        "caption": "RADIO  /  Purathirangaruthu. Kadikittiyavar aakramikkunnu."
+      }
+    },
+    {
+      "step": "FILM 62",
+      "result": {
+        "film": true,
+        "caption": ""
+      }
+    },
+    {
+      "step": "FILM 72",
+      "result": {
+        "film": true,
+        "caption": "Veettilekku pokuka. Vegam."
+      }
+    },
+    {
+      "step": "FILM 75",
+      "result": {
+        "film": false,
+        "caption": "Veettilekku pokuka. Vegam."
+      }
+    },
+    {
+      "step": "START",
+      "result": {
+        "x": 0,
+        "z": -154,
+        "yaw": 3.141592653589793,
+        "stage": "arrival",
+        "tick": 12000,
+        "phase": "sunset",
+        "report": null,
+        "objective": "",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": null,
+        "collected": [],
+        "ammo": 0,
+        "reserve": 0,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 0
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "PISTOL TARGET",
+      "result": {
+        "hp": 100,
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16001,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "battery": 99.98,
+        "equipped": "pistol",
+        "collected": [
+          "pistol"
+        ],
+        "ammo": 12,
+        "reserve": 96,
+        "shots": 0,
+        "kills": 0,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            4
+          ]
+        ],
+        "actorHP": 3,
+        "actorLoc": [
+          0,
+          -145
+        ]
+      }
+    },
+    {
+      "step": "PISTOL FIRE",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16056,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.16,
+        "equipped": "pistol",
+        "collected": [
+          "pistol"
+        ],
+        "ammo": 2,
+        "reserve": 96,
+        "shots": 10,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "PISTOL TARGET RESULT",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16056,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.16,
+        "equipped": "pistol",
+        "collected": [
+          "pistol"
+        ],
+        "ammo": 2,
+        "reserve": 96,
+        "shots": 10,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": [],
+        "targetHP": 0,
+        "targetX": 0,
+        "targetZ": -145,
+        "state": "suspicious",
+        "focus": {
+          "x": 0,
+          "z": -149,
+          "radius": 30,
+          "loud": false,
+          "kind": "shot",
+          "left": 0.10000000000000002
+        },
+        "stealth": null
+      }
+    },
+    {
+      "step": "SHOT pistol-confirm",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16056,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.16,
+        "equipped": "pistol",
+        "collected": [
+          "pistol"
+        ],
+        "ammo": 2,
+        "reserve": 96,
+        "shots": 10,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -154,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 96
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "SHOT scope-target-normal",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16072,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.26,
+        "equipped": "sniper",
+        "collected": [
+          "pistol",
+          "sniper"
+        ],
+        "ammo": 5,
+        "reserve": 40,
+        "shots": 10,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "normal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 5,
+          "reserve": 40
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            7
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SHOT scope-target-night",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16087,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.37,
+        "equipped": "sniper",
+        "collected": [
+          "pistol",
+          "sniper"
+        ],
+        "ammo": 5,
+        "reserve": 40,
+        "shots": 10,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "night",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 5,
+          "reserve": 40
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            7
+          ]
+        ]
+      }
+    },
+    {
+      "step": "SHOT scope-target-thermal",
+      "result": {
+        "x": 0,
+        "z": -149,
+        "yaw": 3.141592653589793,
+        "stage": "explore",
+        "tick": 16102,
+        "phase": "night",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.48,
+        "equipped": "sniper",
+        "collected": [
+          "pistol",
+          "sniper"
+        ],
+        "ammo": 5,
+        "reserve": 40,
+        "shots": 10,
+        "kills": 1,
+        "bag": {},
+        "searched": [],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "thermal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [],
+        "checkpoint": {
+          "x": 0,
+          "z": -149,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 5,
+          "reserve": 40
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            7
+          ]
+        ]
+      }
+    },
+    {
+      "step": "LOOT SETUP panchayat",
+      "result": {
+        "name": "Panchayat Office",
+        "num": 82,
+        "state": {
+          "x": 30.12,
+          "z": -78.02,
+          "yaw": 0,
+          "stage": "explore",
+          "tick": 1001,
+          "phase": "day",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 100,
+          "battery": 99.56,
+          "equipped": "sniper",
+          "collected": [
+            "pistol",
+            "sniper"
+          ],
+          "ammo": 5,
+          "reserve": 40,
+          "shots": 10,
+          "kills": 1,
+          "bag": {},
+          "searched": [],
+          "petrolCans": 0,
+          "stones": 6,
+          "bottles": 3,
+          "grenades": 3,
+          "scopeMode": "thermal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [],
+          "checkpoint": {
+            "x": 30.12,
+            "z": -78.02,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 5,
+            "reserve": 40
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              7.7
+            ]
+          ]
+        },
+        "target": "panchayat",
+        "door": false
+      }
+    },
+    {
+      "step": "LOOT panchayat",
+      "result": {
+        "x": 30.12,
+        "z": -78.02,
+        "yaw": 0,
+        "stage": "explore",
+        "tick": 1001,
+        "phase": "day",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.56,
+        "equipped": "rifle",
+        "collected": [
+          "pistol",
+          "sniper",
+          "rifle"
+        ],
+        "ammo": 12,
+        "reserve": 120,
+        "shots": 10,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1
+        },
+        "searched": [
+          "panchayat"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "thermal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle"
+        ],
+        "checkpoint": {
+          "x": 30.12,
+          "z": -78.02,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 12,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            7.7
+          ]
+        ]
+      }
+    },
+    {
+      "step": "LOOT SETUP boat shed",
+      "result": {
+        "name": "Boat Shed",
+        "num": 49,
+        "state": {
+          "x": 31.52,
+          "z": 11.84,
+          "yaw": 0,
+          "stage": "explore",
+          "tick": 1002,
+          "phase": "day",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 100,
+          "battery": 99.57,
+          "equipped": "rifle",
+          "collected": [
+            "pistol",
+            "sniper",
+            "rifle"
+          ],
+          "ammo": 12,
+          "reserve": 120,
+          "shots": 10,
+          "kills": 1,
+          "bag": {
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1
+          },
+          "searched": [
+            "panchayat"
+          ],
+          "petrolCans": 0,
+          "stones": 6,
+          "bottles": 3,
+          "grenades": 3,
+          "scopeMode": "thermal",
+          "boatEngineOn": false,
+          "boatWake": false,
+          "attempt": [
+            "rifle"
+          ],
+          "checkpoint": {
+            "x": 31.52,
+            "z": 11.844000000000001,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 12,
+            "reserve": 120
+          },
+          "nearby": [
+            [
+              "walker",
+              null,
+              5.2
+            ]
+          ]
+        },
+        "target": "boat-shed",
+        "door": false
+      }
+    },
+    {
+      "step": "LOOT boat shed",
+      "result": {
+        "x": 31.52,
+        "z": 11.84,
+        "yaw": 0,
+        "stage": "explore",
+        "tick": 1002,
+        "phase": "day",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 99.57,
+        "equipped": "iron-rod",
+        "collected": [
+          "pistol",
+          "sniper",
+          "rifle",
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 120,
+        "shots": 10,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "fuel": 1,
+          "rope": 1,
+          "boat-parts": 1,
+          "iron-rod": 1
+        },
+        "searched": [
+          "panchayat",
+          "boat-shed"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "thermal",
+        "boatEngineOn": false,
+        "boatWake": false,
+        "attempt": [
+          "rifle",
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": 31.52,
+          "z": 11.844000000000001,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 120
+        },
+        "nearby": [
+          [
+            "walker",
+            null,
+            5.2
+          ]
+        ]
+      }
+    },
+    {
+      "step": "ROUTE PARTS TO JETTY",
+      "result": {
+        "goal": {
+          "x": 1.2,
+          "z": -12.8
+        },
+        "start": {
+          "x": 31.52,
+          "z": 11.84,
+          "hp": 100
+        },
+        "steps": 213,
+        "blocked": 0,
+        "stuck": 0,
+        "reached": true,
+        "state": {
+          "x": 1.36,
+          "z": -12.66,
+          "yaw": 0.8436766729479996,
+          "stage": "explore",
+          "tick": 1221,
+          "phase": "day",
+          "report": null,
+          "objective": "Veedu reached · Explore freely",
+          "running": true,
+          "hp": 100,
+          "battery": 100,
+          "equipped": "iron-rod",
+          "collected": [
+            "pistol",
+            "sniper",
+            "rifle",
+            "iron-rod"
+          ],
+          "ammo": 0,
+          "reserve": 120,
+          "shots": 10,
+          "kills": 1,
+          "bag": {
+            "key": 1,
+            "pistol": 1,
+            "rifle": 1,
+            "ammo": 1,
+            "fuel": 1,
+            "rope": 1,
+            "boat-parts": 1,
+            "iron-rod": 1
+          },
+          "searched": [
+            "panchayat",
+            "boat-shed"
+          ],
+          "petrolCans": 0,
+          "stones": 6,
+          "bottles": 3,
+          "grenades": 3,
+          "scopeMode": "thermal",
+          "boatEngineOn": true,
+          "boatWake": false,
+          "attempt": [
+            "rifle",
+            "iron-rod"
+          ],
+          "checkpoint": {
+            "x": 31.12317157973432,
+            "z": 9.839953734050257,
+            "chapters": [
+              "1"
+            ],
+            "ammo": 0,
+            "reserve": 120
+          },
+          "nearby": []
+        }
+      }
+    },
+    {
+      "step": "ENGINE 120s WITH PARTS",
+      "result": {
+        "x": 1.35,
+        "z": -12.67,
+        "yaw": 0.8436766729479996,
+        "stage": "explore",
+        "tick": 3621,
+        "phase": "day",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": "iron-rod",
+        "collected": [
+          "pistol",
+          "sniper",
+          "rifle",
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 120,
+        "shots": 10,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "fuel": 1,
+          "rope": 1,
+          "boat-parts": 1,
+          "iron-rod": 1
+        },
+        "searched": [
+          "panchayat",
+          "boat-shed"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "thermal",
+        "boatEngineOn": true,
+        "boatWake": false,
+        "attempt": [
+          "rifle",
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": 1.349570209609698,
+          "z": -12.66686554361912,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 120
+        },
+        "nearby": []
+      }
+    },
+    {
+      "step": "SHOT parts-no-escape",
+      "result": {
+        "x": 1.35,
+        "z": -12.67,
+        "yaw": 0.8436766729479996,
+        "stage": "explore",
+        "tick": 3621,
+        "phase": "day",
+        "report": null,
+        "objective": "Veedu reached · Explore freely",
+        "running": true,
+        "hp": 100,
+        "battery": 100,
+        "equipped": "iron-rod",
+        "collected": [
+          "pistol",
+          "sniper",
+          "rifle",
+          "iron-rod"
+        ],
+        "ammo": 0,
+        "reserve": 120,
+        "shots": 10,
+        "kills": 1,
+        "bag": {
+          "key": 1,
+          "pistol": 1,
+          "rifle": 1,
+          "ammo": 1,
+          "fuel": 1,
+          "rope": 1,
+          "boat-parts": 1,
+          "iron-rod": 1
+        },
+        "searched": [
+          "panchayat",
+          "boat-shed"
+        ],
+        "petrolCans": 0,
+        "stones": 6,
+        "bottles": 3,
+        "grenades": 3,
+        "scopeMode": "thermal",
+        "boatEngineOn": true,
+        "boatWake": false,
+        "attempt": [
+          "rifle",
+          "iron-rod"
+        ],
+        "checkpoint": {
+          "x": 1.349570209609698,
+          "z": -12.66686554361912,
+          "chapters": [
+            "1"
+          ],
+          "ammo": 0,
+          "reserve": 120
+        },
+        "nearby": []
+      }
+    },
+    {
+      "log": "ERRORS [] NETWORK []"
+    }
+  ]
+}
