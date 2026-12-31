@@ -33,7 +33,7 @@ function qaState(){
     progress:typeof storyProgress==='undefined'?null:{...storyProgress},running,report:survivalResult?.type||null,open:reportOpen,
     equipped,collected:[...collected],bag:{...bag},ammo,reserve,kills,shots,walked:attempt.distance,
     chapters:Object.keys(saved?.chapterCheckpoints||{}),saved:saved?.storyProgress,building:buildingRoom?.id||null,
-    objective:$('objective').textContent,interaction:$('trafficLootLabel').textContent,door:doors.nearby(player.x,player.z,1.9)?.open??null,boatEngineOn,dogDistance:hypot(dog.root.position.x-player.x,dog.root.position.z-player.z)};
+    night:nightWave(storyProgress,storyClock.tick),siegeActors:horde.filter(a=>a.hp>0&&a.storyWave==='home').map(a=>({kind:a.kind,x:a.mesh.position.x,z:a.mesh.position.z,site:a.storySite?.id,attack:a.siegeMode})),objective:$('objective').textContent,interaction:$('trafficLootLabel').textContent,door:doors.nearby(player.x,player.z,1.9)?.open??null,boatEngineOn,dogDistance:hypot(dog.root.position.x-player.x,dog.root.position.z-player.z)};
 }
 function qaHeading(goal,move=true,attack=false){
   const dx=goal.x-player.x,dz=goal.z-player.z,d=hypot(dx,dz);
@@ -67,10 +67,10 @@ function qaWalk(goal,tol=.65,limit=1600){
   for(let i=0;i<5&&running;i++)qaStep();
   return qaState();
 }
-function qaFight(wave,max=1000){
+function qaFight(wave,max=1000,targetKills=2){
   for(let i=0;i<max&&running&&hp>0;i++){
     const progress=typeof storyProgress==='undefined'?null:storyProgress;
-    if(progress&&(wave==='home'?progress.nightKills>=2:progress.engineKills>=2))break;
+    if(progress&&(wave==='home'?progress.nightKills>=targetKills:progress.engineKills>=2))break;
     const a=horde.filter(a=>a.hp>0&&a.storyWave===wave).sort((a,b)=>hypot(a.mesh.position.x-player.x,a.mesh.position.z-player.z)-hypot(b.mesh.position.x-player.x,b.mesh.position.z-player.z))[0];
     if(!a){qaStep();continue}
     const p=a.mesh.position,d=hypot(p.x-player.x,p.z-player.z),gun=!!GUNS[equipped];
@@ -93,6 +93,8 @@ function qaLootPoint(id){
 window.__storyQA={
   state:qaState,walk:qaWalk,lootPoint:qaLootPoint,fight:qaFight,
   wait(ticks){for(let i=0;i<ticks&&running&&hp>0;i++)qaStep();return qaState()},
+  waitForWave(index){for(let i=0;i<6500&&running&&hp>0;i++){const w=nightWave(storyProgress,storyClock.tick);if(w?.index===index&&w.ready)break;qaStep()}return qaState()},
+  waitForBreach(){for(let i=0;i<1800&&running&&hp>0&&storyProgress.familyHP===100;i++)qaStep();return qaState()},
   picture(){ctx.render=qaRender;renderFrame(time,0);ctx.render=()=>{};return qaState()},
 };
 """
@@ -139,16 +141,51 @@ def test():
         shot("02-reunion")
         page.locator("#report-primary").tap()
         page.wait_for_function("__storyQA.state().running")
-        walk(-4.2,-43,1.1)
-        defended=page.evaluate("__storyQA.fight('home')")
-        print("HOME DEFENCE",defended,flush=True)
+        # Each barricade is assembled by a real touch/keyboard action at its gate.
+        for x,site in [(-7.45,"front"),(-17.35,"rear")]:
+            at=walk(x,-43,.35)
+            assert at["interaction"]=="BARRICADE",at
+            page.locator("#trafficLoot").tap() if site=="front" else page.keyboard.press("KeyE")
+            page.evaluate("__storyQA.wait(3)")
+            assert state()["progress"]["barricades"][site]=={"built":True,"health":100},state()
+        shot("03-barricades")
+        # Wait inside the compound: enemies really walk to the front gate,
+        # damage the timber, then hurt the family. No direct damage injection.
+        walk(-8.5,-43,.4)
+        breach=page.evaluate("__storyQA.waitForBreach()")
+        print("BREACH",breach,flush=True)
+        assert 0<breach["progress"]["familyHP"]<100 and breach["progress"]["barricades"]["front"]["health"]==0,breach
+        shot("04-family-danger")
+        walk(-4.2,-43,1.0)
+        defended=page.evaluate("__storyQA.fight('home',1800,2)")
+        print("WAVE 1",defended,flush=True)
         assert defended["hp"]>0 and defended["progress"]["nightKills"]==2,defended
-        shot("03-night-defence")
+        at=walk(-7.45,-43,.35)
+        assert at["interaction"]=="REPAIR",at
+        page.locator("#trafficLoot").tap();page.evaluate("__storyQA.wait(3)")
+        assert state()["progress"]["barricades"]["front"]["health"]==100 and state()["saved"]["familyHP"]==state()["progress"]["familyHP"],state()
+        shot("05-wave-one")
+        for index,total,x in [(2,5,-21.1),(3,9,-4.2)]:
+            # Rest countdown and the 7-minute clock both advance normally.
+            wait=page.evaluate("index=>__storyQA.waitForWave(index)",index)
+            assert wait["night"]["index"]==index and wait["night"]["ready"],wait
+            walk(x,-43,.85,2400)
+            defended=page.evaluate("total=>__storyQA.fight('home',2400,total)",total)
+            print("WAVE",index,defended,flush=True)
+            assert defended["hp"]>0 and defended["progress"]["nightKills"]==total and defended["progress"]["familyHP"]>0,defended
+            shot("0"+str(index+4)+"-wave-"+str(index))
+            if index==2:
+                walk(-17.35,-43,.35)
+                if state()["interaction"]=="REPAIR":
+                    page.keyboard.press("KeyE");page.evaluate("__storyQA.wait(3)")
+                assert state()["progress"]["barricades"]["rear"]["health"]==100,state()
+                walk(-8.5,-43,.4)
+
         walk(-12.4,-43,1.)
-        dawn=page.evaluate("__storyQA.wait(8500)")
+        dawn=page.evaluate("__storyQA.wait(Math.max(0,22200-__storyQA.state().clock.tick)+50)")
         print("DAWN",dawn,flush=True)
-        assert dawn["chapter"]==4 and "4" in dawn["chapters"],dawn
-        shot("04-sunrise")
+        assert dawn["chapter"]==4 and "4" in dawn["chapters"] and dawn["progress"]["nightKills"]==9,dawn
+        shot("08-sunrise")
         for id in ["panchayat","boat-shed"]:
             point=page.evaluate("id=>__storyQA.lootPoint(id)",id)
             at=walk(point["x"],point["z"],.3,3500)
@@ -167,7 +204,7 @@ def test():
         parts=state()
         assert all(parts["bag"].get(key,0)>0 for key in ["key","fuel","rope","boat-parts","boat-battery","spark-plug"]),parts
         assert parts["chapter"]==5 and "5" in parts["chapters"],parts
-        shot("05-parts")
+        shot("09-parts")
         jetty=walk(1.2,-12.8,1.5,3000)
         assert jetty["hp"]>0 and jetty["boatEngineOn"],jetty
         final=page.evaluate("__storyQA.fight('jetty',1800)")
@@ -177,9 +214,9 @@ def test():
         print("VICTORY",final,flush=True)
         assert final["report"]=="victory" and final["open"] and final["saved"]["completed"],final
         assert final["walked"]>160 and final["kills"]>=4 and final["shots"]>0,final
-        assert final["chapters"]==["1","2","3","4","5"],final
+        assert final["chapters"]==["1","2","3","4","5"] and final["progress"]["familyHP"]>0 and final["progress"]["nightKills"]==9,final
         assert page.locator("#report-title").text_content()=="STORY COMPLETE"
-        shot("06-victory")
+        shot("10-victory")
         page.locator("#report-primary").tap()
         page.reload(wait_until="domcontentloaded")
         page.wait_for_function("document.body.classList.contains('ready') && !!window.__storyQA")
@@ -187,9 +224,40 @@ def test():
         page.locator("#start").tap()
         page.wait_for_function("__storyQA.state().running")
         restored=page.evaluate("__storyQA.wait(20)")
-        assert restored["progress"]["completed"] and not restored["open"],restored
+        assert restored["progress"]["completed"] and restored["progress"]["familyHP"]==final["progress"]["familyHP"] and not restored["open"],restored
         assert not errors,errors
         print("PASS normal arrival-to-victory, chapter checkpoints, real combat and pickups, completed save reload",flush=True)
+        # Separate fresh guest run: neglect both barricades, let the family
+        # safety reach zero through actual attacks, then use the real Retry.
+        context.close()
+        context=browser.new_context(viewport={"width":844,"height":390},is_mobile=True,has_touch=True,service_workers="block")
+        page=context.new_page();page.set_default_timeout(120000)
+        page.on("pageerror",lambda err:errors.append(str(err)))
+        page.route("**/street/main.js?*",lambda route:route.fulfill(status=200,content_type="application/javascript",body=(ROOT/"street/main.js").read_text()+HOOK))
+        page.add_init_script("let qaSeed=49;Math.random=()=>((qaSeed=(Math.imul(qaSeed,1664525)+1013904223)>>>0)/4294967296)")
+        page.goto(f"http://127.0.0.1:{server.server_port}/",wait_until="domcontentloaded")
+        page.wait_for_function("document.body.classList.contains('ready')")
+        page.locator("#settingsBtn").tap();page.locator("#qualityPick [data-quality='0']").tap();page.locator("#settingsDone").tap()
+        page.locator("#heroName").fill("Family QA");page.locator("#start").tap();page.locator("#skipFilm").tap()
+        page.wait_for_function("document.body.classList.contains('playing')")
+        walk(2.4,-149,.45);walk(-4.2,-94,.5,2500);walk(-12.4,-43,1.,2400)
+        assert state()["report"]=="home"
+        page.locator("#report-primary").tap()
+        for x in [-7.45,-17.35]:
+            at=walk(x,-43,.35);assert at["interaction"]=="BARRICADE",at
+            page.locator("#trafficLoot").tap();page.evaluate("__storyQA.wait(3)")
+        loss=page.evaluate("__storyQA.wait(2200)")
+        print("FAMILY LOST",loss,flush=True)
+        assert loss["open"] and loss["report"]=="death" and loss["progress"]["familyHP"]==0,loss
+        assert page.locator("#report-title").text_content()=="FAMILY LOST"
+        shot("11-family-lost")
+        page.locator("#report-primary").tap()
+        page.wait_for_function("__storyQA.state().running")
+        retry=state()
+        assert retry["chapter"]==3 and retry["progress"]["familyHP"]==100 and retry["progress"]["nightKills"]==0,retry
+        assert all(not b["built"] for b in retry["progress"]["barricades"].values()),retry
+        assert retry["clock"]["stage"]=="home-night" and not errors,retry
+        print("PASS family loss is a real failure and chapter retry resets the siege",flush=True)
         browser.close()
     server.shutdown()
 
