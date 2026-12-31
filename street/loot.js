@@ -5,6 +5,16 @@ import {STOREY,roomContains,lootSpot} from './buildings.js?v=dz62';
 
 export const SEARCH_RADIUS=1.78;
 
+// The shared interaction priority is used by both the displayed label and
+// the input handler. A reachable container (even EMPTY) always owns Search.
+export function interactionAction({loot,weapon,door,item,throwReady}){
+  if(loot)return 'loot';
+  if(weapon)return 'weapon';
+  if(door)return 'door';
+  if(item)return 'item';
+  return throwReady?'stone':null;
+}
+
 export const LOOT_ITEMS={
   medicine:{name:'Medicine',label:'MEDICINE',heal:40},
   bandage:{name:'Bandage',label:'BANDAGE',heal:25},

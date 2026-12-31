@@ -29,7 +29,7 @@ import {safeWorld,TERRACES,terraceNear,nearestRefugee,BOAT_FINALE,boatFinaleNear
 import {companion} from './companion.js?v=dz66';
 import {createCrows} from './crows.js?v=dz66';
 import {createNoiseProps,createNoiseFx,resetNoiseProps,stepNoiseProps,ringColor} from './noises.js?v=dz66';
-import {LOOT_ITEMS,lootTarget,searchLoot,createLootState,addLootToBag,cleanBag,bagRows,useHealItem,lootSummary,nearestUnsearchedLoot,createLootMarkers,mapLootMarkers} from './loot.js?v=dz68';
+import {LOOT_ITEMS,lootTarget,interactionAction,searchLoot,createLootState,addLootToBag,cleanBag,bagRows,useHealItem,lootSummary,nearestUnsearchedLoot,createLootMarkers,mapLootMarkers} from './loot.js?v=dz69';
 import {createDoors,createSurvivors} from './people.js?v=dz66';
 import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz57';
 import {streetAudio} from './audio.js?v=dz66';
@@ -1039,20 +1039,27 @@ function searchBuildingLoot(target){
   $('effect').textContent='Found '+lootSummary(result.found);notice=2.6;
   sound.click(1.4);saveStory();if(!$('inventory').hidden)renderInventory();
 }
+function trafficInteraction(){
+  const clear=ensureNavigation().clear;
+  const loot=nearbyLootTarget(),next=nextWeapon(collected);
+  const weapon=pickupInReach(player,next,clear)?next:null;
+  const door=buildingY<.55?doors.nearby(player.x,player.z,1.9):null;
+  const item=street.traffic?.nearestLoot(player,clear)||null;
+  const action=interactionAction({loot,weapon,door,item,throwReady:mode==='openworld'&&!terrace});
+  return {action,loot,weapon,door,item};
+}
 function interactTraffic(){
-  if(!running||shopOpen)return;
-  const door=doors.nearby(player.x,player.z,1.9);
-  if(door&&buildingY<.55){
+  if(!running||shopOpen||buildingY>.55)return;
+  const {action,loot,door}=trafficInteraction();
+  if(action==='loot'){searchBuildingLoot(loot);return}
+  if(action==='door'){
     doors.toggle(door);
     $('reward').textContent=door.open?'DOOR OPENED':'DOOR CLOSED';
     $('effect').textContent=door.room.name;notice=1.3;sound.click(.9);
     return;
   }
-  const target=nearbyLootTarget();if(target){searchBuildingLoot(target);return}
-  pickupHand();
-  if(!street.traffic||buildingY>.55)return;
-  const item=street.traffic.nearestLoot(player,ensureNavigation().clear);
-  if(!item&&mode==='openworld'&&!terrace)noiseProps.toss(player,yaw,ensureNavigation().clear);
+  if(action==='weapon'||action==='item'){pickupHand();return}
+  if(action==='stone')noiseProps.toss(player,yaw,ensureNavigation().clear);
 }
 // Dedicated hand button: picks up a nearby gun or nearby supplies only.
 function pickupHand(){
@@ -1129,26 +1136,27 @@ function updateTraffic(real){
   if(shopOpen||buildingY>.55){btn.hidden=warning.hidden=true;return}
   const warningText=status||(noiseProps.pulse?noiseProps.pulse.kind.toUpperCase()+' · NOISE':'');
   warning.hidden=!warningText;if(warningText)updateLabel('trafficWarning',warningText);
-  const loot=nearbyLootTarget();
-  const item=traffic?traffic.nearestLoot(player,ensureNavigation().clear):null;
-  const next=nextWeapon(collected),near=pickupInReach(player,next,ensureNavigation().clear);
-  const door=doors.nearby(player.x,player.z,1.9);
-  const throwReady=mode==='openworld'&&!terrace&&!loot&&!item&&!near&&!door;
-  btn.hidden=!loot&&!item&&!near&&!door&&!throwReady;
+  const {action,loot,weapon,door,item}=trafficInteraction();
+  btn.hidden=!action;
   const hand=$('pickupBtn');
-  if(hand){const can=!!near||!!item;hand.classList.toggle('ready',can);hand.disabled=!can}
-  if(throwReady){
+  if(hand){const can=!!weapon||!!item;hand.classList.toggle('ready',can);hand.disabled=!can}
+  if(action==='stone'){
     btn.setAttribute('aria-label','Throw stone (E)');
     updateLabel('trafficLootLabel','STONE');
     updateLabel('trafficLootAction',noiseProps.wait>0?Math.ceil(noiseProps.wait)+'s':'THROW');
-    return;
+  }else if(action==='loot'){
+    btn.setAttribute('aria-label',(loot.searched?'Empty container: ':'Search building: ')+loot.room.name);
+    updateLabel('trafficLootLabel',loot.searched?'EMPTY':'SEARCH');updateLabel('trafficLootAction',loot.room.name.toUpperCase());
+  }else if(action==='weapon'){
+    btn.setAttribute('aria-label','Pick up '+weapon.name);
+    updateLabel('trafficLootLabel',weapon.name);updateLabel('trafficLootAction','PICK UP');
+  }else if(action==='door'){
+    btn.setAttribute('aria-label',(door.open?'Close door: ':'Open door: ')+door.room.name);
+    updateLabel('trafficLootLabel','DOOR');updateLabel('trafficLootAction',door.open?'CLOSE DOOR':'OPEN DOOR');
+  }else if(action==='item'){
+    btn.setAttribute('aria-label','Pick up vehicle loot');
+    updateLabel('trafficLootLabel',LOOT[item.type].label);updateLabel('trafficLootAction','PICK UP');
   }
-  btn.setAttribute('aria-label',loot?(loot.searched?'Empty container: ':'Search building: ')+loot.room.name:near?'Pick up '+next.name:door?(door.open?'Close door: ':'Open door: ')+door.room.name:'Pick up vehicle loot');
-  if(near){updateLabel('trafficLootLabel',next.name);updateLabel('trafficLootAction','PICK UP')}
-  else if(loot){updateLabel('trafficLootLabel',loot.searched?'EMPTY':'SEARCH');updateLabel('trafficLootAction',loot.room.name.toUpperCase())}
-  else if(door){updateLabel('trafficLootLabel','DOOR');updateLabel('trafficLootAction',door.open?'CLOSE DOOR':'OPEN DOOR')}
-  else if(item){updateLabel('trafficLootLabel',LOOT[item.type].label);updateLabel('trafficLootAction','PICK UP')}
-  else updateLabel('trafficLootAction','PICK UP');
 }
 function reset(){
   attempt=newAttempt();homeCompleted=checkpoint?.homeCompleted===true;
