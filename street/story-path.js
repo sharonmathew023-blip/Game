@@ -69,6 +69,22 @@ export function siegeHit(p,id,kind){
   return true;
 }
 export const nightComplete=p=>preparedCount(p)===BARRICADES.length&&p.nightKills>=NIGHT_KILLS&&p.familyHP>0;
+export function canSleep(progress,clock,live=0){
+  return progress.chapter===3&&clock?.stage==='home-night'&&nightComplete(progress)&&
+    nightWave(progress,clock.tick)===null&&!(Number(live)>0);
+}
+export function gateAttack(progress,live=[],tick=0){
+  if(progress.chapter!==3||!nightWave(progress,tick)?.ready)return null;
+  const counts=new Map();
+  for(const a of live){
+    if(!a||!(a.hp>0)||a.storyWave!=='home'||!a.storySite)continue;
+    counts.set(a.storySite.id,(counts.get(a.storySite.id)||0)+1);
+  }
+  const sites=BARRICADES.filter(site=>counts.has(site.id)).sort((a,b)=>
+    counts.get(b.id)-counts.get(a.id)||progress.barricades[a.id].health-progress.barricades[b.id].health);
+  return sites.length?{site:sites[0],sites:sites.map(site=>site.id),
+    counts:Object.fromEntries(sites.map(site=>[site.id,counts.get(site.id)]))}:null;
+}
 export function recordStoryKill(progress,wave,tick=NIGHT_START){
   if(progress.completed)return false;
   const counter=wave==='home'&&progress.chapter===3&&nightWave(progress,tick)?.ready?'nightKills':wave==='jetty'&&progress.chapter===5?'engineKills':null;

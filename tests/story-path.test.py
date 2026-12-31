@@ -17,6 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 HOOK = r"""
 let qaFrozen=false,qaNow=0,qaControl=null,qaField=null,qaNav=null;
 const qaRAF=window.requestAnimationFrame.bind(window),qaRender=ctx.render.bind(ctx),qaSample=input.sample.bind(input);
+const qaGate={count:0,site:null};
+const qaGateCue=sound.gateAttack.bind(sound);
+sound.gateAttack=site=>{qaGate.count++;qaGate.site=site;qaGateCue(site)};
 window.requestAnimationFrame=cb=>cb===frame?(qaFrozen?0:qaRAF(t=>{if(!qaFrozen)cb(t)})):qaRAF(cb);
 input.sample=(dt,ready)=>qaControl||qaSample(dt,ready);
 const qaNeutral={x:0,z:0,dx:0,dy:0,fire:false,aim:false,sprint:false,crouch:false,tilt:0};
@@ -33,7 +36,7 @@ function qaState(){
     progress:typeof storyProgress==='undefined'?null:{...storyProgress},running,report:survivalResult?.type||null,open:reportOpen,
     equipped,collected:[...collected],bag:{...bag},ammo,reserve,kills,shots,walked:attempt.distance,
     chapters:Object.keys(saved?.chapterCheckpoints||{}),saved:saved?.storyProgress,building:buildingRoom?.id||null,
-    night:nightWave(storyProgress,storyClock.tick),siegeActors:horde.filter(a=>a.hp>0&&a.storyWave==='home').map(a=>({kind:a.kind,x:a.mesh.position.x,z:a.mesh.position.z,site:a.storySite?.id,attack:a.siegeMode})),objective:$('objective').textContent,interaction:$('trafficLootLabel').textContent,door:doors.nearby(player.x,player.z,1.9)?.open??null,boatEngineOn,dogDistance:hypot(dog.root.position.x-player.x,dog.root.position.z-player.z)};
+    sleep:{visible:!$('sleepBtn').hidden,disabled:$('sleepBtn').disabled},gate:{visible:!$('gateAttack').hidden,label:$('gateLabel').textContent,site:$('gateAttack').dataset.site||null,arrow:$('gateArrow').style.transform},gateSfx:{...qaGate},night:nightWave(storyProgress,storyClock.tick),siegeActors:horde.filter(a=>a.hp>0&&a.storyWave==='home').map(a=>({kind:a.kind,x:a.mesh.position.x,z:a.mesh.position.z,site:a.storySite?.id,attack:a.siegeMode})),objective:$('objective').textContent,interaction:$('trafficLootLabel').textContent,door:doors.nearby(player.x,player.z,1.9)?.open??null,boatEngineOn,dogDistance:hypot(dog.root.position.x-player.x,dog.root.position.z-player.z)};
 }
 function qaHeading(goal,move=true,attack=false){
   const dx=goal.x-player.x,dz=goal.z-player.z,d=hypot(dx,dz);
@@ -95,6 +98,7 @@ window.__storyQA={
   wait(ticks){for(let i=0;i<ticks&&running&&hp>0;i++)qaStep();return qaState()},
   waitForWave(index){for(let i=0;i<6500&&running&&hp>0;i++){const w=nightWave(storyProgress,storyClock.tick);if(w?.index===index&&w.ready)break;qaStep()}return qaState()},
   waitForBreach(){for(let i=0;i<1800&&running&&hp>0&&storyProgress.familyHP===100;i++)qaStep();return qaState()},
+  waitForGate(id){for(let i=0;i<1600&&running&&hp>0;i++){const el=$('gateAttack');if(!el.hidden&&el.dataset.site===id)break;qaStep()}return qaState()},
   picture(){ctx.render=qaRender;renderFrame(time,0);ctx.render=()=>{};return qaState()},
 };
 """
@@ -155,6 +159,8 @@ def test():
         breach=page.evaluate("__storyQA.waitForBreach()")
         print("BREACH",breach,flush=True)
         assert 0<breach["progress"]["familyHP"]<100 and breach["progress"]["barricades"]["front"]["health"]==0,breach
+        assert breach["gate"]["visible"] and breach["gate"]["site"]=="front" and "FRONT GATE" in breach["gate"]["label"],breach
+        assert breach["gateSfx"]["count"]>0 and breach["gateSfx"]["site"]=="front",breach
         shot("04-family-danger")
         walk(-4.2,-43,1.0)
         defended=page.evaluate("__storyQA.fight('home',1800,2)")
@@ -170,6 +176,10 @@ def test():
             wait=page.evaluate("index=>__storyQA.waitForWave(index)",index)
             assert wait["night"]["index"]==index and wait["night"]["ready"],wait
             walk(x,-43,.85,2400)
+            if index==2:
+                alerted=page.evaluate("__storyQA.waitForGate('rear')")
+                assert alerted["gate"]["visible"] and alerted["gate"]["site"]=="rear" and "REAR GATE" in alerted["gate"]["label"],alerted
+                shot("05b-rear-gate-alert")
             defended=page.evaluate("total=>__storyQA.fight('home',2400,total)",total)
             print("WAVE",index,defended,flush=True)
             assert defended["hp"]>0 and defended["progress"]["nightKills"]==total and defended["progress"]["familyHP"]>0,defended

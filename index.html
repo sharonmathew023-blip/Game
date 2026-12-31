@@ -508,6 +508,10 @@ code{font-family:monospace}
 @media(max-height:480px){#hintCard{top:calc(var(--top) + 44px);padding:6px 8px;gap:6px}#hintTip{display:none}#hintMapBtn{min-height:34px}#hintDismiss{min-width:34px;min-height:34px}}
 @media(max-height:370px){#message{top:56%;padding:12px;width:min(72%,425px)}#typed{margin-top:5px}#silence{margin-top:3px}}
 #weaponGuide{position:absolute;left:50%;top:calc(var(--top) + 4px);transform:translateX(-50%);padding:5px 8px;color:#a2ffe3;border:1px solid #89e8ca55;background:#081c19be;font:600 10px/1.2 ui-monospace,monospace;white-space:nowrap;pointer-events:none;gap:5px;align-items:center}
+#gateAttack{position:absolute;left:50%;top:calc(var(--top) + 44px);transform:translateX(-50%);padding:5px 10px;color:#ffd58a;border:1px solid #ffb45d99;background:#2a160ee8;font:700 11px/1.2 ui-monospace,monospace;letter-spacing:.04em;white-space:nowrap;pointer-events:none;gap:6px;align-items:center;z-index:2;box-shadow:0 0 12px #ff8a3d33}
+.playing #gateAttack:not([hidden]){display:flex}
+#gateArrow{display:inline-block;font-size:20px;line-height:1;color:#ffb45d;text-shadow:0 0 8px #ff8a3d99}
+#sleepBtn{color:#ffd08f;border-color:#ffb45d88;background:#2a1d0d!important}
 .playing #weaponGuide:not([hidden]){display:flex}#weaponDirection{display:inline-block;font-size:18px}
 #attackWarn{position:absolute;left:50%;top:calc(50% + 39px);transform:translateX(-50%);padding:3px 7px;font-size:10px;color:#ffad83;background:#251512d9;white-space:nowrap;pointer-events:none}
 #dogWarn{position:absolute;left:50%;top:calc(50% + 64px);transform:translateX(-50%);padding:3px 6px;font-size:10px;color:#ffcc8d;background:#161511b8;pointer-events:none;white-space:nowrap}
@@ -682,7 +686,7 @@ body.scope-thermal>canvas{filter:grayscale(1) contrast(2.4) brightness(1.4) sepi
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz70</div>
+<div id="buildVer" aria-label="Build version">v dz71</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -697,6 +701,7 @@ body.scope-thermal>canvas{filter:grayscale(1) contrast(2.4) brightness(1.4) sepi
     <div id="caption"></div>
   </div>
   <div id="weaponGuide" class="hud" hidden><span id="weaponDirection">↑</span><span id="weaponDistance"></span></div>
+  <div id="gateAttack" class="hud" hidden role="status" aria-live="polite"><span id="gateArrow" aria-hidden="true">↑</span><span id="gateLabel"></span></div>
   <div id="attackWarn" class="hud" hidden></div>
   <div id="dogWarn" class="hud" hidden>KUTTAN · INFECTED NEARBY</div>
   <div id="belongings" class="hud">BAG · PHONE</div>
@@ -715,6 +720,7 @@ body.scope-thermal>canvas{filter:grayscale(1) contrast(2.4) brightness(1.4) sepi
     <button id="shake" aria-pressed="true">Shake: ON</button>
     <button class="hud" id="mapBtn" aria-label="Open map" title="Map (M)"><svg width="19" height="19" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
     <div id="actionButtons">
+      <button class="hud" id="sleepBtn" aria-label="Sleep until sunrise" hidden>SLEEP</button>
       <button class="hud" id="inventoryBtn" aria-label="Open bag" title="Bag (I)">BAG</button>
       <button class="hud" id="scopeBtn" aria-label="Scope mode" title="Scope mode (N)" hidden>SCOPE</button>
       <button class="hud" id="beacon" aria-label="Beacon" hidden>BEACON</button>
@@ -1088,7 +1094,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz70',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz71',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -1101,5 +1107,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz70"></script>
+<script type="module" src="street/main.js?v=dz71"></script>
 </body></html>
