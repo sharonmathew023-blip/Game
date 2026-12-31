@@ -118,3 +118,27 @@ export function createSurvivors(ctx,street){
   }
   return {placed,buildings:placed.map(p=>p.room)};
 }
+
+// Timber is mounted on the two existing compound gate leaves. The centre
+// remains an escape lane for the player; the siege AI attacks the panels
+// from outside rather than walking through the compound's safe boundary.
+export function createHomeBarricades(ctx,street,sites){
+  const panels=sites.map(site=>{
+    const rows=[];
+    for(let i=0;i<3;i++){
+      const g=new T.Group(),b=new Batch();
+      for(const side of [-1,1]){
+        b.box(site.gateX,.37+i*.36,site.z+side*1.03,.12,.22,.72,i===1?0x9a6843:0x765034,CLOTH);
+        b.box(site.gateX,.37+i*.36,site.z+side*1.26,.15,.07,.06,0x403c31,STEEL);
+      }
+      b.mesh(g,ctx.world,false);g.visible=false;street.root.add(g);rows.push(g);
+    }
+    return {site,rows};
+  });
+  return {update(progress,enabled){
+    for(const {site,rows} of panels){
+      const b=progress.barricades[site.id],count=enabled&&b.built?Math.ceil(b.health*3/100):0;
+      rows.forEach((g,i)=>{g.visible=i<count});
+    }
+  }};
+}

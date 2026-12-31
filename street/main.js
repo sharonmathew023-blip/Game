@@ -30,7 +30,7 @@ import {companion} from './companion.js?v=dz66';
 import {createCrows} from './crows.js?v=dz66';
 import {createNoiseProps,createNoiseFx,resetNoiseProps,stepNoiseProps,ringColor} from './noises.js?v=dz66';
 import {LOOT_ITEMS,lootTarget,interactionAction,searchLoot,createLootState,addLootToBag,cleanBag,bagRows,useHealItem,lootSummary,nearestUnsearchedLoot,createLootMarkers,mapLootMarkers} from './loot.js?v=dz69';
-import {createDoors,createSurvivors} from './people.js?v=dz66';
+import {createDoors,createSurvivors,createHomeBarricades} from './people.js?v=dz70';
 import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz57';
 import {streetAudio} from './audio.js?v=dz66';
 import {controls} from './controls.js?v=dz8';
@@ -48,9 +48,9 @@ import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './
 import {countScene,entityHealth} from './scene-check.js?v=dz1';
 import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode,clockHour} from './climate.js?v=dz68';
 import {createStoryClock,countdown,cleanBattery,stepBattery} from './story-clock.js?v=dz68';
-import {HOME_GATE,HOME_DEFENCE,NIGHT_KILLS,ENGINE_KILLS,ENGINE_SECONDS,missingBoatParts,boatPartsReady,createStoryProgress,recordStoryKill,escapeReady} from './story-path.js?v=dz68';
+import {HOME_GATE,HOME_DEFENCE,BARRICADES,NIGHT_KILLS,ENGINE_KILLS,ENGINE_SECONDS,missingBoatParts,boatPartsReady,createStoryProgress,recordStoryKill,escapeReady,preparedCount,nightWave,canBarricade,buildBarricade,siegeHit,nightComplete} from './story-path.js?v=dz70';
 import {validateHeroName} from './name-entry.js?v=dz1';
-import {newAttempt,recordVisit,recordGoal,recordKillType,fatalCause,reachedHome,buildReport,saveBestScore,durationLabel,distanceLabel,resultText,drawSurvivalCard} from './survival-report.js?v=dz68';
+import {newAttempt,recordVisit,recordGoal,recordKillType,fatalCause,reachedHome,buildReport,saveBestScore,durationLabel,distanceLabel,resultText,drawSurvivalCard} from './survival-report.js?v=dz70';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const statusEl=$('status');
@@ -130,6 +130,7 @@ const horde=hordeKinds.map((kind,i)=>{
 const dog=companion(ctx),equipment=storyKit(ctx);
 const doors=createDoors(ctx,street,()=>{navDirty=true});
 const survivors=createSurvivors(ctx,street);
+const homeBarricades=createHomeBarricades(ctx,street,BARRICADES);
 await loading(80);
 const savedSettings=settingsFrom(localStorage);
 let volume=savedSettings.volume,sensitivity=savedSettings.sensitivity,radarEnabled=savedSettings.radar;
@@ -201,7 +202,7 @@ const liveGrenades=[];
 const unstuck=createUnstuck(),melee=createMelee();let shoveTime=0,torchGrace=0;
 let attempt=newAttempt(),homeCompleted=false,reportOpen=false,survivalResult=null,sessionStoryBest=0;
 let storySeconds=0,storyClock=createStoryClock(),climate=climateAt('story',0),climateNext=0;
-let chapterCheckpoints={},checkpointAge=0,storyProgress=createStoryProgress(null,storyClock),storySpawnWait=0;
+let chapterCheckpoints={},checkpointAge=0,storyProgress=createStoryProgress(null,storyClock),storySpawnWait=0,announcedNightWave=0;
 function chapterStart(chapter,text=''){
   if(storyProgress.chapter>=chapter)return;
   storyProgress.chapter=chapter;storySpawnWait=0;
@@ -217,9 +218,12 @@ function storyTarget(){
   if(storyProgress.chapter===1)return {...STORY_WEAPONS[0],name:'Iron rod'};
   if(storyProgress.chapter===2)return HOME_GATE;
   if(storyProgress.chapter===3){
-    if(storyProgress.nightKills>=NIGHT_KILLS)return HOME_GATE;
-    const a=horde.find(a=>a.hp>0&&a.storyWave==='home');
-    return a?{x:a.mesh.position.x,z:a.mesh.position.z,name:'Defend home'}:HOME_DEFENCE;
+    const work=BARRICADES.find(site=>canBarricade(storyProgress,site.id,storyClock.tick));
+    if(work)return work;
+    if(nightComplete(storyProgress))return HOME_GATE;
+    const wave=nightWave(storyProgress,storyClock.tick);
+    const a=horde.filter(a=>a.hp>0&&a.storyWave==='home').sort((a,b)=>hypot(player.x-a.mesh.position.x,player.z-a.mesh.position.z)-hypot(player.x-b.mesh.position.x,player.z-b.mesh.position.z))[0];
+    return a?{x:a.mesh.position.x,z:a.mesh.position.z,name:'Defend home'}:BARRICADES.find(site=>site.id===wave?.attackers[wave.done]?.[1])?.attack||HOME_DEFENCE;
   }
   if(storyProgress.chapter===4){
     const id=bag.key?'boat-shed':'panchayat',room=street.buildings?.find(b=>b.id===id);
@@ -233,7 +237,15 @@ function storyObjective(){
   switch(storyProgress.chapter){
     case 1:return 'CH 1 · Find iron rod'+distance;
     case 2:return 'CH 2 · Reach home'+distance;
-    case 3:return storyProgress.nightKills<NIGHT_KILLS?'CH 3 · Defend home '+storyProgress.nightKills+'/'+NIGHT_KILLS+distance:'CH 3 · Survive until sunrise';
+    case 3:{
+      const pre=preparedCount(storyProgress),family='FAMILY '+storyProgress.familyHP+'% · ';
+      if(pre<2)return family+'Barricades '+pre+'/2'+distance;
+      const w=nightWave(storyProgress,storyClock.tick);
+      if(!w)return family+'Survive until sunrise';
+      const gates=' · Gates '+storyProgress.barricades.front.health+'/'+storyProgress.barricades.rear.health+'%';
+      return w.ready?family+'WAVE '+w.index+'/3 · '+w.done+'/'+w.total+gates:
+        family+'Wave '+w.index+' in '+w.delay+'s'+gates;
+    }
     case 4:return 'CH 4 · '+(bag.key?'Boat shed':'Panchayat key')+' · '+(6-missingBoatParts(bag).length)+'/6'+distance;
     default:return boatEngineOn?'CH 5 · Engine '+Math.floor(storyProgress.engineSeconds)+'/'+ENGINE_SECONDS+'s · Defend '+storyProgress.engineKills+'/'+ENGINE_KILLS:
       (storyProgress.engineStarted?'CH 5 · Return to engine':['day','sunrise'].includes(storyClock.phase.phase)?'CH 5 · Reach jetty':'CH 5 · Wait for daylight')+distance;
@@ -241,19 +253,26 @@ function storyObjective(){
 }
 function stepStoryWave(dt){
   if(mode!=='openworld'||storyProgress.completed)return;
-  const wave=storyProgress.chapter===3&&storyClock.stage==='home-night'&&outdoorThreatsAllowed()&&storyProgress.nightKills<NIGHT_KILLS?'home':
+  const night=nightWave(storyProgress,storyClock.tick);
+  const wave=storyClock.stage==='home-night'&&outdoorThreatsAllowed()&&night?.ready?'home':
     storyProgress.chapter===5&&storyProgress.engineStarted&&storyProgress.engineKills<ENGINE_KILLS?'jetty':null;
   if(!wave)return;
-  const anchor=wave==='home'?HOME_DEFENCE:BOAT_FINALE;
-  const radius=wave==='home'?25:22;
-  if(hypot(player.x-anchor.x,player.z-anchor.z)>radius){
+  if(wave==='home'&&announcedNightWave!==night.index){
+    announcedNightWave=night.index;storySpawnWait=0;
+    updateLabel('reward','HOME DEFENCE · WAVE '+night.index+'/3');
+    updateLabel('effect','Protect the barricades. Keep your family safe.');notice=3;sound.chenda();
+  }
+  if(wave==='jetty'&&!boatFinaleNear(player.x,player.z,22)){
     for(const a of horde)if(a.hp>0&&a.storyWave===wave){a.hp=0;a.mesh.visible=a.shade.visible=false;a.storyWave=null}
     return;
   }
   storySpawnWait=Math.max(0,storySpawnWait-dt);if(storySpawnWait>0)return;
-  const done=wave==='home'?storyProgress.nightKills:storyProgress.engineKills;
+  const done=wave==='home'?night.done:storyProgress.engineKills;
   const live=horde.filter(a=>a.hp>0&&a.storyWave===wave);
-  if(live.length+done>=(wave==='home'?NIGHT_KILLS:ENGINE_KILLS))return;
+  if(live.length+done>=(wave==='home'?night.total:ENGINE_KILLS))return;
+  const attacker=wave==='home'?night.attackers[done+live.length]:null;
+  const site=attacker?BARRICADES.find(b=>b.id===attacker[1]):null;
+  const anchor=site?.attack||BOAT_FINALE;
   // Announced, bounded wave, from road positions outside the safe compound.
   // Never spawn inside a collider, under the player, or overlapping an actor.
   let spots=[];
@@ -266,7 +285,7 @@ function stepStoryWave(dt){
     spots.push({x,z,hidden:hiddenFromPlayer(x,z,player,yaw,navigation.clear)});
   }
   const spot=spots.find(p=>p.hidden)||spots[0];if(!spot){storySpawnWait=.4;return}
-  const kind=wave==='jetty'&&done+live.length===1?'tank':'walker';
+  const kind=attacker?.[0]||(done+live.length===1?'tank':'walker');
   let a=horde.find(a=>a.kind===kind&&a.hp<=0);
   if(!a){storySpawnWait=.4;return}
   // Respect the low-quality population budget by replacing a distant ambient actor.
@@ -277,7 +296,7 @@ function stepStoryWave(dt){
     if(!other){storySpawnWait=.4;return}
     other.hp=0;other.mesh.visible=other.shade.visible=false;
   }
-  spawn(a,spot.x,spot.z,'story');a.storyWave=wave;a.navPlaced=true;a.alertLeft=9;
+  spawn(a,spot.x,spot.z,'story');a.storyWave=wave;a.storySite=site;a.navPlaced=true;a.alertLeft=9;
   storySpawnWait=1.1;
 }
 function clockText(){
@@ -544,7 +563,7 @@ try{
 function saveStory(chapter){
   const snapshot={...hero,x:player.x,z:player.z,yaw,collected:[...collected],equipped,ammo,reserve,storySeconds,homeCompleted,
     clock:storyClock.snapshot(),battery,torchOn,buildingId:buildingRoom?.id,buildingFloor,
-    bag:{...bag},searched:JSON.parse(JSON.stringify(lootState.searched)),storyProgress:{...storyProgress}};
+    bag:{...bag},searched:JSON.parse(JSON.stringify(lootState.searched)),storyProgress:JSON.parse(JSON.stringify(storyProgress))};
   if(chapter&&!chapterCheckpoints[chapter])chapterCheckpoints[chapter]=snapshot;
   checkpoint={...snapshot,chapterCheckpoints:{...chapterCheckpoints}};
   checkpointAge=0;
@@ -905,7 +924,7 @@ function breed(mesh,tint){
 function spawn(a,x,z,route='street'){
   const type=BREEDS[area]||BREEDS.village;breed(a.mesh,type.tint);
   const profile=profiles[a.kind];
-  a.indoor=null;a.storyWave=null;a.route=route;a.crawl=a.kind==='crawler';a.down=a.crawl?1:0;a.navPlaced=null;
+  a.indoor=null;a.storyWave=null;a.storySite=null;a.siegeMode=false;a.route=route;a.crawl=a.kind==='crawler';a.down=a.crawl?1:0;a.navPlaced=null;
   resetAttack(a);a.resetMotion?.();a.walkBlend=0;a.spawnZone=null;
   a.mesh.visible=a.shade.visible=true;
   a.scale=profile.size*type.size;
@@ -1045,13 +1064,21 @@ function trafficInteraction(){
   const weapon=pickupInReach(player,next,clear)?next:null;
   const door=buildingY<.55?doors.nearby(player.x,player.z,1.9):null;
   const item=street.traffic?.nearestLoot(player,clear)||null;
-  const action=interactionAction({loot,weapon,door,item,throwReady:mode==='openworld'&&!terrace});
-  return {action,loot,weapon,door,item};
+  const barricade=mode==='openworld'&&buildingY<.35&&!terrace?BARRICADES.find(site=>canBarricade(storyProgress,site.id,storyClock.tick)&&hypot(player.x-site.x,player.z-site.z)<1.45&&clear(player.x,player.z,site.x,site.z)):null;
+  const action=loot?'loot':barricade?'barricade':interactionAction({weapon,door,item,throwReady:mode==='openworld'&&!terrace});
+  return {action,loot,weapon,door,item,barricade};
 }
 function interactTraffic(){
   if(!running||shopOpen||buildingY>.55)return;
-  const {action,loot,door}=trafficInteraction();
+  const {action,loot,door,barricade}=trafficInteraction();
   if(action==='loot'){searchBuildingLoot(loot);return}
+  if(action==='barricade'){
+    if(buildBarricade(storyProgress,barricade.id,storyClock.tick)){
+      homeBarricades.update(storyProgress,true);
+      updateLabel('reward','BARRICADE READY');updateLabel('effect',barricade.name+' · 100%');notice=2.5;sound.click(1.4);saveStory();
+    }
+    return;
+  }
   if(action==='door'){
     doors.toggle(door);
     $('reward').textContent=door.open?'DOOR OPENED':'DOOR CLOSED';
@@ -1136,7 +1163,7 @@ function updateTraffic(real){
   if(shopOpen||buildingY>.55){btn.hidden=warning.hidden=true;return}
   const warningText=status||(noiseProps.pulse?noiseProps.pulse.kind.toUpperCase()+' · NOISE':'');
   warning.hidden=!warningText;if(warningText)updateLabel('trafficWarning',warningText);
-  const {action,loot,weapon,door,item}=trafficInteraction();
+  const {action,loot,weapon,door,item,barricade}=trafficInteraction();
   btn.hidden=!action;
   const hand=$('pickupBtn');
   if(hand){const can=!!weapon||!!item;hand.classList.toggle('ready',can);hand.disabled=!can}
@@ -1147,6 +1174,10 @@ function updateTraffic(real){
   }else if(action==='loot'){
     btn.setAttribute('aria-label',(loot.searched?'Empty container: ':'Search building: ')+loot.room.name);
     updateLabel('trafficLootLabel',loot.searched?'EMPTY':'SEARCH');updateLabel('trafficLootAction',loot.room.name.toUpperCase());
+  }else if(action==='barricade'){
+    const label=storyProgress.barricades[barricade.id].built?'REPAIR':'BARRICADE';
+    btn.setAttribute('aria-label',label+' '+barricade.name);
+    updateLabel('trafficLootLabel',label);updateLabel('trafficLootAction',barricade.name.toUpperCase());
   }else if(action==='weapon'){
     btn.setAttribute('aria-label','Pick up '+weapon.name);
     updateLabel('trafficLootLabel',weapon.name);updateLabel('trafficLootAction','PICK UP');
@@ -1163,7 +1194,7 @@ function reset(){
   reportOpen=false;survivalResult=null;$('survivalReport').hidden=true;document.body.classList.remove('reporting');
   storySeconds=cleanStorySeconds(checkpoint?.storySeconds);
   storyClock=createStoryClock(checkpoint?.clock,homeCompleted,storySeconds);
-  storyProgress=createStoryProgress(checkpoint?.storyProgress,storyClock,checkpoint);storySpawnWait=0;
+  storyProgress=createStoryProgress(checkpoint?.storyProgress,storyClock,checkpoint);storySpawnWait=0;announcedNightWave=0;homeBarricades.update(storyProgress,mode==='openworld'&&storyProgress.chapter>=3);
   chapterCheckpoints={...checkpoint?.chapterCheckpoints};checkpointAge=0;
   refreshClimate(performance.now(),true);syncToggles();
   street.traffic?.reset();street.traffic?.setInfectedVisible(outdoorThreatsAllowed());doors.reset();daylightCleared=false;petrolCans=0;
@@ -1390,7 +1421,7 @@ function showSurvivalReport(result,ending=null){
   updateLabel('report-goal-list',r.goals.join(' · ')||'—');
   updateLabel('report-primary',r.type==='death'?'RETRY CHECKPOINT':r.type==='home'?'CONTINUE INTO NIGHT':'MAIN MENU');
   $('report-menu').hidden=r.type==='victory';
-  updateLabel('report-note',(r.type==='death'?'Retry from your last checkpoint.':r.type==='home'?(hero.sex==='female'?'Amma: Molu, nee vannallo! ':'Amma: Monu, nee vannallo! ')+'Achan: We are together now. Defend the gate, then survive until sunrise.':'Story outcome recorded.')+' This attempt · '+(r.saved?'Best saved on this device.':'Best available for this session only.'));
+  updateLabel('report-note',(r.type==='death'?'Retry from your last checkpoint.':r.type==='home'?(hero.sex==='female'?'Amma: Molu, nee vannallo! ':'Amma: Monu, nee vannallo! ')+'Achan: We are together now. Barricade both gates. Protect the family through three waves.':'Story outcome recorded. Family safety '+storyProgress.familyHP+'%.')+' This attempt · '+(r.saved?'Best saved on this device.':'Best available for this session only.'));
   el.hidden=false;$('report-title').focus({preventScroll:true});
 }
 function closeSurvivalReport(){
@@ -1800,7 +1831,7 @@ function registerKill(a,head){
   sound.thud();
   if(mode==='openworld')spawnWait=max(spawnWait,4.5);
   kills++;if(a.kind==='boss')bossKills++;
-  if(mode==='openworld'){recordKillType(attempt,a.kind);if(recordStoryKill(storyProgress,a.storyWave)){if(a.storyWave==='home'&&storyProgress.nightKills>=NIGHT_KILLS)recordGoal(attempt,'night-defence');saveStory()}}
+  if(mode==='openworld'){recordKillType(attempt,a.kind);if(recordStoryKill(storyProgress,a.storyWave,storyClock.tick)){if(a.storyWave==='home'&&nightComplete(storyProgress))recordGoal(attempt,'night-defence');saveStory()}}
   kit.points++;
   recordBest();
   const fresh=GUN_ORDER.find(id=>unlockedGun(id,wave,kills)&&!unlockedGun(id,wave,kills-1));
@@ -1994,7 +2025,7 @@ function populateWorld(dt){
   if(changed)spawnWait=Math.min(spawnWait,.15);
   let alive=horde.filter(a=>a.hp>0);
   const cap=worldPopulation(zone,u.quality.value);
-  const retire=a=>{a.hp=0;a.mesh.visible=a.shade.visible=false;alive=alive.filter(b=>b!==a)};
+  const retire=a=>{if(a.storyWave==='home'&&storyProgress.chapter===3)return;a.hp=0;a.mesh.visible=a.shade.visible=false;alive=alive.filter(b=>b!==a)};
   for(const a of alive.slice()){
     const p=a.mesh.position,d=hypot(p.x-player.x,p.z-player.z);
     if(d>40||safeWorld(p.x,p.z))retire(a);
@@ -2002,7 +2033,7 @@ function populateWorld(dt){
   const hidden=a=>hiddenFromPlayer(a.mesh.position.x,a.mesh.position.z,player,yaw,navigation.clear);
   const distance=a=>hypot(a.mesh.position.x-player.x,a.mesh.position.z-player.z);
   const order=()=>alive.slice().sort((a,b)=>distance(b)-distance(a));
-  while(alive.length>cap){retire(order().find(hidden)||order()[0])}
+  while(alive.length>cap){const choices=order().filter(a=>a.storyWave!=='home');const actor=choices.find(hidden)||choices[0];if(!actor)break;retire(actor)}
   spawnWait-=dt;
   if(spawnWait>0||safeWorld(player.x,player.z))return;
   const available=k=>horde.some(a=>a.hp<=0&&a.kind===k);
@@ -2144,7 +2175,8 @@ function animateWalker(a,dt){
   if(running&&!outdoorThreatsAllowed()&&!indoorThreat(a)&&!missionActorAllowed(a)){
     resetAttack(a);return;
   }
-  if(hypot(p.x-player.x,p.z-player.z)>40)return;
+  const homeSiege=running&&a.storyWave==='home'&&storyProgress.chapter===3&&a.storySite&&nightWave(storyProgress,storyClock.tick)?.ready;
+  if(hypot(p.x-player.x,p.z-player.z)>40&&!homeSiege)return;
   a.down=clamp(a.down+dt*(a.crawl?3:0));
   a.route=a.indoor?'indoor':'street';
   const x=player.x-p.x,z=player.z-p.z,d=max(.001,hypot(x,z)),preX=p.x,preZ=p.z,oldYaw=a.mesh.rotation.y;
@@ -2164,15 +2196,19 @@ function animateWalker(a,dt){
     if(missionActorAllowed(a)||detectsPlayer(climate,d,direct,hearingActivity))a.alertLeft=Math.max(a.alertLeft||0,9);
     else a.alertLeft=Math.max(0,(a.alertLeft||0)-dt);
   }
-  const investigate=stealth&&!confirmed;
-  const lure=stealth&&(confirmed||a.lured)?null:car;
-  const goal=lure?.point||(investigate?a.focus:player);
-  const alerted=stealth?!!goal:mode!=='openworld'||a.alertLeft>0||!!lure;
+  // Mission infected head to a gate unless a nearby, detectable player
+  // engages them outside the compound. All ordinary stealth remains intact.
+  const siege=!!(homeSiege&&!(confirmed&&direct&&d<4.5&&!safeWorld(player.x,player.z)&&buildingY<.55&&!terrace));
+  if(a.siegeMode!==siege){resetAttack(a);a.siegeMode=siege}
+  const investigate=!siege&&stealth&&!confirmed;
+  const lure=siege||stealth&&(confirmed||a.lured)?null:car;
+  const goal=siege?a.storySite.attack:lure?.point||(investigate?a.focus:player);
+  const alerted=siege||(stealth?!!goal:mode!=='openworld'||a.alertLeft>0||!!lure);
   const goalDirect=goal&&navigation.clear(p.x,p.z,goal.x,goal.z);
   const goalDistance=goal?hypot(goal.x-p.x,goal.z-p.z):Infinity;
-  const stop=(lure||investigate) ? .7 : standOff(a)??(a.attackSlot?stopRadius(a):WAIT_RADIUS);
+  const stop=(siege||lure||investigate) ? .7 : standOff(a)??(a.attackSlot?stopRadius(a):WAIT_RADIUS);
   let stealthPace=1;
-  if(stealth){
+  if(stealth&&!siege){
     const state=a.stealth?.state;
     if(state==='alert')stealthPace=a.kind==='runner'?1.15:1;
     else if(state==='suspicious')stealthPace=a.kind==='runner'?1.2:1;
@@ -2180,8 +2216,8 @@ function animateWalker(a,dt){
   }
   let heading=!goal?oldYaw:Math.atan2(goal.x-p.x,goal.z-p.z);
   if(a.wind&&a.attackTarget)heading=Math.atan2(a.attackTarget.x-p.x,a.attackTarget.z-p.z);
-  else if(running&&alerted&&a.navPlaced&&buildingY<.55&&!terrace&&!safeWorld(player.x,player.z)&&!a.shoved&&(goalDistance>stop||(!goalDirect&&goalDistance>1.05))){
-    const target=lure?(goalDirect?goal:lure.field?.target(p,goal,false)):investigate?(goalDirect?goal:navigation.waypoint(a,p,goal,time)):navigation.target(p,player,direct);
+  else if(running&&alerted&&a.navPlaced&&(siege||buildingY<.55&&!terrace&&!safeWorld(player.x,player.z))&&!a.shoved&&(goalDistance>stop||(!goalDirect&&goalDistance>1.05))){
+    const target=siege?(goalDirect?goal:navigation.waypoint(a,p,goal,time)):lure?(goalDirect?goal:lure.field?.target(p,goal,false)):investigate?(goalDirect?goal:navigation.waypoint(a,p,goal,time)):navigation.target(p,player,direct);
     if(target){
       const dx=target.x-p.x,dz=target.z-p.z,l=hypot(dx,dz);
       if(l>.001){
@@ -2195,7 +2231,15 @@ function animateWalker(a,dt){
   a.mesh.rotation.y+=turn*ease(dt,9);
   const def=attackFor(a);
   const allowed=confirmed&&running&&hp>0&&buildingY<.55&&!terrace&&threatAllowed(a)&&!safeWorld(player.x,player.z)&&!!(a.attackSlot||def.ranged);
-  advanceEnemyAttack(a,dt,player,allowed,navigation.clear,
+  if(siege){
+    advanceEnemyAttack(a,dt,goal,true,navigation.clear,()=>sound.snarl(a),(spec,target)=>{
+      const before=storyProgress.barricades[a.storySite.id].health;
+      if(!canLand(a,goal,spec,target,navigation.clear)||!siegeHit(storyProgress,a.storySite.id,a.kind))return;
+      homeBarricades.update(storyProgress,true);
+      if(storyProgress.familyHP<=0){attempt.cause='Family overrun';hp=0;return}
+      if(storyProgress.barricades[a.storySite.id].health===0){if(before>0||checkpointAge>=2)saveStory();updateLabel('reward','FAMILY IN DANGER');updateLabel('effect',a.storySite.name+' breached · stop the infected');notice=2}
+    });
+  }else advanceEnemyAttack(a,dt,player,allowed,navigation.clear,
     spec=>{sound.snarl(a);if(d<10){updateLabel('attackWarn',spec.label+' · DODGE');enemyWarning=spec.wind+.25}},
     (spec,target)=>{
       if(a.kind==='spitter'){
@@ -2386,7 +2430,8 @@ function frame(now){
     if(!document.hidden){
       const seconds=clamp(elapsed,0,.5);
       storySeconds=cleanStorySeconds(storySeconds+seconds);
-      const transition=storyClock.advance(seconds,storyProgress.chapter!==3||storyProgress.nightKills>=NIGHT_KILLS);
+      if(storyProgress.chapter===3)storyProgress.waveRest=Math.max(0,storyProgress.waveRest-seconds);
+      const transition=storyClock.advance(seconds,storyProgress.chapter!==3||nightComplete(storyProgress));
       checkpointAge+=seconds;
       if(transition==='sunrise'){if(storyProgress.chapter===3)chapterStart(4,'Find six boat parts. Key at the panchayat; remaining parts at the boat shed.');syncToggles();refreshClimate(now,true)}
       else if(transition==='hold'){saveStory();refreshClimate(now,true)}

@@ -56,7 +56,7 @@ export function buildReport(attempt,stats,result='death',ending=null){
   const byType=Object.fromEntries(TYPES.map(k=>[k,integer(attempt.kills[k])]));
   const kills=Object.values(byType).reduce((a,b)=>a+b,0);
   return {
-    type,title:victory?'STORY COMPLETE':home?'HOME REACHED':'YOU DIED',
+    type,title:victory?'STORY COMPLETE':home?'HOME REACHED':attempt.cause==='Family overrun'?'FAMILY LOST':'YOU DIED',
     malayalam:victory?'കഥ പൂർത്തിയായി':home?'വീട്ടിലെത്തി':'യാത്ര അവസാനിച്ചു',
     reason:victory?ENDINGS[ending]:home?'Reached the safe home compound':attempt.cause||'Overrun by the infected',
     name:String(stats.name||'Guest').trim().slice(0,48)||'Guest',

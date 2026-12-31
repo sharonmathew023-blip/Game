@@ -2231,7 +2231,7 @@ test('independent stone waypoint routes around parked car with swept clearance',
 });
 
 
-test('bare story progress requires earned defence, six parts, and engine completion',async()=>{
+test('story progress requires three earned defence waves, six parts, and engine completion',async()=>{
   const P=await import('../street/story-path.js');
   const C=await import('../street/story-clock.js');
   const clock=C.createStoryClock();clock.arriveHome();
@@ -2240,10 +2240,16 @@ test('bare story progress requires earned defence, six parts, and engine complet
   assert.equal(clock.advance(420,false),'defence-hold');
   assert.equal(clock.phase.phase,'night');assert.equal(clock.phase.remaining,1);
   assert.equal(P.recordStoryKill(state,'jetty'),false);
-  assert.equal(P.recordStoryKill(state,'home'),true);
-  assert.equal(P.recordStoryKill(state,'home'),true);
-  assert.equal(P.recordStoryKill(state,'home'),false);
-  assert.equal(clock.advance(.05,state.nightKills>=P.NIGHT_KILLS),'sunrise');
+  assert.equal(P.recordStoryKill(state,'home'),false,'cannot clear an unprepared wave');
+  for(const gate of P.BARRICADES)assert.equal(P.buildBarricade(state,gate.id,clock.tick),true);
+  assert.equal(P.preparedCount(state),2);
+  for(let i=0;i<P.NIGHT_WAVES.length;i++){
+    state.waveRest=0; // pure rules test, not the browser playthrough
+    assert.equal(P.nightWave(state,clock.tick).index,i+1);
+    for(const enemy of P.NIGHT_WAVES[i].attackers)assert.equal(P.recordStoryKill(state,'home',clock.tick),true);
+    assert.equal(P.recordStoryKill(state,'home',clock.tick),false,'cannot kill into the next wave during its rest');
+  }
+  assert.equal(clock.advance(.05,P.nightComplete(state)),'sunrise');
   state.chapter=4;
   const bag=Object.fromEntries(P.BOAT_PARTS.map(id=>[id,1]));delete bag['spark-plug'];
   assert.deepEqual(P.missingBoatParts(bag),['spark-plug']);
@@ -2256,7 +2262,7 @@ test('bare story progress requires earned defence, six parts, and engine complet
   state.completed=true;assert.equal(P.escapeReady(state,bag),false);
   assert.deepEqual(P.createStoryProgress(JSON.parse(JSON.stringify(state)),clock),state);
   const legacy=P.createStoryProgress(null,clock,{homeCompleted:true,z:-10});
-  assert.equal(legacy.chapter,4);assert.equal(legacy.nightKills,2);
+  assert.equal(legacy.chapter,4);assert.equal(legacy.nightKills,9);
 });
 
 test('old boat-shed loot save allows only new quest parts to be physically searched',async()=>{
@@ -2283,4 +2289,35 @@ test('shared interaction priority keeps Search and Empty ahead of overlapping do
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/function interactTraffic\(\)\{[\s\S]*?trafficInteraction\(\)/);
   assert.match(main,/function updateTraffic\(real\)\{[\s\S]*?trafficInteraction\(\)/);
+});
+
+test('siege damage breaches an earned barricade before injuring family, repairs only between waves, and migration preserves completed saves',async()=>{
+  const P=await import('../street/story-path.js');
+  const C=await import('../street/story-clock.js');
+  const clock=C.createStoryClock();clock.arriveHome();
+  const state=P.createStoryProgress(null,clock,{homeCompleted:true});
+  const tick=clock.tick;
+  for(const gate of P.BARRICADES)P.buildBarricade(state,gate.id,tick);
+  for(let i=0;i<10;i++)assert.equal(P.siegeHit(state,'front','walker'),true);
+  assert.equal(state.barricades.front.health,0);assert.equal(state.familyHP,100);
+  P.siegeHit(state,'front','walker');assert.equal(state.familyHP,96);
+  assert.equal(P.buildBarricade(state,'front',tick),false,'no instant repair while attackers are active');
+  for(let i=0;i<2;i++)P.recordStoryKill(state,'home',tick);
+  assert.equal(P.buildBarricade(state,'front',tick),true);
+  assert.equal(state.barricades.front.health,100);assert.equal(state.familyHP,96);
+  assert.equal(P.nightWave(state,tick).ready,false);assert.equal(P.nightWave(state,tick+105*20).ready,false,'rest must expire');
+  state.waveRest=0;assert.equal(P.nightWave(state,tick+105*20).ready,true);
+  assert.deepEqual(P.createStoryProgress(JSON.parse(JSON.stringify(state)),clock),state);
+  for(let i=0;i<40;i++)P.siegeHit(state,'rear','tank');
+  assert.equal(state.familyHP,0);assert.equal(P.nightComplete(state),false);
+  assert.equal(P.recordStoryKill(state,'home',tick+105*20),false);
+  const oldNight=P.createStoryProgress({version:1,chapter:3,nightKills:2},clock);
+  assert.equal(oldNight.nightKills,2);assert.equal(P.preparedCount(oldNight),0);assert.equal(oldNight.familyHP,100);
+  const migrated=P.createStoryProgress({version:1,chapter:5,nightKills:2,completed:true,engineKills:2,engineSeconds:15,engineStarted:true},clock);
+  assert.equal(migrated.completed,true);assert.equal(migrated.nightKills,9);assert.equal(migrated.familyHP,100);
+  const map=await trafficTestMap(),nav=createNavigation(map.bounds,map.obstacles,{step:.4}),infected=createNavigation(map.bounds,[...map.obstacles,...map.navObstacles],{step:.4});
+  for(const gate of P.BARRICADES){
+    assert.ok(nav.clear(gate.x,gate.z),'player can reach '+gate.name);
+    assert.ok(infected.clear(gate.attack.x,gate.attack.z),'infected can approach '+gate.name);
+  }
 });
