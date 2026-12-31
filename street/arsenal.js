@@ -1,6 +1,6 @@
 // Inventory and scope data. Pure helpers so the UI and tests share one source.
 import {displayHealth} from './health.js?v=dz60';
-import {GUNS} from './guns.js?v=dz56';
+import {GUNS} from './guns.js?v=dz57';
 
 export const WEAPON_ORDER=['iron-rod','pistol','shotgun','rifle','sniper','flamegun','shockwave'];
 export const SCOPE_MODES=['normal','night','thermal'];

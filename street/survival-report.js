@@ -1,6 +1,6 @@
 // Local, per-attempt results for Open World Story. Never writes ranked scores.
 import {displayHealth} from './health.js?v=dz60';
-import {safeWorld,WORLD_ZONES} from './world-layout.js?v=dz1';
+import {safeWorld,WORLD_ZONES} from './world-layout.js?v=dz57';
 export const BEST_KEY='dz-story-best-score-v1';
 const TYPES=['walker','runner','tank','boss','spitter','screamer','crawler'];
 const TYPE_NAMES={walker:'Walker',runner:'Runner',tank:'Brute',boss:'Boss',spitter:'Spitter',screamer:'Screamer',crawler:'Crawler'};
