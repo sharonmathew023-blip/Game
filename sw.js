@@ -1,7 +1,7 @@
 // Cache the whole offline shell. Bump VERSION after any content change.
 // Network-first keeps online players on the newest files. The new worker takes
 // over at once, clears old Dead Zone caches and reloads pages that old workers held.
-const VERSION='dz66';
+const VERSION='dz67';
 const PREFIX='dead-zone-shell-';
 const SHELL=PREFIX+VERSION;
 const ASSETS=[

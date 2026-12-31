@@ -1112,6 +1112,35 @@ test('the offline shell covers every local module needed to boot',async()=>{
   assert.ok(visited.has(new URL('vendor/three.module.min.js',root).href));
 });
 
+test('every local module resolves to exactly one versioned URL from the game entry',async()=>{
+  const root=new URL('../',import.meta.url);
+  const html=await readFile(new URL('index.html',root),'utf8');
+  const entry=html.match(/<script type="module" src="([^"]+)"/)?.[1];
+  assert.ok(entry,'game module entry missing');
+  const byFile=new Map();
+  const visited=new Set();
+  async function visit(url){
+    const key=url.pathname;
+    if(!byFile.has(key))byFile.set(key,new Set());
+    byFile.get(key).add(url.href);
+    if(visited.has(key))return;
+    visited.add(key);
+    const source=await readFile(url,'utf8');
+    for(const [,name] of source.matchAll(/^\s*(?:import|export)\s+(?:[^;\n]*?\bfrom\s*)?['"](\.[^'"]+)['"]/gm)){
+      await visit(new URL(name,url));
+    }
+    for(const [,name] of source.matchAll(/\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g)){
+      await visit(new URL(name,url));
+    }
+  }
+  await visit(new URL(entry,root));
+  for(const name of ['climate','guns','kerala','levels','progress','world-layout']){
+    assert.ok(byFile.has(new URL('street/'+name+'.js',root).pathname),'missing module '+name);
+  }
+  const duplicates=[...byFile].filter(([,urls])=>urls.size>1).map(([path,urls])=>[path.split('/').pop(),[...urls].map(u=>new URL(u).search)]);
+  assert.deepEqual(duplicates,[],'one URL per module (including re-exports)');
+});
+
 test('release label, entry URLs and offline cache use the same build version',async()=>{
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');

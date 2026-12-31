@@ -1,8 +1,8 @@
-import {emptyStars,cleanStars,levelUnlocked,levelFor,TOTAL_LEVELS,LEVELS_PER_AREA} from './levels.js?v=dz5';
-import {AREA_ORDER} from './kerala.js?v=dz5';
+import {emptyStars,cleanStars,levelUnlocked,levelFor,TOTAL_LEVELS,LEVELS_PER_AREA} from './levels.js?v=dz67';
+import {AREA_ORDER} from './kerala.js?v=dz62';
 
 // One saved profile per phone. Bad or blocked storage never breaks the game.
-export {levelUnlocked} from './levels.js?v=dz5';
+export {levelUnlocked} from './levels.js?v=dz67';
 export const PROFILE_KEY='dz-profile-v2';
 export const NICK_MAX=16;
 
