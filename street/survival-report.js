@@ -4,8 +4,8 @@ import {safeWorld,WORLD_ZONES} from './world-layout.js?v=dz57';
 export const BEST_KEY='dz-story-best-score-v1';
 const TYPES=['walker','runner','tank','boss','spitter','screamer','crawler'];
 const TYPE_NAMES={walker:'Walker',runner:'Runner',tank:'Brute',boss:'Boss',spitter:'Spitter',screamer:'Screamer',crawler:'Crawler'};
-const GOALS={'iron-rod':'Iron rod','vettukathi':'Vettukathi',rifle:'Rifle',shotgun:'Shotgun',home:'Reach home'};
-const ENDINGS={veedu:'Veedu',achante:'Achante Vazhi',vaiki:'Vaiki Poyi'};
+const GOALS={'iron-rod':'Iron rod','vettukathi':'Vettukathi',rifle:'Rifle',shotgun:'Shotgun',home:'Reach home','night-defence':'Defend home','boat-parts':'Find boat parts','engine-defence':'Defend engine','escape':'Escape island'};
+const ENDINGS={veedu:'Veedu',achante:'Achante Vazhi',vaiki:'Vaiki Poyi',escaped:'Family escaped the island'};
 const integer=n=>Number.isFinite(n)?Math.max(0,Math.min(1e9,Math.floor(n))):0;
 const number=n=>Number.isFinite(n)?Math.max(0,n):0;
 export function newAttempt(){

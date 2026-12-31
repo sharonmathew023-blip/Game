@@ -92,7 +92,9 @@ test('daylight is safe regardless of noise or lighting overrides, and terrace/re
   assert.doesNotMatch(main,/updateLabel\('fps(?:Badge)?'/);
   assert.match(main,/boatFinaleNear\(player\.x,player\.z\)/);
   assert.match(main,/noise=Math\.max\(noise,BOAT_FINALE\.noise\)/);
-  assert.match(main,/BOAT_FINALE\.wakeRadius/);
+  assert.match(main,/function missionActorAllowed\(a\)/);
+  assert.match(main,/a\.storyWave!=='jetty'/);
+  assert.match(main,/boatFinaleNear\(player\.x,player\.z,22\)/,'daylight exception must be local to the jetty');
   assert.match(main,/sound\.setEngine\(boatEngineOn\)/);
   assert.match(audio,/setEngine\(value\)/);
   assert.match(audio,/clips\.engine/);
@@ -2020,7 +2022,7 @@ test('searchable buildings use logical loot, one-time searched state and reachab
   assert.deepEqual(L.lootForBuilding(byId('bakery')).sort(),['food','water']);
   assert.deepEqual(L.lootForBuilding(byId('big-house')).sort(),['food','knife','matches']);
   assert.deepEqual(L.lootForBuilding(byId('school')).sort(),['bag','battery','clue']);
-  assert.deepEqual(L.lootForBuilding(byId('boat-shed')).sort(),['boat-parts','fuel','iron-rod','rope']);
+  assert.deepEqual(L.lootForBuilding(byId('boat-shed')).sort(),['boat-battery','boat-parts','fuel','iron-rod','rope','spark-plug']);
   assert.deepEqual(L.lootForBuilding(byId('panchayat')).sort(),['ammo','key','pistol','rifle']);
   assert.ok(L.lootForBuilding(byId('stationery')).includes('torch'));
   const all=new Set(map.buildings.flatMap(b=>L.lootForBuilding(b)));
@@ -2082,7 +2084,7 @@ test('building loot uses the existing interaction button, persists in saves and 
   assert.match(main,/searchLoot\(lootState,target\.room\)/);
   assert.match(main,/bag=addLootToBag\(bag,result\.found\)/);
   assert.match(main,/bag=cleanBag\(checkpoint\?\.bag\)/);
-  assert.match(main,/searched:lootState\.searched/);
+  assert.match(main,/searched:JSON\.parse\(JSON\.stringify\(lootState\.searched\)\)/,'checkpoint must copy searched state');
   assert.match(main,/useHealItem\(bag,hp,id\)/);
   assert.match(main,/nearbyLootTarget\(\)/);
   assert.match(main,/trafficLootLabel',loot\.searched\?'EMPTY':'SEARCH'/);
@@ -2226,4 +2228,43 @@ test('independent stone waypoint routes around parked car with swept clearance',
     nav.move(p,dx*f,dz*f);
   }
   assert.ok(Math.hypot(p.x,p.z+5)<.2);
+});
+
+
+test('bare story progress requires earned defence, six parts, and engine completion',async()=>{
+  const P=await import('../street/story-path.js');
+  const C=await import('../street/story-clock.js');
+  const clock=C.createStoryClock();clock.arriveHome();
+  const state=P.createStoryProgress(null,clock,{homeCompleted:true});
+  assert.equal(state.chapter,3);assert.equal(state.nightKills,0);
+  assert.equal(clock.advance(420,false),'defence-hold');
+  assert.equal(clock.phase.phase,'night');assert.equal(clock.phase.remaining,1);
+  assert.equal(P.recordStoryKill(state,'jetty'),false);
+  assert.equal(P.recordStoryKill(state,'home'),true);
+  assert.equal(P.recordStoryKill(state,'home'),true);
+  assert.equal(P.recordStoryKill(state,'home'),false);
+  assert.equal(clock.advance(.05,state.nightKills>=P.NIGHT_KILLS),'sunrise');
+  state.chapter=4;
+  const bag=Object.fromEntries(P.BOAT_PARTS.map(id=>[id,1]));delete bag['spark-plug'];
+  assert.deepEqual(P.missingBoatParts(bag),['spark-plug']);
+  assert.equal(P.boatPartsReady(bag),false);
+  bag['spark-plug']=1;
+  state.chapter=5;state.engineStarted=true;state.engineSeconds=P.ENGINE_SECONDS;
+  assert.equal(P.escapeReady(state,bag),false);
+  P.recordStoryKill(state,'jetty');P.recordStoryKill(state,'jetty');
+  assert.equal(P.escapeReady(state,bag),true);
+  state.completed=true;assert.equal(P.escapeReady(state,bag),false);
+  assert.deepEqual(P.createStoryProgress(JSON.parse(JSON.stringify(state)),clock),state);
+  const legacy=P.createStoryProgress(null,clock,{homeCompleted:true,z:-10});
+  assert.equal(legacy.chapter,4);assert.equal(legacy.nightKills,2);
+});
+
+test('old boat-shed loot save allows only new quest parts to be physically searched',async()=>{
+  const L=await import('../street/loot.js');
+  const building={id:'boat-shed',kind:'boat'};
+  const state=L.createLootState({searched:{'boat-shed':{searched:true,taken:['fuel','rope','boat-parts','iron-rod']}}});
+  assert.equal(L.isLootSearched(state,'boat-shed'),false);
+  assert.deepEqual(L.searchLoot(state,building).found,['boat-battery','spark-plug']);
+  assert.equal(L.isLootSearched(state,'boat-shed'),true);
+  assert.equal(L.searchLoot(state,building).ok,false);
 });

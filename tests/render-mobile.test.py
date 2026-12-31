@@ -47,7 +47,7 @@ HOOK = r"""({legacy,fail})=>{
 # Instrument the local test copy only. Read actual framebuffer pixels immediately
 # after drawing, while the default drawing buffer is still valid.
 PROBE = r"""
-import {lightAt,WEATHER} from './climate.js?v=dz2';
+import {lightAt,WEATHER} from './climate.js?v=dz68';
 window.__weatherFrame=(hour,id,on=true,level=0)=>{
   // Fixed player viewpoint on the paddy road for repeatable weather comparisons.
   // This hook exists only in the intercepted test module, never in production.
@@ -173,6 +173,7 @@ window.__reportScenario=kind=>{
 };
 window.__reportState=()=>({open:reportOpen,running,hp,homeCompleted,
   x:player.x,z:player.z,clock:storyClock.snapshot(),checkpoint:checkpoint&&{x:checkpoint.x,z:checkpoint.z,homeCompleted:checkpoint.homeCompleted,clock:checkpoint.clock,chapters:Object.keys(checkpoint.chapterCheckpoints||{})},
+  chapterStart:chapterCheckpoints[String(storyProgress.chapter)]||null,
   result:survivalResult,attempt:{seconds:attempt.seconds,distance:attempt.distance,kills:attempt.kills,goals:[...attempt.goals]},
   best:localStorage.getItem('dz-story-best-score-v1')});
 // Deterministic mobile route rehearsal: same production movement, navigation,
@@ -670,7 +671,8 @@ def verify_report(page):
     page.wait_for_function("__reportState().running")
     retry=page.evaluate("__reportState()")
     assert retry["hp"]==100 and retry["attempt"]["kills"]=={"walker":0,"runner":0,"tank":0,"boss":0,"spitter":0,"screamer":0,"crawler":0},retry
-    assert abs(retry["x"]-state["checkpoint"]["x"])<.1 and abs(retry["z"]-state["checkpoint"]["z"])<.1,retry
+    start=state["chapterStart"] or state["checkpoint"]
+    assert abs(retry["x"]-start["x"])<.1 and abs(retry["z"]-start["z"])<.1,retry
     assert retry["best"]==state["best"],retry
     assert page.evaluate("__reportScenario('home')")
     page.locator("#survivalReport").wait_for(state="visible",timeout=20000)

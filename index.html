@@ -682,7 +682,7 @@ body.scope-thermal>canvas{filter:grayscale(1) contrast(2.4) brightness(1.4) sepi
 </style>
 </head>
 <body class="story">
-<div id="buildVer" aria-label="Build version">v dz67</div>
+<div id="buildVer" aria-label="Build version">v dz68</div>
 <canvas aria-label="Dead Zone 3D street"></canvas>
   <div id="cineTitle">DEAD ZONE</div>
   <div id="cineCaption" hidden><span id="cineSpeaker"></span><span id="cineSubtitle"></span></div>
@@ -1088,7 +1088,7 @@ if(!CSS.supports('height','100dvh')){
       if(e.data&&e.data.type==='DZ_SW_ACTIVATED'&&hadController)reloadOnce();
     });
     function register(){
-      navigator.serviceWorker.register('sw.js?v=dz67',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=dz68',{updateViaCache:'none'}).then(reg=>{
         reg?.update().catch(()=>{});
       }).catch(error=>console.warn('Service worker not registered',error));
     }
@@ -1101,5 +1101,5 @@ if(!CSS.supports('height','100dvh')){
 })();
 </script>
 <script>window.addEventListener('error',e=>document.getElementById('status').textContent=e.message||'Load failed. Open via a local server.')</script>
-<script type="module" src="street/main.js?v=dz67"></script>
+<script type="module" src="street/main.js?v=dz68"></script>
 </body></html>

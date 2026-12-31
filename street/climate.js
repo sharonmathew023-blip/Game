@@ -1,7 +1,7 @@
 // Deterministic Kerala weather and the island story lighting schedule.
 // No network, simulation worker, image asset or additional render pass.
 export const TIME_MODES=['story','realtime','day','night'];
-import {phaseAt,SUNSET_START,TICKS_PER_SECOND,CYCLE_TICKS} from './story-clock.js?v=dz1';
+import {phaseAt,SUNSET_START,TICKS_PER_SECOND,CYCLE_TICKS} from './story-clock.js?v=dz68';
 export const STORY_START=18;
 export const DAY_SECONDS=CYCLE_TICKS/TICKS_PER_SECOND;
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
