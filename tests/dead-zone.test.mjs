@@ -2268,3 +2268,19 @@ test('old boat-shed loot save allows only new quest parts to be physically searc
   assert.equal(L.isLootSearched(state,'boat-shed'),true);
   assert.equal(L.searchLoot(state,building).ok,false);
 });
+
+test('shared interaction priority keeps Search and Empty ahead of overlapping doors',async()=>{
+  const {interactionAction}=await import('../street/loot.js');
+  const door={open:true},weapon={id:'rifle'},item={type:'ammo'};
+  for(const searched of [false,true]){
+    assert.equal(interactionAction({loot:{searched},door,weapon,item,throwReady:true}),'loot');
+  }
+  assert.equal(interactionAction({door,weapon,item,throwReady:true}),'weapon');
+  assert.equal(interactionAction({door,item,throwReady:true}),'door');
+  assert.equal(interactionAction({item,throwReady:true}),'item');
+  assert.equal(interactionAction({throwReady:true}),'stone');
+  assert.equal(interactionAction({}),null);
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  assert.match(main,/function interactTraffic\(\)\{[\s\S]*?trafficInteraction\(\)/);
+  assert.match(main,/function updateTraffic\(real\)\{[\s\S]*?trafficInteraction\(\)/);
+});

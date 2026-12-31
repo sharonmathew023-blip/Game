@@ -33,7 +33,7 @@ function qaState(){
     progress:typeof storyProgress==='undefined'?null:{...storyProgress},running,report:survivalResult?.type||null,open:reportOpen,
     equipped,collected:[...collected],bag:{...bag},ammo,reserve,kills,shots,walked:attempt.distance,
     chapters:Object.keys(saved?.chapterCheckpoints||{}),saved:saved?.storyProgress,building:buildingRoom?.id||null,
-    objective:$('objective').textContent,boatEngineOn,dogDistance:hypot(dog.root.position.x-player.x,dog.root.position.z-player.z)};
+    objective:$('objective').textContent,interaction:$('trafficLootLabel').textContent,door:doors.nearby(player.x,player.z,1.9)?.open??null,boatEngineOn,dogDistance:hypot(dog.root.position.x-player.x,dog.root.position.z-player.z)};
 }
 function qaHeading(goal,move=true,attack=false){
   const dx=goal.x-player.x,dz=goal.z-player.z,d=hypot(dx,dz);
@@ -83,12 +83,12 @@ function qaFight(wave,max=1000){
 function qaLootPoint(id){
   const room=street.buildings.find(b=>b.id===id);
   if(!room)throw Error('Unknown room '+id);
-  // Search from a point where the real SEARCH prompt is valid and not
-  // shadowed by the known (separately tracked) door interaction.
+  // Deliberately stand where the door and loot container are both reachable.
   const q={x:room.x-(room.side||1)*(room.w/2-.52),z:room.z+room.d*.18};
-  const candidates=[.6,.9,1.2,1.5].flatMap(dx=>[.9,0,-.8,.5,-.5].map(dz=>({x:q.x+dx*(room.side||1),z:q.z+dz})));
+  const candidates=[.6,.9,1.2,1.5].flatMap(dx=>[-1.25,-1.05,-.85,-.65,-.45,0].map(dz=>({x:q.x+dx*(room.side||1),z:q.z+dz})));
   const nav=ensureNavigation();
-  return candidates.find(p=>nav.clear(p.x,p.z)&&lootTarget(room,p,0,0,lootState)&&!doors.nearby(p.x,p.z,1.9))||candidates[0];
+  const p=candidates.find(p=>nav.clear(p.x,p.z)&&lootTarget(room,p,0,0,lootState)&&doors.nearby(p.x,p.z,1.65));
+  if(!p)throw Error('No reproducible overlapping door/search point in '+id);return p;
 }
 window.__storyQA={
   state:qaState,walk:qaWalk,lootPoint:qaLootPoint,fight:qaFight,
@@ -152,10 +152,18 @@ def test():
         for id in ["panchayat","boat-shed"]:
             point=page.evaluate("id=>__storyQA.lootPoint(id)",id)
             at=walk(point["x"],point["z"],.3,3500)
-            assert at["building"]==id,at
-            page.keyboard.press("KeyE")
+            assert at["building"]==id and at["door"] is True and at["interaction"]=="SEARCH",at
+            if id=="panchayat":page.locator("#trafficLoot").tap()
+            else:page.keyboard.press("KeyE")
             page.evaluate("__storyQA.wait(3)")
-            print("LOOT",id,state(),flush=True)
+            searched=state()
+            assert searched["door"] is True and searched["interaction"]=="EMPTY",("SEARCH toggled a door or failed to loot",searched)
+            assert searched["bag"].get("key" if id=="panchayat" else "fuel",0)>0,searched
+            # Repeating the EMPTY interaction must neither toggle the door nor duplicate loot.
+            page.locator("#trafficLoot").tap();page.evaluate("__storyQA.wait(3)")
+            after=state()
+            assert after["door"] is True and after["bag"]==searched["bag"],after
+            print("LOOT",id,after,flush=True)
         parts=state()
         assert all(parts["bag"].get(key,0)>0 for key in ["key","fuel","rope","boat-parts","boat-battery","spark-plug"]),parts
         assert parts["chapter"]==5 and "5" in parts["chapters"],parts
