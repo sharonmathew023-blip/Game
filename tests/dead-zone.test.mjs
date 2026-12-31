@@ -1112,6 +1112,20 @@ test('the offline shell covers every local module needed to boot',async()=>{
   assert.ok(visited.has(new URL('vendor/three.module.min.js',root).href));
 });
 
+test('release label, entry URLs and offline cache use the same build version',async()=>{
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+  const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
+  const release=html.match(/id="buildVer"[^>]*>v (dz[0-9]+)</)?.[1];
+  assert.ok(release,'visible build version missing');
+  assert.equal(sw.match(/const VERSION='([^']+)'/)?.[1],release,'offline cache build must match menu');
+  assert.ok(html.includes('sw.js?v='+release+"'"),'worker registration is stale');
+  assert.ok(html.includes('street/main.js?v='+release+'"'),'entry module is stale');
+  assert.match(sw,/const PREFIX='dead-zone-shell-';/);
+  assert.match(sw,/const SHELL=PREFIX\+VERSION;/);
+  assert.ok(Number(main.match(/stealth\.js\?v=dz([0-9]+)/)?.[1])>=66,'latest stealth revision must bypass the old HTTP cache');
+});
+
 test('the PWA manifest, icons, service worker and offline registration are wired',async()=>{
   const {readFile,access}=await import('node:fs/promises');
   const root=new URL('../',import.meta.url);
@@ -1127,7 +1141,7 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     await access(new URL(icon.src,root));
   }
   const sw=await readFile(new URL('../sw.js',base),'utf8');
-  assert.match(sw,/const VERSION='dz-v40'/);
+  assert.match(sw,/const VERSION='dz[0-9]+'/);
   assert.match(sw,/addEventListener\('install'/);
   assert.match(sw,/addEventListener\('activate'/);
   assert.match(sw,/addEventListener\('fetch'/);
@@ -1138,11 +1152,11 @@ test('the PWA manifest, icons, service worker and offline registration are wired
     assert.ok(sw.includes(asset),'service worker does not cache '+asset);
   }
   const html=await readFile(new URL('../index.html',base),'utf8');
-  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz63',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
+  assert.match(html,/serviceWorker\.register\('sw\.js\?v=dz[0-9]+',\{updateViaCache:'none'\}\)/,'worker URL is versioned to bypass HTTP cache');
   assert.match(html,/pwaStatus/);
   assert.match(html,/id="pwaUpdate"/);
   assert.match(html,/Offline|New version ready/);
-  assert.ok(html.includes('street/main.js?v=dz63'),'main.js script version is stale');
+  assert.match(html,/street\/main\.js\?v=dz[0-9]+/,'main.js script version is missing');
   assert.match(sw,/dead-zone-shell-/,'service worker shell name is missing');
   assert.match(html,/<meta name="viewport"/);
   for(const file of ['street/meta.js','street/cloud.js','street/firebase-config.js','firestore.rules','manifest.webmanifest','sw.js','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/maskable-512.png']){
@@ -1563,7 +1577,7 @@ test('hero name accepts spaces and Malayalam, rejects empty with a visible messa
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/id="heroName"/);
   assert.match(html,/id="nameErr"/);
-  assert.match(html,/id="buildVer"[^>]*>v dz63</,'menu must show build version v dz63');
+  assert.match(html,/id="buildVer"[^>]*>v dz[0-9]+</,'menu must show build version');
   const main=await readFile(new URL('../street/main.js',import.meta.url),'utf8');
   assert.match(main,/validateHeroName\(field\.value\)/);
   assert.match(main,/if\(err\)\{err\.textContent='Please enter your name to start\.';err\.hidden=false\}/);
