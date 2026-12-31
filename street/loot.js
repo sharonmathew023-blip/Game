@@ -16,7 +16,9 @@ export const LOOT_ITEMS={
   clue:{name:'Clue',label:'CLUE'},
   fuel:{name:'Fuel',label:'FUEL'},
   rope:{name:'Rope',label:'ROPE'},
-  'boat-parts':{name:'Boat Parts',label:'BOAT PARTS'},
+  'boat-parts':{name:'Engine Part',label:'ENGINE PART'},
+  'boat-battery':{name:'Boat Battery',label:'BOAT BATTERY'},
+  'spark-plug':{name:'Spark Plug',label:'SPARK PLUG'},
   key:{name:'Boat Key',label:'KEY'},
   knife:{name:'Knife',label:'KNIFE'},
   'iron-rod':{name:'Iron Rod',label:'IRON ROD',weapon:'iron-rod'},
@@ -31,7 +33,7 @@ const KIND_LOOT={
   shop:['food','water'],
   house:['food','matches','knife'],
   school:['battery','bag','clue'],
-  boat:['fuel','rope','boat-parts','iron-rod'],
+  boat:['fuel','rope','boat-parts','iron-rod','boat-battery','spark-plug'],
   panchayat:['key','pistol','rifle','ammo'],
   police:['key','pistol','rifle','ammo'],
   fish:['food','water']
@@ -72,14 +74,18 @@ export function createLootState(raw){
 }
 
 export function isLootSearched(state,id){
-  return !!state?.searched?.[id]?.searched;
+  const entry=state?.searched?.[id];
+  // Old boat-shed searches predate the two added quest parts. The player
+  // must revisit and collect only the new parts, never receive duplicate loot.
+  return !!entry?.searched&&(id!=='boat-shed'||['boat-battery','spark-plug'].every(item=>entry.taken?.includes(item)));
 }
 
 export function searchLoot(state,building){
   if(!state||!building?.id)return {ok:false,already:false,found:[]};
   if(isLootSearched(state,building.id))return {ok:false,already:true,found:[]};
-  const found=lootForBuilding(building);
-  state.searched[building.id]={searched:true,taken:[...found]};
+  const previous=state.searched[building.id];
+  const found=previous?.searched?lootForBuilding(building).filter(id=>['boat-battery','spark-plug'].includes(id)&&!previous.taken?.includes(id)):lootForBuilding(building);
+  state.searched[building.id]={searched:true,taken:[...new Set([...(previous?.taken||[]),...found])]};
   return {ok:true,already:false,found};
 }
 

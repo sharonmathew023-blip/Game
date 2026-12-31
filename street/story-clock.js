@@ -37,7 +37,7 @@ export function createStoryClock(saved,homeReached=false,legacySeconds=0){
       if(stage!=='arrival')return false;
       stage='home-night';tick=NIGHT_START;carry=0;return true;
     },
-    advance(seconds){
+    advance(seconds,allowSunrise=true){
       if(!valid(seconds)||seconds===0||this.held)return null;
       // Preserve fractions of a 50ms tick across frames; epsilon avoids
       // underflow at exact boundaries (e.g. 60fps).
@@ -48,6 +48,7 @@ export function createStoryClock(saved,homeReached=false,legacySeconds=0){
         tick=Math.min(NIGHT_START,tick+steps);
         if(this.held){carry=0;return 'hold'}
       }else if(stage==='home-night'&&tick+steps>=SUNRISE_START){
+        if(!allowSunrise){tick=SUNRISE_START-1;carry=0;return 'defence-hold'}
         stage='explore';tick=wrap(tick+steps);
         // Preserve excess ticks so phase lengths stay exact across frames.
         return 'sunrise';
