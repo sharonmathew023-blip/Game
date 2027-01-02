@@ -37,6 +37,10 @@ export function createStoryClock(saved,homeReached=false,legacySeconds=0){
       if(stage!=='arrival')return false;
       stage='home-night';tick=NIGHT_START;carry=0;return true;
     },
+    sleepToSunrise(){
+      if(stage!=='home-night')return false;
+      stage='explore';tick=SUNRISE_START;carry=0;return true;
+    },
     advance(seconds,allowSunrise=true){
       if(!valid(seconds)||seconds===0||this.held)return null;
       // Preserve fractions of a 50ms tick across frames; epsilon avoids

@@ -2265,6 +2265,50 @@ test('story progress requires three earned defence waves, six parts, and engine 
   assert.equal(legacy.chapter,4);assert.equal(legacy.nightKills,9);
 });
 
+test('sleep unlocks only after all three waves are cleared with no infected alive and saves Chapter 4 at sunrise; gate alerts name the attacked gate',async()=>{
+  const P=await import('../street/story-path.js');
+  const C=await import('../street/story-clock.js');
+  const clock=C.createStoryClock();clock.arriveHome();
+  assert.equal(P.canSleep(P.createStoryProgress(null,clock,{homeCompleted:true}),clock,0),false,'cannot sleep in an unprepared night');
+  assert.equal(clock.advance(420,false),'defence-hold');
+  const progress=P.createStoryProgress(null,clock,{homeCompleted:true});
+  const tick=clock.tick;
+  for(const gate of P.BARRICADES)P.buildBarricade(progress,gate.id,tick);
+  const front={hp:1,storyWave:'home',storySite:P.BARRICADES[0]};
+  const rear={hp:1,storyWave:'home',storySite:P.BARRICADES[1]};
+  assert.equal(P.gateAttack(progress,[]),null,'no attackers, no alert');
+  let alert=P.gateAttack(progress,[front],tick);
+  assert.equal(alert.site.id,'front');assert.deepEqual(alert.sites,['front']);assert.equal(alert.counts.front,1);
+  progress.barricades.rear.health=30;
+  alert=P.gateAttack(progress,[front,rear],tick);
+  assert.deepEqual(alert.sites,['rear','front']);assert.equal(alert.site.id,'rear','equal attacker counts prefer the weaker gate');
+  alert=P.gateAttack(progress,[{...front,hp:0},{...rear,storyWave:'jetty'},{...rear,storySite:null}],tick);
+  assert.equal(alert,null,'dead and non-siege actors never trigger a gate alert');
+  assert.equal(P.canSleep(progress,clock,0),false,'waves are pending');
+  for(let i=0;i<P.NIGHT_WAVES.length;i++){
+    progress.waveRest=0;
+    for(const enemy of P.NIGHT_WAVES[i].attackers){
+      if(progress.nightKills<P.NIGHT_KILLS-1)assert.equal(P.canSleep(progress,clock,0),false,'sleep stays blocked before the final kill');
+      assert.equal(P.recordStoryKill(progress,'home',tick),true);
+    }
+  }
+  assert.equal(P.nightWave(progress,tick),null);assert.equal(P.nightComplete(progress),true);
+  assert.equal(P.canSleep(progress,clock,0),true);
+  assert.equal(P.canSleep(progress,clock,1),false,'a live infected blocks sleep');
+  assert.equal(P.canSleep({...progress,chapter:4},clock,0),false);
+  assert.equal(P.gateAttack(progress,[front],tick),null,'no gate alert after the waves are cleared');
+  assert.equal(clock.sleepToSunrise(),true);
+  assert.deepEqual(clock.snapshot(),{version:1,tick:C.SUNRISE_START,stage:'explore'});
+  assert.equal(clock.phase.phase,'sunrise');assert.equal(clock.sleepToSunrise(),false);
+  const savedClock=JSON.parse(JSON.stringify(clock.snapshot()));
+  const restoredClock=C.createStoryClock(savedClock,true,0);
+  assert.equal(restoredClock.stage,'explore');assert.equal(restoredClock.phase.phase,'sunrise');assert.equal(restoredClock.tick,C.SUNRISE_START);
+  progress.chapter=4;
+  const restoredProgress=P.createStoryProgress(JSON.parse(JSON.stringify(progress)),restoredClock,{homeCompleted:true});
+  assert.equal(restoredProgress.chapter,4);assert.equal(restoredProgress.nightKills,P.NIGHT_KILLS);
+  assert.equal(P.nightComplete(restoredProgress),true);
+});
+
 test('old boat-shed loot save allows only new quest parts to be physically searched',async()=>{
   const L=await import('../street/loot.js');
   const building={id:'boat-shed',kind:'boat'};

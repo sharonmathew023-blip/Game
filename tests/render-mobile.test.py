@@ -402,7 +402,7 @@ window.__healthProof=(action)=>{
   window.__freeze=true;
   if(action==='start'){
     __hotfixReset();kit=loadout();healthRecovery.reset();deadTime=0;terrace=null;
-    storyClock=createStoryClock({version:1,tick:12090,stage:'explore'});timeMode='story';homeCompleted=true;
+    storyClock=createStoryClock({version:1,tick:13000,stage:'arrival'});timeMode='story';homeCompleted=true;
     player.set(0,1.53,-145);yaw=Math.PI/2;pitch=0;
     camera.rotation.set(pitch,yaw,0);refreshClimate(performance.now(),true);light(false);
     for(const b of horde){b.hp=0;b.mesh.visible=b.shade.visible=false}
@@ -564,6 +564,71 @@ window.__buildingProof=(id,action)=>{
     return {exit,outside,before,after:hp,contained:roomContains(b,a.mesh.position.x,a.mesh.position.z,.46),outdoors:horde.filter(x=>x.hp>0&&!indoorRoom(x)).length};
   }
 };
+window.__sleepProof=kind=>{
+  window.__freeze=true;
+  const resetNight=(kills)=>{
+    __hotfixReset();window.__freeze=true;homeCompleted=true;timeMode='story';preset(0);
+    enemyWarning=0;$('attackWarn').hidden=true;$('zonePopup').hidden=true;
+    for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false;a.storyWave=null;a.storySite=null;a.siegeMode=false}
+    player.set(-12.4,1.53,-43);yaw=-Math.PI/2;pitch=-.04;
+    storyClock=createStoryClock({version:1,tick:15000,stage:'home-night'});
+    storyProgress=createStoryProgress({version:2,chapter:3,nightKills:kills,barricades:{front:{built:true,health:100},rear:{built:true,health:100}},familyHP:100,waveRest:0},storyClock,{homeCompleted:true});
+    chapterCheckpoints={};checkpoint=null;
+    try{localStorage.removeItem(saveKey)}catch{}
+    street.updateVisibility(player,u.quality.value,true);
+    refreshClimate(performance.now(),true);
+  };
+  const state=()=>({chapter:storyProgress.chapter,nightKills:storyProgress.nightKills,clock:storyClock.snapshot(),phase:storyClock.phase.phase,
+    sleep:{hidden:$('sleepBtn').hidden,disabled:$('sleepBtn').disabled,label:$('sleepBtn').textContent},
+    gate:{hidden:$('gateAttack').hidden,label:$('gateLabel').textContent,site:$('gateAttack').dataset.site||null,arrow:$('gateArrow').style.transform},
+    saved:JSON.parse(localStorage.getItem(saveKey)||'null')});
+  if(kind==='pending'){
+    resetNight(8);hud();updateGateAttack();
+    const tryResult=sleepThroughNight();
+    return {...state(),tryResult};
+  }
+  if(kind==='live'){
+    resetNight(9);
+    const a=horde.find(x=>x.kind==='walker');
+    a.hp=1;a.mesh.visible=true;a.shade.visible=true;a.mesh.position.set(6,0,-70);
+    hud();updateGateAttack();
+    const tryResult=sleepThroughNight();
+    return {...state(),tryResult};
+  }
+  if(kind==='ready'){
+    resetNight(9);hud();updateGateAttack();
+    camera.rotation.set(pitch,yaw,0);ctx.render(time,0);
+    return state();
+  }
+  if(kind==='state'){
+    hud();updateGateAttack();
+    return state();
+  }
+  if(kind==='draw'){
+    hud();updateGateAttack();ctx.render(time,0);
+    return state();
+  }
+  if(kind==='cleanup'){
+    storyClock=createStoryClock({version:1,tick:13000,stage:'arrival'});
+    storyProgress=createStoryProgress({version:2,chapter:1,nightKills:0,familyHP:100,waveRest:0},storyClock,{homeCompleted:false});
+    chapterCheckpoints={};checkpoint=null;storySeconds=0;homeCompleted=false;timeMode='story';
+    for(const a of horde){a.hp=0;a.mesh.visible=a.shade.visible=false;a.storyWave=null;a.storySite=null;a.siegeMode=false}
+    player.set(0,1.53,-145);yaw=Math.PI/2;pitch=0;
+    try{localStorage.removeItem(saveKey)}catch{}
+    $('sleepBtn').hidden=true;$('gateAttack').hidden=true;$('weaponGuide').hidden=true;
+    refreshClimate(performance.now(),true);hud();window.__freeze=false;
+    return state();
+  }
+  if(kind==='restore'){
+    const saved=JSON.parse(localStorage.getItem(saveKey)||'null');
+    if(!saved)return {saved:null};
+    const clock=createStoryClock(saved.clock,saved.homeCompleted,0);
+    const progress=createStoryProgress(saved.storyProgress,clock,saved);
+    return {chapter:progress.chapter,nightKills:progress.nightKills,clock:clock.snapshot(),phase:clock.phase.phase,chapters:Object.keys(saved.chapterCheckpoints||{}),
+      savedChapter:saved.storyProgress?.chapter,savedClock:saved.clock,checkpoint4:saved.chapterCheckpoints?.['4']?.storyProgress?.chapter||null};
+  }
+  return state();
+};
 window.__pixelProbe=kind=>{
   const gl=ctx.renderer.getContext();
   const pixels=()=>{ctx.render(time,0);const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
@@ -610,6 +675,36 @@ window.__pixelProbe=kind=>{
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+def verify_sleep(page):
+    pending=page.evaluate("__sleepProof('pending')")
+    assert pending["chapter"]==3 and pending["nightKills"]==8 and pending["tryResult"] is False,pending
+    assert pending["sleep"]["hidden"] and pending["sleep"]["disabled"],pending
+    assert pending["clock"]["stage"]=="home-night" and pending["saved"] is None,pending
+    live=page.evaluate("__sleepProof('live')")
+    assert live["chapter"]==3 and live["nightKills"]==9 and live["tryResult"] is False,live
+    assert live["sleep"]["hidden"] and live["sleep"]["disabled"],live
+    assert live["clock"]["stage"]=="home-night" and live["saved"] is None,live
+    ready=page.evaluate("__sleepProof('ready')")
+    assert ready["chapter"]==3 and ready["clock"]["stage"]=="home-night" and not ready["sleep"]["hidden"] and not ready["sleep"]["disabled"],ready
+    dest=os.environ.get("DZ_SLEEP_SHOTS")
+    if dest:
+        Path(dest).mkdir(parents=True,exist_ok=True)
+        page.screenshot(path=str(Path(dest)/"dz71-sleep-ready.jpg"),type="jpeg",quality=90,timeout=30000)
+    page.locator("#sleepBtn").tap()
+    after=page.evaluate("__sleepProof('state')")
+    saved=after["saved"]
+    assert after["chapter"]==4 and after["clock"]=={"version":1,"tick":22200,"stage":"explore"} and after["phase"]=="sunrise",after
+    assert after["sleep"]["hidden"] and saved and saved["storyProgress"]["chapter"]==4,saved
+    assert saved["clock"]=={"version":1,"tick":22200,"stage":"explore"} and saved["homeCompleted"],saved
+    assert saved["chapterCheckpoints"]["4"]["storyProgress"]["chapter"]==4 and saved["chapterCheckpoints"]["4"]["clock"]==saved["clock"],saved
+    restored=page.evaluate("__sleepProof('restore')")
+    assert restored["chapter"]==4 and restored["nightKills"]==9 and restored["phase"]=="sunrise" and restored["clock"]=={"version":1,"tick":22200,"stage":"explore"} and restored["chapters"]==["4"],restored
+    if dest:
+        page.evaluate("__sleepProof('draw')")
+        page.screenshot(path=str(Path(dest)/"dz71-after-sleep.jpg"),type="jpeg",quality=90,timeout=30000)
+    page.evaluate("__sleepProof('cleanup')")
+    print("PASS SLEEP blocked while a wave is pending or an infected is alive; sleeps to sunrise and saves Chapter 4",pending,ready,restored,flush=True)
 
 def verify_report(page):
     # Use the actual app's death handling after a controlled encounter.
@@ -846,6 +941,7 @@ def run():
                     page.screenshot(path=str(dest/f"phase2-{label}.jpg"),type="jpeg",quality=91,timeout=30000)
             if not legacy and not fail:
                 verify_hotfix(page)
+                verify_sleep(page)
                 verify_report(page)
                 samples=page.evaluate("__daylightProof()")
                 assert samples[0]["phases"]=={"sunrise":1800,"day":600},samples

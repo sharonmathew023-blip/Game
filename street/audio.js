@@ -224,6 +224,12 @@ export function streetAudio(camera,horde,button){
     },
     caw(distance){if(ac&&enabled&&!muted){const lv=.46*Math.max(.18,1-distance/30);one(clips.caw,lv,.94+Math.random()*.12);one(clips.caw,lv*.72,1.04+Math.random()*.1,.27)}},
     storyCue(key){if(ac&&clips[key])one(clips[key],.42)},
+    gateAttack(site='front'){
+      if(!ac||!enabled||muted)return;
+      const rear=site==='rear';
+      one(clips.gate,rear?.62:.58,rear?.78:1.02);
+      one(clips.bang,rear?.42:.46,rear?.74:1.07,.13);
+    },
     trafficAlarm(distance){if(ac)one(clips.alarm,.45*Math.max(0,1-distance/24))},
     trafficBang(distance){if(ac)one(clips.bang,.48*Math.max(0,1-distance/5))},
     clatter(kind){

@@ -30,9 +30,9 @@ import {companion} from './companion.js?v=dz66';
 import {createCrows} from './crows.js?v=dz66';
 import {createNoiseProps,createNoiseFx,resetNoiseProps,stepNoiseProps,ringColor} from './noises.js?v=dz66';
 import {LOOT_ITEMS,lootTarget,interactionAction,searchLoot,createLootState,addLootToBag,cleanBag,bagRows,useHealItem,lootSummary,nearestUnsearchedLoot,createLootMarkers,mapLootMarkers} from './loot.js?v=dz69';
-import {createDoors,createSurvivors,createHomeBarricades} from './people.js?v=dz70';
+import {createDoors,createSurvivors,createHomeBarricades} from './people.js?v=dz71';
 import {storyKit,STORY_WEAPONS,nextWeapon,pickupInReach} from './story-kit.js?v=dz57';
-import {streetAudio} from './audio.js?v=dz66';
+import {streetAudio} from './audio.js?v=dz71';
 import {controls} from './controls.js?v=dz8';
 import {loadout,upgrades,award,takeDamage,shopTracks,shopCost,buyShop} from './upgrades.js?v=dz62';
 import {waveCount,waveEnemies,bossWave,killScore,bestFrom,saveBest} from './waves.js?v=dz4';
@@ -47,10 +47,10 @@ import {OBJECTIVE,distanceTo,objectiveDistance,formatDistance,createFog,markVisi
 import {HINTS,hintById,hintDistance,loadDismissed,dismissHint,nextHint} from './hints.js?v=dz1';
 import {countScene,entityHealth} from './scene-check.js?v=dz1';
 import {climateAt,openingClimate,clockLabel,cleanStorySeconds,detectsPlayer,cleanTimeMode,clockHour} from './climate.js?v=dz68';
-import {createStoryClock,countdown,cleanBattery,stepBattery} from './story-clock.js?v=dz68';
-import {HOME_GATE,HOME_DEFENCE,BARRICADES,NIGHT_KILLS,ENGINE_KILLS,ENGINE_SECONDS,missingBoatParts,boatPartsReady,createStoryProgress,recordStoryKill,escapeReady,preparedCount,nightWave,canBarricade,buildBarricade,siegeHit,nightComplete} from './story-path.js?v=dz70';
+import {createStoryClock,countdown,cleanBattery,stepBattery} from './story-clock.js?v=dz71';
+import {HOME_GATE,HOME_DEFENCE,BARRICADES,NIGHT_KILLS,ENGINE_KILLS,ENGINE_SECONDS,missingBoatParts,boatPartsReady,createStoryProgress,recordStoryKill,escapeReady,preparedCount,nightWave,canBarricade,buildBarricade,siegeHit,nightComplete,canSleep,gateAttack} from './story-path.js?v=dz71';
 import {validateHeroName} from './name-entry.js?v=dz1';
-import {newAttempt,recordVisit,recordGoal,recordKillType,fatalCause,reachedHome,buildReport,saveBestScore,durationLabel,distanceLabel,resultText,drawSurvivalCard} from './survival-report.js?v=dz70';
+import {newAttempt,recordVisit,recordGoal,recordKillType,fatalCause,reachedHome,buildReport,saveBestScore,durationLabel,distanceLabel,resultText,drawSurvivalCard} from './survival-report.js?v=dz71';
 
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
 const statusEl=$('status');
@@ -1154,6 +1154,7 @@ function useBeacon(){
 }
 $('terrace').onclick=e=>{e.currentTarget.blur();toggleTerrace()};
 $('beacon').onclick=e=>{e.currentTarget.blur();useBeacon()};
+$('sleepBtn').onclick=e=>{e.currentTarget.blur();sleepThroughNight()};
 window.addEventListener('keydown',e=>{if(e.code==='KeyT'&&!e.repeat&&running&&mode==='openworld'&&!film&&!reportOpen)toggleTerrace()});
 function updateTraffic(real){
   const btn=$('trafficLoot'),warning=$('trafficWarning'),traffic=street.traffic;
@@ -1191,7 +1192,7 @@ function updateTraffic(real){
 }
 function reset(){
   attempt=newAttempt();homeCompleted=checkpoint?.homeCompleted===true;
-  reportOpen=false;survivalResult=null;$('survivalReport').hidden=true;document.body.classList.remove('reporting');
+  reportOpen=false;survivalResult=null;$('survivalReport').hidden=true;$('gateAttack').hidden=true;$('sleepBtn').hidden=true;document.body.classList.remove('reporting');
   storySeconds=cleanStorySeconds(checkpoint?.storySeconds);
   storyClock=createStoryClock(checkpoint?.clock,homeCompleted,storySeconds);
   storyProgress=createStoryProgress(checkpoint?.storyProgress,storyClock,checkpoint);storySpawnWait=0;announcedNightWave=0;homeBarricades.update(storyProgress,mode==='openworld'&&storyProgress.chapter>=3);
@@ -1732,7 +1733,7 @@ function play(on,mouse=false){
   // Discard time spent between the pause/resume event and the previous frame.
   last=performance.now();running=on;started=true;
   if(on){dog.root.visible=true;equipment.root.visible=true;if(mode==='openworld')recordVisit(attempt,zoneAt(player.x,player.z)?.id)}
-  else {$('attackWarn').hidden=true;$('dogWarn').hidden=true;$('weaponGuide').hidden=true;$('scope').hidden=true;$('beacon').hidden=true;$('terrace').hidden=true;$('scopeBtn').hidden=true;$('inventory').hidden=true;boatEngineOn=false;sound.setEngine(false)}
+  else {$('attackWarn').hidden=true;$('dogWarn').hidden=true;$('weaponGuide').hidden=true;$('gateAttack').hidden=true;$('sleepBtn').hidden=true;$('scope').hidden=true;$('beacon').hidden=true;$('terrace').hidden=true;$('scopeBtn').hidden=true;$('inventory').hidden=true;boatEngineOn=false;sound.setEngine(false)}
   document.body.classList.toggle('started',started);
   $('settings').hidden=true;$('levels').hidden=true;$('complete').hidden=true;
   if(on)saveStory(String(storyProgress.chapter));
@@ -2081,6 +2082,36 @@ function collectWeapon(w){
   $('reward').textContent=w.name+' FOUND';$('effect').textContent='Equipped · keep moving';notice=2.6;sound.click(1.4);
   saveStory();$('trafficLoot').hidden=true;if(!$('inventory').hidden)renderInventory();
 }
+function gateAttackSite(){
+  if(mode!=='openworld'||storyProgress.chapter!==3)return null;
+  return gateAttack(storyProgress,horde.filter(a=>a.hp>0&&a.storyWave==='home'),storyClock.tick);
+}
+function canSleepNow(){
+  return running&&!reportOpen&&mode==='openworld'&&canSleep(storyProgress,storyClock,horde.filter(a=>a.hp>0).length);
+}
+function updateSleepButton(){
+  const btn=$('sleepBtn');if(!btn)return;
+  const ready=canSleepNow();btn.hidden=!ready;btn.disabled=!ready;
+  btn.setAttribute('aria-label',ready?'Sleep until sunrise':'Sleep is not ready');
+}
+function sleepThroughNight(){
+  if(!canSleepNow()||!storyClock.sleepToSunrise())return false;
+  chapterStart(4,'Find six boat parts. Key at the panchayat; remaining parts at the boat shed.');
+  syncToggles();refreshClimate(performance.now(),true);saveStory();
+  $('gateAttack').hidden=true;updateSleepButton();hud();
+  return true;
+}
+function updateGateAttack(){
+  const el=$('gateAttack');if(!el)return;
+  const attack=running&&!reportOpen?gateAttackSite():null;
+  el.hidden=!attack;
+  if(!attack)return;
+  const target=attack.site.attack,dx=target.x-player.x,dz=target.z-player.z,c=Math.cos(yaw),s=Math.sin(yaw);
+  const a=Math.atan2(dx*c-dz*s,-(dx*s+dz*c));
+  $('gateArrow').style.transform='rotate('+a+'rad)';
+  updateLabel('gateLabel',attack.site.name.toUpperCase()+' · UNDER ATTACK');
+  el.dataset.site=attack.site.id;el.setAttribute('aria-label',attack.site.name+' under attack');
+}
 function updateWeaponGuide(){
   const w=nextWeapon(collected),el=$('weaponGuide');
   el.hidden=!weaponHints||!w;
@@ -2235,6 +2266,7 @@ function animateWalker(a,dt){
     advanceEnemyAttack(a,dt,goal,true,navigation.clear,()=>sound.snarl(a),(spec,target)=>{
       const before=storyProgress.barricades[a.storySite.id].health;
       if(!canLand(a,goal,spec,target,navigation.clear)||!siegeHit(storyProgress,a.storySite.id,a.kind))return;
+      sound.gateAttack(a.storySite.id);
       homeBarricades.update(storyProgress,true);
       if(storyProgress.familyHP<=0){attempt.cause='Family overrun';hp=0;return}
       if(storyProgress.barricades[a.storySite.id].health===0){if(before>0||checkpointAge>=2)saveStory();updateLabel('reward','FAMILY IN DANGER');updateLabel('effect',a.storySite.name+' breached · stop the infected');notice=2}
@@ -2360,6 +2392,7 @@ function hud(){
   if(scopeBtn){scopeBtn.hidden=!(running&&!!GUNS[equipped]);updateLabel('scopeBtn','SCOPE · '+scopeMode.toUpperCase())}
   const beaconBtn=$('beacon');
   if(beaconBtn){const showBeacon=running&&mode==='openworld';beaconBtn.hidden=!showBeacon;if(showBeacon)updateLabel('beacon',beaconCool>0?'SIGNAL '+Math.ceil(beaconCool):'BEACON')}
+  updateSleepButton();
   $('notice').hidden=notice<=0;
   $('headshot').hidden=headshotPop<=0;
   const waveEl=$('wave'),waveVisible=waveBanner>0;
@@ -2636,7 +2669,7 @@ function frame(now){
   }
   updateWorldZone(real);
   updateTerracePrompt();
-  updateTraffic(real);showAwareness();
+  updateTraffic(real);showAwareness();updateGateAttack();
   stepGrenades(real);
   if(running&&!hp)play(false);
   if(running&&mode==='openworld'&&hp>0){
